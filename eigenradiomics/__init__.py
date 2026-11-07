@@ -25,8 +25,11 @@ from eigenradiomics.feature_models import (
 )
 from eigenradiomics.ingest import (
     MergeResult,
+    PairResult,
+    find_identical_rows,
     merge_tables,
     normalize_id_column,
+    pair_observations,
     resolve_duplicates,
 )
 from eigenradiomics.pictologics import split_observer_tables
@@ -91,8 +94,11 @@ __all__ = [
     "RadiomicsDataset",
     "StudyDesign",
     "MergeResult",
+    "PairResult",
+    "find_identical_rows",
     "merge_tables",
     "normalize_id_column",
+    "pair_observations",
     "resolve_duplicates",
     "split_observer_tables",
     "compute_reproducibility",

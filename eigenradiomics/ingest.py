@@ -7,6 +7,7 @@ with explicit diagnostics so silent misalignment cannot occur.
 
 from __future__ import annotations
 
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -275,4 +276,117 @@ def merge_tables(
         n_left_missing_keys=int((~left_ok).sum()),
         n_right_missing_keys=int((~right_ok).sum()),
         n_merged_rows=len(merged),
+    )
+
+
+def find_identical_rows(table: pd.DataFrame, columns: Sequence[str]) -> pd.Series:
+    """Label the rows that hold the same values in *columns*.
+
+    Two images with the same content give the same radiomic feature values, so
+    this finds repeated and copied images from their features. Values must be
+    equal, and a missing value matches a missing value. A row with no value in
+    *columns* gets no label: an empty image is not a copy of another empty image.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        One row per observation, for example one row per image.
+    columns : sequence of str
+        The columns to compare, for example all feature columns.
+
+    Returns
+    -------
+    groups : pandas.Series
+        Aligned with *table*. Rows that share their values with at least one
+        other row have the same group number (1, 2, ...), in the order of the
+        first row of each group. All other rows are missing (``<NA>``).
+    """
+    missing = [column for column in columns if column not in table.columns]
+    if missing:
+        raise ValueError(f"Column(s) not found: {missing}")
+    values = table[list(columns)]
+    shared = values.duplicated(keep=False) & values.notna().any(axis=1)
+    groups = pd.Series(pd.NA, index=table.index, dtype="Int64")
+    if shared.any():
+        codes = values[shared].groupby(list(columns), dropna=False, sort=False).ngroup()
+        groups[shared] = pd.factorize(codes)[0] + 1
+    return groups
+
+
+@dataclass(frozen=True)
+class PairResult:
+    """Result of :func:`pair_observations`."""
+
+    #: One row per pair: the key columns and the identifier of each member.
+    pairs: pd.DataFrame
+    #: Rows whose key has only one of the two members, or a missing key value.
+    unpaired: pd.DataFrame
+    #: Rows whose key has more than one row for a member.
+    repeated: pd.DataFrame
+
+
+def pair_observations(
+    table: pd.DataFrame,
+    *,
+    key: str | list[str],
+    member: str,
+    first: Hashable,
+    second: Hashable,
+    id_column: str,
+) -> PairResult:
+    """Pair two observations of the same unit, for example two readers or two visits.
+
+    For each value of *key*, the pair is the row with ``member == first`` and the
+    row with ``member == second``. A key with more than one row for a member forms
+    no pair: its rows go to ``repeated``. A key with only one of the two members,
+    or with a missing key value, goes to ``unpaired``. Rows with another member
+    value are left out.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        Long table with one row per observation.
+    key : str or list of str
+        Column(s) that identify the unit, for example ``["case", "visit"]``.
+    member : str
+        Column that tells the two observations apart, for example ``"reader"``.
+    first, second : hashable
+        The two values of *member*, for example ``1`` and ``2``.
+    id_column : str
+        Column that identifies each row, for example ``"image_id"``.
+
+    Returns
+    -------
+    result : PairResult
+        ``pairs`` has the key columns and the columns ``f"{id_column}_{first}"``
+        and ``f"{id_column}_{second}"``. ``unpaired`` and ``repeated`` hold the
+        rows of *table* that form no pair.
+    """
+    key_cols = [key] if isinstance(key, str) else list(key)
+    missing = [column for column in [*key_cols, member, id_column] if column not in table.columns]
+    if missing:
+        raise ValueError(f"Column(s) not found: {missing}")
+    if first == second:
+        raise ValueError("first and second must be different member values.")
+
+    rows = table[table[member].isin([first, second])]
+    has_key = rows[key_cols].notna().all(axis=1)
+    row_keys = rows[key_cols].apply(tuple, axis=1)
+    twice = rows.duplicated([*key_cols, member], keep=False) & has_key
+    is_repeated = row_keys.isin(set(row_keys[twice]))
+    usable = rows[has_key & ~is_repeated]
+
+    wide = usable.pivot(index=key_cols, columns=member, values=id_column).reindex(
+        columns=[first, second]
+    )
+    wide.columns = [f"{id_column}_{first}", f"{id_column}_{second}"]
+    complete = wide.notna().all(axis=1)
+    pairs = wide[complete].reset_index()
+    paired_keys = set(pairs[key_cols].apply(tuple, axis=1))
+    usable_keys = usable[key_cols].apply(tuple, axis=1)
+    unpaired = pd.concat([rows[~has_key], usable[~usable_keys.isin(paired_keys)]])
+    return PairResult(
+        pairs=pairs,
+        unpaired=unpaired.reset_index(drop=True),
+        repeated=rows[is_repeated].reset_index(drop=True),
     )

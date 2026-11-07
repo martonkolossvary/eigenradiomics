@@ -16,6 +16,12 @@ Primitives for loading, aligning, and packaging radiomics data before analysis.
 
 ::: eigenradiomics.ingest.MergeResult
 
+::: eigenradiomics.ingest.find_identical_rows
+
+::: eigenradiomics.ingest.pair_observations
+
+::: eigenradiomics.ingest.PairResult
+
 ## Dataset container
 
 ::: eigenradiomics.dataset.RadiomicsDataset

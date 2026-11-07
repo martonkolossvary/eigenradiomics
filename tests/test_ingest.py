@@ -6,7 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from eigenradiomics import merge_tables, normalize_id_column, resolve_duplicates
+from eigenradiomics import (
+    find_identical_rows,
+    merge_tables,
+    normalize_id_column,
+    pair_observations,
+    resolve_duplicates,
+)
 
 
 class TestNormalizeIdColumn:
@@ -170,3 +176,97 @@ def test_merge_reports_row_counts() -> None:
     assert (result.n_left_matched_rows, result.n_right_matched_rows) == (3, 3)
     assert (result.n_left_missing_keys, result.n_right_missing_keys) == (1, 0)
     assert result.n_merged_rows == len(result.merged) == 5
+
+
+class TestFindIdenticalRows:
+    def test_groups_rows_with_equal_values(self) -> None:
+        table = pd.DataFrame({"a": [1.0, 2.0, 1.0, 3.0, 2.0], "b": [5.0, 6.0, 5.0, 7.0, 6.0]})
+        groups = find_identical_rows(table, ["a", "b"])
+        assert groups.tolist() == [1, 2, 1, pd.NA, 2]
+
+    def test_missing_values_match_and_empty_rows_get_no_label(self) -> None:
+        table = pd.DataFrame(
+            {"a": [1.0, 1.0, np.nan, np.nan], "b": [np.nan, np.nan, np.nan, np.nan]}
+        )
+        groups = find_identical_rows(table, ["a", "b"])
+        assert groups.tolist() == [1, 1, pd.NA, pd.NA]
+
+    def test_other_columns_do_not_count(self) -> None:
+        table = pd.DataFrame({"id": ["x", "y"], "a": [1.0, 1.0]})
+        assert find_identical_rows(table, ["a"]).tolist() == [1, 1]
+
+    def test_keeps_the_index_of_the_table(self) -> None:
+        table = pd.DataFrame({"a": [1.0, 1.0]}, index=[10, 20])
+        assert find_identical_rows(table, ["a"]).index.tolist() == [10, 20]
+
+    def test_no_shared_rows(self) -> None:
+        groups = find_identical_rows(pd.DataFrame({"a": [1.0, 2.0]}), ["a"])
+        assert groups.isna().all()
+
+    def test_unknown_column(self) -> None:
+        with pytest.raises(ValueError, match="not found"):
+            find_identical_rows(pd.DataFrame({"a": [1.0]}), ["b"])
+
+
+class TestPairObservations:
+    def table(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "case": ["c1", "c1", "c2", "c3", "c3", "c3", "c4", None],
+                "reader": [1, 2, 1, 1, 1, 2, 3, 1],
+                "image": ["i1", "i2", "i3", "i4", "i5", "i6", "i7", "i8"],
+            }
+        )
+
+    def test_pairs_unpaired_and_repeated(self) -> None:
+        result = pair_observations(
+            self.table(), key="case", member="reader", first=1, second=2, id_column="image"
+        )
+        assert result.pairs.to_dict("records") == [
+            {"case": "c1", "image_1": "i1", "image_2": "i2"}
+        ]
+        assert sorted(result.unpaired["image"]) == ["i3", "i8"]
+        assert sorted(result.repeated["image"]) == ["i4", "i5", "i6"]
+
+    def test_other_member_values_are_left_out(self) -> None:
+        result = pair_observations(
+            self.table(), key="case", member="reader", first=1, second=2, id_column="image"
+        )
+        seen = set(result.unpaired["image"]) | set(result.repeated["image"])
+        assert "i7" not in seen
+
+    def test_several_key_columns_and_text_members(self) -> None:
+        table = pd.DataFrame(
+            {
+                "patient": ["p1", "p1", "p1", "p1"],
+                "plaque": ["a", "a", "b", "b"],
+                "visit": ["baseline", "followup", "baseline", "followup"],
+                "image": ["i1", "i2", "i3", "i4"],
+            }
+        )
+        result = pair_observations(
+            table,
+            key=["patient", "plaque"],
+            member="visit",
+            first="baseline",
+            second="followup",
+            id_column="image",
+        )
+        assert list(result.pairs.columns) == [
+            "patient",
+            "plaque",
+            "image_baseline",
+            "image_followup",
+        ]
+        assert result.pairs["image_followup"].tolist() == ["i2", "i4"]
+        assert result.unpaired.empty and result.repeated.empty
+
+    def test_checks(self) -> None:
+        with pytest.raises(ValueError, match="not found"):
+            pair_observations(
+                self.table(), key="x", member="reader", first=1, second=2, id_column="image"
+            )
+        with pytest.raises(ValueError, match="different"):
+            pair_observations(
+                self.table(), key="case", member="reader", first=1, second=1, id_column="image"
+            )

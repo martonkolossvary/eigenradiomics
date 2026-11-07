@@ -1,0 +1,1 @@
+`pair_observations` pairs two observations of one unit, for example reader 1 and reader 2 or baseline and follow-up, and returns the rows that form no pair (`unpaired`) or that repeat a member (`repeated`) in a `PairResult`.

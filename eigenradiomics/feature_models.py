@@ -159,6 +159,71 @@ class FeatureAssociationResult:
         tiers = list(tiers) if tiers is not None else self.tiers
         return pd.DataFrame({tier: self._tier_value(tier, value) for tier in tiers})
 
+    def grouped_summary(
+        self,
+        by: str | Sequence[str] = "family",
+        *,
+        tier: str | None = None,
+        alpha: float = 0.05,
+    ) -> pd.DataFrame:
+        """Summarize the features of one model tier per group, for example per family.
+
+        Parameters
+        ----------
+        by : str or sequence of str
+            Table column(s) that define the groups, for example ``"family"``,
+            ``"family_group"`` or ``"feature_name"`` (one feature across its
+            settings). Catalog columns are present when the result has a catalog.
+        tier : str, optional
+            The model tier (default: the first).
+        alpha : float
+            FDR threshold for a significant feature.
+
+        Returns
+        -------
+        summary : pandas.DataFrame
+            One row per group with ``n_features`` (rows with the status ``"ok"``),
+            ``n_significant`` (FDR below *alpha*), ``share_significant``,
+            ``n_positive`` and ``n_negative`` (significant rows by the sign of the
+            effect), ``median_effect``, ``median_abs_effect``, ``min_p_value`` and
+            ``min_p_fdr``, sorted by ``n_significant`` and then ``min_p_value``.
+        """
+        tier = tier if tier is not None else self.tiers[0]
+        if tier not in self.tiers:
+            raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
+        columns = [by] if isinstance(by, str) else list(by)
+        absent = [column for column in columns if column not in self.table.columns]
+        if absent:
+            raise ValueError(f"column(s) not in the result table: {absent}.")
+        rows = self.table[(self.table["model"] == tier) & (self.table["status"] == "ok")]
+        significant = rows["p_fdr"] < alpha
+        summary = (
+            rows.assign(
+                _significant=significant,
+                _positive=significant & (rows["effect"] > 0),
+                _negative=significant & (rows["effect"] < 0),
+                _abs_effect=rows["effect"].abs(),
+            )
+            .groupby(columns, dropna=False)
+            .agg(
+                n_features=("feature", "size"),
+                n_significant=("_significant", "sum"),
+                n_positive=("_positive", "sum"),
+                n_negative=("_negative", "sum"),
+                median_effect=("effect", "median"),
+                median_abs_effect=("_abs_effect", "median"),
+                min_p_value=("p_value", "min"),
+                min_p_fdr=("p_fdr", "min"),
+            )
+            .reset_index()
+        )
+        summary.insert(
+            len(columns) + 2, "share_significant", summary["n_significant"] / summary["n_features"]
+        )
+        return summary.sort_values(
+            ["n_significant", "min_p_value"], ascending=[False, True], ignore_index=True
+        )
+
     def to_excel(
         self,
         path: Any,
@@ -840,6 +905,141 @@ def compute_feature_associations(
     return FeatureAssociationResult(table=table, outcome_type=resolved_type, tiers=list(tiers))
 
 
+def compute_exposure_effects(
+    followup: pd.DataFrame,
+    exposure: pd.Series,
+    *,
+    baseline: pd.DataFrame | None = None,
+    model: str = "ancova",
+    model_tiers: Mapping[str, Sequence[str]] | None = None,
+    adjust_for: Sequence[str] | None = None,
+    covariate_data: pd.DataFrame | None = None,
+    groups: Any = None,
+    catalog: FeatureCatalog | pd.DataFrame | None = None,
+) -> FeatureAssociationResult:
+    """Estimate the effect of an exposure on each feature, as in a trial analysis.
+
+    Here each feature is the outcome and the exposure is the predictor (the
+    reverse of :func:`compute_feature_associations`). For each feature column of
+    *followup*, the model is:
+
+    - ``"ancova"`` (default): follow-up value ~ exposure + baseline value of the
+      same feature + covariates. In a randomized trial this has more power than a
+      change score and corrects for regression to the mean.
+    - ``"change"``: (follow-up value - baseline value) ~ exposure + covariates.
+    - ``"followup"``: follow-up value ~ exposure + covariates (*baseline* unused).
+
+    The effect is the exposure coefficient: the difference in the outcome per
+    unit of exposure (for a 0/1 exposure, between the two groups at the same
+    baseline value and covariates), in the units of the feature. Without
+    *groups* the fit is OLS with HC3 robust standard errors and t-based
+    intervals; with *groups* (for example the patient of each plaque) it is an
+    exact REML random-intercept model with z-based intervals.
+
+    Parameters
+    ----------
+    followup : pandas.DataFrame
+        One row per unit (patient or plaque), one column per feature: the values
+        at follow-up.
+    exposure : pandas.Series
+        The exposure of each unit (numeric, for example 1 = treated, 0 = not),
+        aligned to *followup* by index.
+    baseline : pandas.DataFrame, optional
+        The baseline values of the same features, aligned by index. Required for
+        ``"ancova"`` and ``"change"``.
+    model : {"ancova", "change", "followup"}
+        The outcome model (see above).
+    model_tiers, adjust_for : optional
+        Covariate tiers, as in :func:`compute_feature_associations`. Each tier
+        also has the baseline term of the model. The default is one
+        ``"Univariable"`` tier (exposure and baseline term only) and an
+        ``"Adjusted"`` tier when *adjust_for* is set.
+    covariate_data : pandas.DataFrame, optional
+        The numeric covariate columns, aligned by index.
+    groups : pandas.Series, optional
+        A cluster identifier for a random intercept, aligned by index.
+    catalog : FeatureCatalog or DataFrame, optional
+        Adds ``feature_name``, ``family``, ``family_group`` and ``config``.
+
+    Returns
+    -------
+    FeatureAssociationResult
+        One row per tier and feature, with the Benjamini-Hochberg FDR within each
+        tier. It works with :func:`plot_volcano`, :func:`plot_forest`,
+        :meth:`FeatureAssociationResult.grouped_summary` and ``to_excel``. A unit
+        with a missing value leaves only the fits that need that value.
+    """
+    if model not in ("ancova", "change", "followup"):
+        raise ValueError(f"model must be 'ancova', 'change' or 'followup', got {model!r}.")
+    if model != "followup" and baseline is None:
+        raise ValueError(f"model={model!r} needs the baseline values.")
+    if not isinstance(followup, pd.DataFrame):
+        raise ValueError("followup must be a pandas DataFrame (one column per feature).")
+    if baseline is not None:
+        absent = followup.columns.difference(baseline.columns)
+        if len(absent):
+            raise ValueError(f"baseline lacks {len(absent)} feature(s), e.g. {list(absent[:3])}.")
+        baseline = _align(baseline, followup.index, "baseline")
+    exposure = _align(pd.to_numeric(exposure, errors="raise"), followup.index, "exposure")
+
+    tiers = _build_tiers(model_tiers, adjust_for)
+    covariate_cols = sorted({col for cols in tiers.values() for col in cols})
+    covariates = pd.DataFrame(index=followup.index)
+    if covariate_cols:
+        if covariate_data is None:
+            raise ValueError("covariate_data is needed for covariate tiers.")
+        missing = [col for col in covariate_cols if col not in covariate_data.columns]
+        if missing:
+            raise KeyError(f"covariate column(s) not found: {', '.join(missing[:5])}.")
+        covariates = _align(covariate_data[covariate_cols], followup.index, "covariate data")
+        covariates = covariates.apply(pd.to_numeric, errors="raise")
+    group_values = None if groups is None else _align_groups(groups, followup.index)
+
+    spec = _OutcomeSpec(
+        outcome_type="continuous",
+        outcome_cols=["__outcome__"],
+        groups_col=None if group_values is None else "__groups__",
+        mixed_method="gee",
+        penalizer=0.0,
+        min_events=1,
+        min_unique=2,
+    )
+    baseline_term = [] if model == "followup" else ["baseline value"]
+    rows = []
+    for feature in followup.columns:
+        outcome = followup[feature]
+        if model == "change":
+            outcome = outcome - baseline[feature]  # type: ignore[index]
+        work = pd.concat(
+            [outcome.rename("__outcome__"), exposure.rename("__exposure__"), covariates], axis=1
+        )
+        if model == "ancova":
+            work["__baseline__"] = baseline[feature]  # type: ignore[index]
+        if group_values is not None:
+            work["__groups__"] = group_values
+        for tier_name, tier_covariates in tiers.items():
+            terms = (["__baseline__"] if model == "ancova" else []) + list(tier_covariates)
+            fit = _fit_feature(work, "__exposure__", terms, spec)
+            if fit.get("status") == "constant_feature":
+                fit["status"] = "constant_exposure"
+            rows.append(
+                {
+                    "model": tier_name,
+                    "feature": feature,
+                    "outcome_type": "continuous",
+                    "covariates": ", ".join(baseline_term + list(tier_covariates)),
+                    "error": "",
+                    "warning": "",
+                    **fit,
+                }
+            )
+
+    table = pd.DataFrame(rows).reindex(columns=[*_RESULT_FIELDS, "p_fdr"])
+    table = _apply_fdr(table)
+    table = _annotate_catalog(table, catalog)
+    return FeatureAssociationResult(table=table, outcome_type="continuous", tiers=list(tiers))
+
+
 def _binary_to_01(outcome_frame: pd.DataFrame) -> pd.DataFrame:
     """Map two binary levels other than 0/1 to 0 (lower level) and 1 (higher level).
 
@@ -939,7 +1139,11 @@ def _annotate_catalog(
     if catalog is None:
         return table
     frame = catalog.frame if isinstance(catalog, FeatureCatalog) else FeatureCatalog(catalog).frame
-    keep = [c for c in ("feature", "family", "family_group", "config") if c in frame.columns]
+    keep = [
+        c
+        for c in ("feature", "feature_name", "family", "family_group", "config")
+        if c in frame.columns
+    ]
     # Drop the old catalog columns, so a second annotation replaces them and does
     # not make "_x"/"_y" suffixes.
     table = table.drop(columns=[c for c in keep if c != "feature" and c in table.columns])
@@ -952,13 +1156,17 @@ def _annotate_catalog(
 
 #: Exact grids for small panel counts; 5-9 panels use a 3x3 grid.
 _VOLCANO_LAYOUTS = {1: (1, 1), 2: (1, 2), 3: (1, 3), 4: (2, 2)}
-_VOLCANO_MARKERS = ["o", "^", "s", "D", "v", "P", "X", "*", "p"]
+_VOLCANO_MARKERS = ["o", "^", "s", "D", "v", "P", "X", "*", "p", "h"]
 _X_LABELS = {
     "survival": r"$\log_2$ hazard ratio",
     "binary": r"$\log_2$ odds ratio",
     "continuous": "coefficient",
 }
 _NONSIG_COLOR = "#B8B8B8"
+#: Outline of the open markers of non-significant points (4.5:1 against white).
+_NONSIG_EDGE = "#767676"
+#: Outline of filled markers, so pale fills keep 3:1 against white.
+_POINT_EDGE = "#1A1A1A"
 
 
 def _resolve_layout(layout: str | tuple[int, int], n: int) -> tuple[int, int]:
@@ -989,11 +1197,15 @@ def plot_volcano(
     tiers: Sequence[str] | None = None,
     color_by: str | None = "family_group",
     marker_by: str | None = None,
+    palette: Mapping[str, Any] | None = None,
+    category_labels: Mapping[str, str] | None = None,
     fdr_alpha: float = 0.05,
     layout: str | tuple[int, int] = "auto",
     axis_mode: str = "panel",
     outlier_strategy: str = "clip",
     core_percentile: float = 99.0,
+    x_label: str | None = None,
+    fontsize: float = 10,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
     path: str | Path | None = None,
@@ -1009,6 +1221,15 @@ def plot_volcano(
     ``-log10`` of the smallest positive float (about 323.3), so no fitted row is lost.
     Only rows with the status ``"ok"`` are plotted.
 
+    Significance does not depend on colour: FDR-significant points are filled
+    (with a dark outline), the others are open grey markers. Two lines carry direct
+    labels: the FDR cut (dashed, the largest p-value with FDR < ``fdr_alpha``) and
+    the nominal p = ``fdr_alpha`` (dotted).
+
+    When each *marker_by* category lies in one *color_by* category (for example
+    the IBSI families in their large groups), the legend lists the marker
+    categories under a heading for each colour category.
+
     Parameters
     ----------
     result : FeatureAssociationResult
@@ -1017,12 +1238,19 @@ def plot_volcano(
         Which model tiers to show as panels (default: all, capped at 9).
     color_by : str, optional
         Catalog column whose categories colour the FDR-significant points
-        (default ``"family_group"``); others are grey.
+        (default ``"family_group"``).
     marker_by : str, optional
-        Catalog column whose categories set the point markers.
+        Catalog column whose categories set the point markers (for example
+        ``"family"``).
+    palette : mapping, optional
+        The colour of each *color_by* category, in legend order. Default: the IBSI
+        group colours for ``family_group`` values, else a qualitative palette.
+    category_labels : mapping, optional
+        A legend label for a category value (for example ``{"glcm": "GLCM"}``).
+        Its key order also sets the order of the marker categories. Default for
+        IBSI families: :data:`~eigenradiomics.catalog.IBSI_FAMILY_LABELS`.
     fdr_alpha : float
-        FDR threshold for "significant" colouring. The dotted horizontal line is
-        at the nominal p = ``fdr_alpha``; it is not the FDR cut.
+        FDR threshold for "significant" points.
     layout : "auto" or (rows, cols)
         Panel grid.
     axis_mode : {"panel", "shared"}
@@ -1032,6 +1260,10 @@ def plot_volcano(
         points pinned to the edge); ``"include"`` shows the full range.
     core_percentile : float
         Percentile of \\|x\\| used for the "clip" x-limit.
+    x_label : str, optional
+        The x-axis label (default: from the outcome type, for example "coefficient").
+    fontsize : float
+        The base font size in points. Use 12 for a figure read at its printed size.
     figsize : tuple, optional
         Figure size.
     title : str, optional
@@ -1054,9 +1286,9 @@ def plot_volcano(
     """
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
 
-    from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics._plotting import IBSI_GROUP_COLORS, apply_science_style
+    from eigenradiomics.catalog import IBSI_FAMILY_LABELS
     from eigenradiomics.plotting import _assign_colors
 
     if axis_mode not in ("panel", "shared"):
@@ -1089,15 +1321,23 @@ def plot_volcano(
         if has_color
         else []
     )
-    color_map = _assign_colors(categories, None) if categories else {}
+    if palette is None and categories and set(categories) <= set(IBSI_GROUP_COLORS):
+        palette = IBSI_GROUP_COLORS
+    if palette is not None:
+        categories = _in_order(categories, palette)
+    color_map = _assign_colors(categories, palette) if categories else {}
     has_marker = bool(marker_by) and marker_by in shown.columns
     marker_cats = sorted(shown[marker_by].dropna().astype(str).unique()) if has_marker else []
+    labels = dict(category_labels) if category_labels is not None else {}
+    if not labels and marker_cats and set(marker_cats) <= set(IBSI_FAMILY_LABELS):
+        labels = IBSI_FAMILY_LABELS
+    marker_cats = _in_order(marker_cats, labels)
     marker_map = {
         c: _VOLCANO_MARKERS[i % len(_VOLCANO_MARKERS)] for i, c in enumerate(marker_cats)
     }
 
     rows, cols = _resolve_layout(layout, len(panels))
-    apply_science_style()
+    apply_science_style(base_size=fontsize)
     fig, axes = plt.subplots(
         rows, cols, figsize=figsize or (cols * 3.4, rows * 3.3), squeeze=False
     )
@@ -1105,7 +1345,7 @@ def plot_volcano(
 
     shared_xlim = _symmetric_xlim(shown["_x"].to_numpy(), outlier_strategy, core_percentile)
     shared_ylim = (0.0, float(shown["_y"].max()) * 1.08 if len(shown) else 1.0)
-    x_label = _X_LABELS[result.outcome_type]
+    x_label = x_label or _X_LABELS[result.outcome_type]
 
     for index, tier in enumerate(panels):
         ax = flat[index]
@@ -1127,40 +1367,104 @@ def plot_volcano(
             xlim,
             ylim,
             x_label,
+            fontsize,
         )
         if index % cols == 0:
             ax.set_ylabel(r"$-\log_{10}$(p-value)")
     for hidden in flat[len(panels) :]:
         hidden.set_visible(False)
 
-    handles: list[Any] = []
-    for category, colour in color_map.items():
-        handles.append(Patch(facecolor=colour, edgecolor="0.3", label=str(category)))
-    if color_map or has_color:
-        handles.append(
-            Patch(facecolor=_NONSIG_COLOR, edgecolor="0.3", label=f"FDR ≥ {fdr_alpha:g}")
+    def point(marker: str, face: Any, edge: str, label: str) -> Line2D:
+        return Line2D(
+            [0],
+            [0],
+            marker=marker,
+            linestyle="",
+            markersize=fontsize * 0.7,
+            markerfacecolor=face,
+            markeredgecolor=edge,
+            label=label,
         )
-    for category, marker in marker_map.items():
-        handles.append(
-            Line2D(
-                [0],
-                [0],
-                marker=marker,
-                linestyle="",
-                markerfacecolor="white",
-                markeredgecolor="black",
-                label=str(category),
+
+    def blank(label: str = "") -> Line2D:
+        return Line2D([0], [0], linestyle="", marker="", label=label)
+
+    significance = [
+        blank("Significance"),
+        point("o", "0.25", _POINT_EDGE, f"FDR < {fdr_alpha:g} (filled)"),
+        point("o", "none", _NONSIG_EDGE, f"FDR ≥ {fdr_alpha:g} (open)"),
+    ]
+    nested = has_color and has_marker and _is_nested(shown, marker_by, color_by)  # type: ignore[arg-type]
+    headings: list[str] = ["Significance"]
+    if nested:
+        groups = []
+        for category in _in_order(
+            sorted(shown[color_by].dropna().astype(str).unique()), color_map
+        ):  # type: ignore[index]
+            members = [
+                m
+                for m in marker_cats
+                if shown.loc[shown[marker_by].astype(str) == m, color_by].astype(str).iloc[0]
+                == category
+            ]  # type: ignore[index]
+            colour = color_map.get(category, _NONSIG_COLOR)
+            groups.append(
+                [
+                    blank(category),
+                    *[
+                        point(marker_map[m], colour, _POINT_EDGE, labels.get(m, m))
+                        for m in members
+                    ],
+                ]
             )
-        )
-    handles.append(
-        Line2D([0], [0], color="black", linestyle=":", label=f"p = {fdr_alpha:g} (nominal)")
+            headings.append(category)
+        groups.append(significance)
+        depth = max(len(group) for group in groups)
+        handles = [h for group in groups for h in group + [blank()] * (depth - len(group))]
+        ncol = len(groups)
+    else:
+        handles = [
+            point("o", colour, _POINT_EDGE, str(category))
+            for category, colour in color_map.items()
+        ]
+        handles += [
+            point(marker, "white", "black", labels.get(c, str(c)))
+            for c, marker in marker_map.items()
+        ]
+        handles += significance[1:]
+        ncol = min(len(handles), 5)
+    legend = fig.legend(
+        handles=handles,
+        loc="lower center",
+        ncol=ncol,
+        frameon=False,
+        fontsize=fontsize - 1,
+        handletextpad=0.4,
+        columnspacing=1.6,
     )
-    fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 5), frameon=False)
+    for text in legend.get_texts():
+        if text.get_text() in headings:
+            text.set_fontweight("bold")
     if title:
         fig.suptitle(title, weight="bold")
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.tight_layout()
+    fig.canvas.draw()
+    legend_height = legend.get_window_extent().height / fig.bbox.height
+    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
+
+
+def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:
+    """The categories in the key order of *preferred*, then the rest sorted."""
+    first = [c for c in preferred if c in categories]
+    return first + sorted(c for c in categories if c not in preferred)
+
+
+def _is_nested(table: pd.DataFrame, inner: str, outer: str) -> bool:
+    """True when each value of *inner* occurs with one value of *outer* only."""
+    pairs = table[[inner, outer]].dropna().astype(str).drop_duplicates()
+    return bool(len(pairs)) and not pairs[inner].duplicated().any()
 
 
 def _draw_volcano_panel(
@@ -1175,31 +1479,80 @@ def _draw_volcano_panel(
     xlim: tuple[float, float],
     ylim: tuple[float, float],
     x_label: str,
+    fontsize: float = 10,
 ) -> None:
     ax.set_title(tier)
     ax.set_xlabel(x_label)
     if data.empty:
         ax.text(0.5, 0.5, "no fitted features", ha="center", va="center", transform=ax.transAxes)
         return
-    x = np.clip(data["_x"].to_numpy(), xlim[0], xlim[1])
-    y = data["_y"].to_numpy()
-    for i, (_, row) in enumerate(data.iterrows()):
-        if row["_sig"] and color_map and color_by:
-            colour = color_map.get(str(row[color_by]), _NONSIG_COLOR)
+    frame = data.assign(_xc=np.clip(data["_x"].to_numpy(), xlim[0], xlim[1]))
+    frame["_marker"] = (
+        frame[marker_by].astype(str).map(marker_map).fillna("o")
+        if (marker_by and marker_map)
+        else "o"
+    )
+    if color_map and color_by:
+        frame["_colour"] = frame[color_by].astype(str).map(color_map).fillna(_NONSIG_COLOR)
+    else:
+        frame["_colour"] = "#D55E00"
+    size = 2.0 * fontsize
+    for (marker, significant), part in frame.groupby(["_marker", "_sig"], sort=False):
+        if significant:
+            ax.scatter(
+                part["_xc"],
+                part["_y"],
+                marker=marker,
+                s=size,
+                c=part["_colour"].tolist(),
+                edgecolors=_POINT_EDGE,
+                linewidths=0.4,
+                alpha=0.9,
+                zorder=3,
+            )
         else:
-            colour = "#D55E00" if row["_sig"] else _NONSIG_COLOR
-        marker = marker_map.get(str(row[marker_by]), "o") if (marker_by and marker_map) else "o"
-        ax.scatter(
-            x[i],
-            y[i],
-            c=colour,
-            marker=marker,
-            s=16,
-            alpha=0.7 if row["_sig"] else 0.3,
-            edgecolors="none",
+            ax.scatter(
+                part["_xc"],
+                part["_y"],
+                marker=marker,
+                s=size,
+                facecolors="none",
+                edgecolors=_NONSIG_EDGE,
+                linewidths=0.6,
+                alpha=0.8,
+                zorder=2,
+            )
+    ax.axvline(0, color="black", linestyle="-", linewidth=0.6, alpha=0.6, zorder=1)
+    nominal = -np.log10(fdr_alpha)
+    ax.axhline(nominal, color=_NONSIG_EDGE, linestyle=":", linewidth=1.0, zorder=1)
+    significant_p = data.loc[data["_sig"], "p_value"]
+    label_size = fontsize - 2
+    if len(significant_p):
+        cut = -np.log10(max(float(significant_p.max()), np.nextafter(0, 1)))
+        ax.axhline(cut, color="black", linestyle="--", linewidth=0.9, zorder=1)
+        ax.text(
+            xlim[1], cut, f"FDR = {fdr_alpha:g} ", ha="right", va="bottom", fontsize=label_size
         )
-    ax.axvline(0, color="black", linestyle="--", linewidth=0.7, alpha=0.5)
-    ax.axhline(-np.log10(fdr_alpha), color="black", linestyle=":", linewidth=0.9, alpha=0.7)
+        close = abs(cut - nominal) < 0.06 * (ylim[1] - ylim[0])
+        ax.text(
+            xlim[1],
+            nominal,
+            f"p = {fdr_alpha:g} ",
+            ha="right",
+            va="top" if close and cut > nominal else "bottom",
+            fontsize=label_size,
+            color="0.3",
+        )
+    else:
+        ax.text(
+            xlim[1],
+            nominal,
+            f"p = {fdr_alpha:g} ",
+            ha="right",
+            va="bottom",
+            fontsize=label_size,
+            color="0.3",
+        )
     ax.set_xlim(xlim)
     ax.set_ylim(ylim)
 
@@ -1579,4 +1932,209 @@ def plot_rwas_manhattan(
     fig.tight_layout()
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
+    return fig
+
+
+def plot_forest(
+    result: FeatureAssociationResult,
+    *,
+    tier: str | None = None,
+    tiers: Sequence[str] | None = None,
+    features: Sequence[str] | None = None,
+    top: int = 20,
+    one_per: str | None = None,
+    label_by: str | Callable[[pd.Series], str] = "feature",
+    group_by: str | None = None,
+    group_order: Sequence[str] | None = None,
+    fdr_alpha: float = 0.05,
+    x_label: str | None = None,
+    fontsize: float = 10,
+    figsize: tuple[float, float] | None = None,
+    title: str | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> plt.Figure:
+    """Draw the effect and 95% CI of selected features, one row each.
+
+    Significance does not depend on colour: a row with an FDR below *fdr_alpha*
+    gets a filled marker, the others an open one. With several *tiers*, each row
+    shows one marker per tier, with its own shape, from top to bottom in tier order.
+
+    Parameters
+    ----------
+    result : FeatureAssociationResult
+        The fitted models.
+    tier : str, optional
+        The model tier that chooses and orders the rows (default: the first).
+    tiers : sequence of str, optional
+        The model tiers drawn in each row (default: only *tier*).
+    features : sequence of str, optional
+        The features to show, in this order. Default: the *top* rows of *tier*
+        with the lowest p-values (status ``"ok"``).
+    top : int
+        The number of rows without *features*.
+    one_per : str, optional
+        Keep only the lowest-p feature of each value of this column, for example
+        ``"feature_name"`` for one row per base feature across its bin settings.
+    label_by : str or callable
+        The table column used as row label (for example ``"feature_name"``), or a
+        function that makes the label from a table row.
+    group_by : str, optional
+        A column (for example ``"family_group"``) that splits the rows into
+        sections, each under a bold heading.
+    group_order : sequence of str, optional
+        The order of the sections (default: by the lowest p-value in each).
+    fdr_alpha : float
+        The FDR threshold for a filled marker.
+    x_label : str, optional
+        The x-axis label (default ``"effect (95% CI)"``).
+    fontsize : float
+        The base font size in points. Use 12 for a figure read at its printed size.
+    figsize, title, path, dpi, save_pdf, save_tiff
+        Figure size, title and saving, as in :func:`plot_volcano`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    from eigenradiomics._plotting import apply_science_style
+
+    tier = tier if tier is not None else result.tiers[0]
+    shown_tiers = list(tiers) if tiers is not None else [tier]
+    for name in [tier, *shown_tiers]:
+        if name not in result.tiers:
+            raise ValueError(f"unknown tier {name!r}; available: {result.tiers}.")
+    fitted = result.table[result.table["status"] == "ok"]
+    rows = fitted[fitted["model"] == tier]
+    if features is not None:
+        chosen = rows.set_index("feature").reindex(list(features))
+        absent = chosen.index[chosen["effect"].isna()].tolist()
+        if absent:
+            raise ValueError(f"no usable fit for feature(s): {absent[:5]}.")
+        rows = chosen.reset_index()
+    else:
+        rows = rows.sort_values("p_value")
+        if one_per is not None:
+            rows = rows.drop_duplicates(one_per)
+        rows = rows.head(top)
+    if rows.empty:
+        raise ValueError("no rows to draw.")
+    if group_by is not None:
+        order = (
+            list(group_order) if group_order is not None else list(dict.fromkeys(rows[group_by]))
+        )
+        rank = {group: i for i, group in enumerate(order)}
+        rows = rows.assign(_rank=rows[group_by].map(rank).fillna(len(rank))).sort_values(
+            "_rank", kind="stable"
+        )
+
+    labels = rows.apply(label_by, axis=1) if callable(label_by) else rows[label_by].astype(str)
+    positions: list[float] = []
+    tick_labels: list[str] = []
+    headings: list[int] = []  # the positions that hold a section heading
+    feature_y: list[float] = []
+    y = 0.0
+    previous = object()
+    for (_, row), label in zip(rows.iterrows(), labels, strict=True):
+        if group_by is not None and row[group_by] != previous:
+            if positions:
+                y -= 0.4
+            positions.append(y)
+            tick_labels.append(str(row[group_by]))
+            headings.append(len(positions) - 1)
+            previous = row[group_by]
+            y -= 1
+        positions.append(y)
+        tick_labels.append(label)
+        feature_y.append(y)
+        y -= 1
+
+    apply_science_style(base_size=fontsize)
+    n_tiers = len(shown_tiers)
+    height = 0.28 * fontsize / 10 * len(positions) * (1 + 0.25 * (n_tiers - 1)) + 1.6
+    fig, ax = plt.subplots(figsize=figsize or (7.0, height))
+    for index, y_row in enumerate(feature_y):
+        if index % 2 == 0:
+            ax.axhspan(y_row - 0.5, y_row + 0.5, color="#F0F0F0", zorder=0, linewidth=0)
+    offsets = np.linspace(0.27, -0.27, n_tiers) if n_tiers > 1 else np.zeros(1)
+    markers = ["o", "s", "^", "D", "v", "P"]
+    by_tier = {name: fitted[fitted["model"] == name].set_index("feature") for name in shown_tiers}
+    size = 0.6 * fontsize
+    for j, name in enumerate(shown_tiers):
+        part = by_tier[name].reindex(rows["feature"])
+        ys = np.array(feature_y) + offsets[j]
+        usable = part["effect"].notna().to_numpy()
+        ax.hlines(
+            ys[usable],
+            part["ci_low"][usable],
+            part["ci_high"][usable],
+            color="black",
+            linewidth=1,
+            zorder=2,
+        )
+        significant = (part["p_fdr"] < fdr_alpha).to_numpy() & usable
+        for flag, face in ((True, "black"), (False, "white")):
+            mask = (significant == flag) & usable
+            ax.plot(
+                part["effect"].to_numpy()[mask],
+                ys[mask],
+                markers[j % len(markers)],
+                markersize=size,
+                markerfacecolor=face,
+                markeredgecolor="black",
+                markeredgewidth=1,
+                linestyle="",
+                zorder=3,
+            )
+    ax.axvline(0, color="0.3", linestyle="--", linewidth=0.8, zorder=1)
+    ax.set_yticks(positions, tick_labels)
+    ax.tick_params(axis="y", length=0)
+    for index in headings:
+        ax.get_yticklabels()[index].set_fontweight("bold")
+    ax.set_ylim(min(positions) - 0.7, max(positions) + 0.7)
+    ax.set_xlabel(x_label or "effect (95% CI)")
+    ax.grid(axis="y", visible=False)
+
+    def point(marker: str, face: str, label: str) -> Line2D:
+        return Line2D(
+            [0],
+            [0],
+            marker=marker,
+            linestyle="",
+            markersize=size,
+            markerfacecolor=face,
+            markeredgecolor="black",
+            label=label,
+        )
+
+    filled, open_ = f"FDR < {fdr_alpha:g}", f"FDR ≥ {fdr_alpha:g}"
+    if n_tiers > 1:  # the shapes name the tiers; the legend title explains the fill
+        handles = [
+            point(markers[j % len(markers)], "black", name) for j, name in enumerate(shown_tiers)
+        ]
+        legend_title = f"Filled marker: {filled}. Open marker: {open_}."
+    else:
+        handles = [point("o", "black", filled), point("o", "white", open_)]
+        legend_title = None
+    legend = fig.legend(
+        handles=handles,
+        loc="lower center",
+        ncol=min(len(handles), 3),
+        frameon=False,
+        fontsize=fontsize - 1,
+        title=legend_title,
+        title_fontsize=fontsize - 1,
+    )
+    if title:
+        ax.set_title(title, weight="bold")
+    fig.tight_layout()
+    fig.canvas.draw()
+    legend_height = legend.get_window_extent().height / fig.bbox.height
+    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
+    _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

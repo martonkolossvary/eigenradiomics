@@ -1,0 +1,1 @@
+`plot_forest` draws the effect and 95% CI of selected or top features of a `FeatureAssociationResult`, with filled markers for FDR-significant rows. It can show several model tiers in each row (`tiers`), keep one row per base feature (`one_per`), split the rows into sections (`group_by`), and take a label function (`label_by`).

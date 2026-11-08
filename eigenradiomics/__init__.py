@@ -10,16 +10,19 @@ from eigenradiomics.batch_effects import (
     plot_batch_effects,
     write_batch_effects_excel,
 )
-from eigenradiomics.catalog import FeatureCatalog
+from eigenradiomics.catalog import IBSI_FAMILY_GROUPS, IBSI_FAMILY_LABELS, FeatureCatalog
 from eigenradiomics.clinical import (
     compute_clinical_correlations,
     compute_module_trait_associations,
     encode_clinical_series,
 )
+from eigenradiomics.cohort import baseline_table, plot_flow_diagram
 from eigenradiomics.dataset import RadiomicsDataset, StudyDesign
 from eigenradiomics.feature_models import (
     FeatureAssociationResult,
+    compute_exposure_effects,
     compute_feature_associations,
+    plot_forest,
     plot_rwas_manhattan,
     plot_volcano,
 )
@@ -32,6 +35,12 @@ from eigenradiomics.ingest import (
     pair_observations,
     resolve_duplicates,
 )
+from eigenradiomics.linearity import (
+    LinearityResult,
+    compute_exposure_linearity,
+    plot_exposure_curves,
+)
+from eigenradiomics.mediation import compute_mediation_effects
 from eigenradiomics.pictologics import split_observer_tables
 from eigenradiomics.plotting import (
     Bar,
@@ -48,6 +57,7 @@ from eigenradiomics.preprocessing import (
     FeatureScoreSelector,
     RadiomicsFeatureRemover,
     RadiomicsPrepTransformer,
+    RedundantFeatureRemover,
 )
 from eigenradiomics.reducers import (
     BaseReducer,
@@ -77,6 +87,7 @@ __all__ = [
     "PairedReductionResult",
     "RadiomicsFeatureRemover",
     "FeatureScoreSelector",
+    "RedundantFeatureRemover",
     "ComBatHarmonizer",
     "WGCNAReducer",
     "PCAReducer",
@@ -91,6 +102,8 @@ __all__ = [
     "TriMAPReducer",
     "RadiomicsPrepTransformer",
     "FeatureCatalog",
+    "IBSI_FAMILY_GROUPS",
+    "IBSI_FAMILY_LABELS",
     "RadiomicsDataset",
     "StudyDesign",
     "MergeResult",
@@ -121,8 +134,16 @@ __all__ = [
     "compute_module_trait_associations",
     "encode_clinical_series",
     "compute_feature_associations",
+    "compute_exposure_effects",
     "FeatureAssociationResult",
     "plot_volcano",
+    "plot_forest",
+    "baseline_table",
+    "plot_flow_diagram",
+    "compute_mediation_effects",
+    "compute_exposure_linearity",
+    "plot_exposure_curves",
+    "LinearityResult",
     "compute_module_membership",
     "identify_hub_features",
     "compute_group_enrichment",

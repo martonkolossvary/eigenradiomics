@@ -655,3 +655,77 @@ def test_prep_without_clipping_keeps_out_of_range_values():
     assert np.allclose(np.asarray(free.transform(train)), train.to_numpy())
     with pytest.raises(ValueError, match="0 <= lower < upper <= 1"):
         RadiomicsPrepTransformer(winsor_lower=0.9, winsor_upper=0.1).fit(train)
+
+
+def test_prep_get_parameters_describes_the_fitted_transform():
+    from sklearn.preprocessing import PowerTransformer
+
+    rng = np.random.default_rng(3)
+    X = pd.DataFrame({"skewed": rng.lognormal(size=40), "flat": np.full(40, 2.0), "gaps": np.nan})
+    X.loc[:9, "gaps"] = rng.normal(size=10)
+    prep = RadiomicsPrepTransformer(winsor_lower=None, winsor_upper=None).fit(X)
+    params = prep.get_parameters().set_index("feature")
+    assert list(params.index) == ["skewed", "flat", "gaps"]
+    assert params.loc["skewed", "winsor_lower_bound"] == -np.inf
+    assert params.loc["skewed", "winsor_upper_bound"] == np.inf
+    expected = (
+        PowerTransformer(method="yeo-johnson", standardize=False).fit(X[["skewed"]]).lambdas_[0]
+    )
+    assert params.loc["skewed", "yeo_johnson_lambda"] == pytest.approx(expected)
+    assert np.isnan(params.loc["flat", "yeo_johnson_lambda"])  # constant: no power step
+    # z = (Yeo-Johnson value - mean) / std rebuilds the transform output
+    yj = (
+        PowerTransformer(method="yeo-johnson", standardize=False)
+        .fit(X[["skewed"]])
+        .transform(X[["skewed"]])
+        .ravel()
+    )
+    rebuilt = (yj - params.loc["skewed", "mean"]) / params.loc["skewed", "std"]
+    np.testing.assert_allclose(prep.transform(X)["skewed"], rebuilt)
+
+    clipped = RadiomicsPrepTransformer(skip_yeo_johnson=True, standardize=False).fit(X)
+    table = clipped.get_parameters().set_index("feature")
+    assert table.loc["skewed", "winsor_lower_bound"] == pytest.approx(
+        np.percentile(X["skewed"], 1)
+    )
+    assert table["yeo_johnson_lambda"].isna().all()
+    assert (table["mean"] == 0).all() and (table["std"] == 1).all()
+    names = RadiomicsPrepTransformer().fit(X.to_numpy()).get_parameters()["feature"]
+    assert list(names) == ["feature_0", "feature_1", "feature_2"]
+
+
+def test_prep_warns_when_yeo_johnson_collapses_and_a_first_z_score_avoids_it():
+    import warnings
+
+    from scipy import stats
+
+    # A feature with a narrow range just above 1, as "long runs emphasis" often has
+    rng = np.random.default_rng(1)
+    narrow = 1.0 + rng.gamma(1.0, 0.02, size=300)
+    X = pd.DataFrame({"narrow": narrow, "wide": rng.lognormal(size=300)})
+    with pytest.warns(UserWarning, match="1 feature\\(s\\) nearly constant"):
+        plain = RadiomicsPrepTransformer(winsor_lower=None, winsor_upper=None).fit(X)
+    params = plain.get_parameters().set_index("feature")
+    assert params.loc["narrow", "yeo_johnson_lambda"] < -30
+    assert params["yeo_johnson_collapsed"].tolist() == [True, False]
+    assert plain.transform(X)["narrow"].std() < 1e-6  # the information is gone
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        fixed = RadiomicsPrepTransformer(
+            winsor_lower=None, winsor_upper=None, standardize_before_yeo_johnson=True
+        ).fit(X)
+    params = fixed.get_parameters().set_index("feature")
+    assert abs(params.loc["narrow", "yeo_johnson_lambda"]) < 5
+    assert not params["yeo_johnson_collapsed"].any()
+    assert params.loc["narrow", "pre_mean"] == pytest.approx(narrow.mean())
+    assert params.loc["narrow", "pre_std"] == pytest.approx(narrow.std())
+    out = fixed.transform(X)
+    assert out.std(ddof=0).to_numpy() == pytest.approx([1.0, 1.0])
+    assert abs(stats.skew(out["narrow"])) < abs(stats.skew(narrow))
+    # The same pre-scaling applies to new rows: a shifted copy keeps its offset
+    shifted = fixed.transform(X.assign(narrow=narrow + 0.01))["narrow"]
+    assert (shifted > out["narrow"]).all()
+    # Without the option the pre-scaling columns are neutral
+    neutral = RadiomicsPrepTransformer(skip_yeo_johnson=True).fit(X).get_parameters()
+    assert (neutral["pre_mean"] == 0).all() and (neutral["pre_std"] == 1).all()

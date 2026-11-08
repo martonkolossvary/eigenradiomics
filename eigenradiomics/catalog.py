@@ -20,6 +20,33 @@ from eigenradiomics.preprocessing._feature_remover import _load_catalog, _normal
 # Columns shown first by :meth:`FeatureCatalog.annotate` when present.
 _LEADING_COLUMNS = ["feature", "config", "feature_key", "feature_name", "family", "family_group"]
 
+#: The IBSI feature families (the catalog column ``family``) in their large group
+#: (the column ``family_group``), in reporting order, with a plain name for figures
+#: and tables. Shape features form the morphology group.
+IBSI_FAMILY_GROUPS: dict[str, dict[str, str]] = {
+    "Intensity": {
+        "intensity": "Intensity statistics",
+        "local_intensity": "Local intensity",
+        "spatial_intensity": "Spatial intensity",
+        "histogram": "Intensity histogram",
+        "ivh": "Intensity-volume histogram (IVH)",
+    },
+    "Texture": {
+        "glcm": "GLCM (co-occurrence)",
+        "glrlm": "GLRLM (run length)",
+        "glszm": "GLSZM (size zone)",
+        "gldzm": "GLDZM (distance zone)",
+        "ngtdm": "NGTDM (grey tone difference)",
+        "ngldm": "NGLDM (grey level dependence)",
+    },
+    "Morphology": {"morphology": "Morphology (shape)"},
+}
+
+#: The plain name of each IBSI family, in reporting order.
+IBSI_FAMILY_LABELS: dict[str, str] = {
+    family: label for families in IBSI_FAMILY_GROUPS.values() for family, label in families.items()
+}
+
 
 class FeatureCatalog:
     """Normalized radiomics feature catalog keyed by ``config__feature_key``.

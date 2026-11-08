@@ -1,0 +1,1 @@
+`compute_mediation_effects` splits the exposure effect on each feature into indirect (through a mediator) and direct effects, with the product-of-coefficients method, bootstrap confidence intervals and an FDR per effect. The result is a `FeatureAssociationResult`, so `plot_forest` and `plot_volcano` work on it.

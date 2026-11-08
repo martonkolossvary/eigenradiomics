@@ -1,0 +1,1 @@
+`RadiomicsPrepTransformer` warns at `fit` when the Yeo-Johnson step makes a feature nearly constant, and `get_parameters()` marks it in `yeo_johnson_collapsed`. A feature with a narrow range far from zero (for example 1.00 to 1.18) can get a lambda beyond -30, and its values then become nearly equal.

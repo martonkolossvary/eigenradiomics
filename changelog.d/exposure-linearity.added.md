@@ -1,0 +1,1 @@
+`compute_exposure_linearity` tests whether a continuous exposure acts on each feature in a straight line (a restricted cubic spline in the ANCOVA, HC3 Wald test), and `plot_exposure_curves` draws the spline curve next to the straight line, one panel per feature.

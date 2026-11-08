@@ -1,0 +1,1 @@
+`RadiomicsPrepTransformer(standardize_before_yeo_johnson=True)` z-scores each feature with the training mean and SD before the Yeo-Johnson step, which keeps the fitted lambda moderate. `get_parameters()` reports this first z-score in `pre_mean` and `pre_std`.

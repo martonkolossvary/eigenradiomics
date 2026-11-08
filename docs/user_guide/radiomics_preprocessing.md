@@ -132,6 +132,26 @@ for using it together with the QC functions.
 
 ---
 
+## Removing Constant Features and Exact Copies
+
+A template computes a feature under several settings, and some settings give the
+same values in every image. `RedundantFeatureRemover` learns from the training
+rows which columns hold one value only and which columns copy an earlier column,
+and leaves them out. Fit it on the rows that define the features, for example the
+baseline visit, and apply it unchanged to the other rows:
+
+```python
+from eigenradiomics import RedundantFeatureRemover
+
+remover = RedundantFeatureRemover().fit(baseline[features])
+remover.decisions_            # feature, kept, reason ("passed", "constant", "copy"), copy_of
+followup_kept = remover.transform(followup[features])
+```
+
+A missing value matches a missing value, so a copy also has its gaps in the same rows.
+
+---
+
 ## Per-Feature Cleaning with `RadiomicsPrepTransformer`
 
 `RadiomicsPrepTransformer` is a scikit-learn-compatible transformer that

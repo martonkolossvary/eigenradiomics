@@ -1,0 +1,1 @@
+`RedundantFeatureRemover` leaves out constant features and exact copies of earlier features. It learns them from the training rows (for example the baseline visit) and records the reason and the copied feature for each column in `decisions_`.

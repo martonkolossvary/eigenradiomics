@@ -1,0 +1,1 @@
+`RadiomicsPrepTransformer.get_parameters()` returns the fitted winsorizing bounds, Yeo-Johnson lambda, mean and SD of each feature as a table, so that the exact transform can be saved with the results.

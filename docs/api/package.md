@@ -7,14 +7,16 @@ docstrings live on the per-area API pages linked in each row.
 
 | Area | Objects | Reference |
 |------|---------|-----------|
-| Ingestion & datasets | `FeatureCatalog`, `RadiomicsDataset`, `StudyDesign`, `MergeResult`, `normalize_id_column`, `resolve_duplicates`, `merge_tables`, `split_observer_tables` | [Ingestion & Datasets](ingestion.md) |
-| Preprocessing & selection | `RadiomicsPrepTransformer`, `RadiomicsFeatureRemover`, `FeatureScoreSelector`, `ComBatHarmonizer` | [Preprocessing](preprocessing.md) |
+| Ingestion & datasets | `FeatureCatalog`, `IBSI_FAMILY_GROUPS`, `IBSI_FAMILY_LABELS`, `RadiomicsDataset`, `StudyDesign`, `MergeResult`, `normalize_id_column`, `resolve_duplicates`, `merge_tables`, `find_identical_rows`, `pair_observations`, `PairResult`, `split_observer_tables` | [Ingestion & Datasets](ingestion.md) |
+| Preprocessing & selection | `RadiomicsPrepTransformer`, `RadiomicsFeatureRemover`, `FeatureScoreSelector`, `RedundantFeatureRemover`, `ComBatHarmonizer` | [Preprocessing](preprocessing.md) |
 | Reproducibility QC | `compute_reproducibility`, `plot_reproducibility_histograms`, `write_reproducibility_excel` | [Reproducibility](reproducibility.md) |
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
 | Dimensionality reduction | `BaseReducer`, `WGCNAReducer`, `PCAReducer`, `SparsePCAReducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `encode_clinical_series` | [Clinical & Module-Trait](clinical.md) |
-| Feature models | `compute_feature_associations`, `FeatureAssociationResult`, `plot_volcano` | [Feature Models](feature_models.md) |
+| Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
+| Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |
+| Mediation & linearity | `compute_mediation_effects`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
 | Version | `__version__` | package version string |
 
 ```python
@@ -23,7 +25,8 @@ from eigenradiomics import (
     FeatureCatalog, RadiomicsDataset, StudyDesign,
     normalize_id_column, resolve_duplicates, merge_tables, split_observer_tables,
     # preprocessing & selection
-    RadiomicsPrepTransformer, RadiomicsFeatureRemover, FeatureScoreSelector, ComBatHarmonizer,
+    RadiomicsPrepTransformer, RadiomicsFeatureRemover, FeatureScoreSelector, RedundantFeatureRemover,
+    ComBatHarmonizer,
     # pre-analysis QC
     compute_reproducibility, compute_batch_effects,
     # dimensionality reduction
@@ -34,7 +37,11 @@ from eigenradiomics import (
     compute_clinical_correlations, compute_module_trait_associations,
     compute_group_enrichment, identify_hub_features,
     # feature-outcome models + volcano
-    compute_feature_associations, plot_volcano,
+    compute_feature_associations, compute_exposure_effects, plot_volcano, plot_forest,
+    # cohort description
+    baseline_table, plot_flow_diagram,
+    # mediation and the shape of a continuous exposure
+    compute_mediation_effects, compute_exposure_linearity, plot_exposure_curves,
 )
 ```
 

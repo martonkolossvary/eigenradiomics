@@ -40,6 +40,19 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
         If True, skips the Yeo-Johnson power transformation step.
     standardize : bool, default=True
         If True, standardizes features to zero mean and unit variance.
+    standardize_before_yeo_johnson : bool, default=False
+        If True, z-scores each feature (with the training mean and SD) before the
+        Yeo-Johnson step. The power transform is not scale-free: for a feature
+        with a narrow range far from zero (for example 1.00 to 1.18), its fitted
+        lambda can be extreme (beyond -30), and the values then become nearly
+        equal. A z-score first keeps lambda moderate.
+
+    Warns
+    -----
+    UserWarning
+        At ``fit``, when Yeo-Johnson makes a feature nearly constant (spread below
+        1e-6 of its magnitude). The feature then carries no information; set
+        ``standardize_before_yeo_johnson=True`` or ``skip_yeo_johnson=True``.
     """
 
     def __init__(
@@ -49,11 +62,13 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
         winsor_upper: float | None = 0.99,
         skip_yeo_johnson: bool = False,
         standardize: bool = True,
+        standardize_before_yeo_johnson: bool = False,
     ):
         self.winsor_lower = winsor_lower
         self.winsor_upper = winsor_upper
         self.skip_yeo_johnson = skip_yeo_johnson
         self.standardize = standardize
+        self.standardize_before_yeo_johnson = standardize_before_yeo_johnson
 
     def _get_tags(self) -> dict[str, Any]:
         """Return scikit-learn tags for estimator checks (sklearn < 1.6)."""
@@ -96,6 +111,8 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
         self.winsor_bounds_: list[tuple[float, float]] = []
         self.power_transformers_: list[PowerTransformer | None] = []
         self.scales_: list[tuple[float, float]] = []
+        self.pre_scales_: list[tuple[float, float]] = []
+        collapsed = np.zeros(n_features, dtype=bool)
         all_nan_cols = []
 
         for col_idx in range(n_features):
@@ -109,6 +126,7 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
                 self.winsor_bounds_.append((np.nan, np.nan))
                 self.power_transformers_.append(None)
                 self.scales_.append((0.0, 1.0))
+                self.pre_scales_.append((0.0, 1.0))
                 continue
 
             # 1. Winsorization bounds
@@ -128,20 +146,27 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
             # Apply winsorization
             clipped = np.clip(valid_vals, lower, upper)
 
-            # 2. Yeo-Johnson
+            # 2. Yeo-Johnson, optionally on z-scores of the clipped values
             pt = None
+            pre_scale = (0.0, 1.0)
             if not self.skip_yeo_johnson:
                 # Skip transformation if column is constant to avoid PowerTransformer error
                 if np.nanvar(clipped) > 1e-12:
+                    if self.standardize_before_yeo_johnson:
+                        pre_scale = (float(np.mean(clipped)), float(np.std(clipped)))
                     pt = PowerTransformer(method="yeo-johnson", standardize=False)
-                    pt.fit(clipped.reshape(-1, 1))
-                    transformed = pt.transform(clipped.reshape(-1, 1)).ravel()
+                    inputs = ((clipped - pre_scale[0]) / pre_scale[1]).reshape(-1, 1)
+                    pt.fit(inputs)
+                    transformed = pt.transform(inputs).ravel()
+                    level = float(np.max(np.abs(transformed)))
+                    collapsed[col_idx] = float(np.std(transformed)) <= 1e-6 * max(level, 1e-300)
                 else:
                     transformed = clipped
             else:
                 transformed = clipped
 
             self.power_transformers_.append(pt)
+            self.pre_scales_.append(pre_scale)
 
             # 3. Standardization scale
             if self.standardize:
@@ -150,6 +175,18 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
                 self.scales_.append((mean, std))
             else:
                 self.scales_.append((0.0, 1.0))
+
+        self.yeo_johnson_collapsed_ = collapsed
+        if collapsed.any():
+            names = ", ".join(self.feature_names_in_[i] for i in np.flatnonzero(collapsed)[:5])
+            suffix = " ..." if collapsed.sum() > 5 else ""
+            warnings.warn(
+                f"Yeo-Johnson made {int(collapsed.sum())} feature(s) nearly constant "
+                f"(fitted lambda far from 0): {names}{suffix}. Set "
+                "standardize_before_yeo_johnson=True, or skip_yeo_johnson=True.",
+                UserWarning,
+                stacklevel=2,
+            )
 
         if all_nan_cols:
             names = ", ".join(self.feature_names_in_[i] for i in all_nan_cols[:5])
@@ -202,9 +239,11 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
             # 1. Apply winsorization
             clipped = np.clip(valid_vals, lower, upper)
 
-            # 2. Apply Yeo-Johnson
+            # 2. Apply Yeo-Johnson (to z-scores when the fit used them)
             if pt is not None:
-                transformed = pt.transform(clipped.reshape(-1, 1)).ravel()
+                pre_mean, pre_std = self.pre_scales_[col_idx]
+                inputs = ((clipped - pre_mean) / pre_std).reshape(-1, 1)
+                transformed = pt.transform(inputs).ravel()
             else:
                 transformed = clipped
 
@@ -222,3 +261,39 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
             return pd.DataFrame(X_trans, index=X.index, columns=X.columns)
 
         return cast(NDArray, X_trans)
+
+    def get_parameters(self) -> pd.DataFrame:
+        """Return the fitted parameters of each feature as a table.
+
+        Save the table with the results, so that a later reader knows the exact
+        transform, or so that the same transform can be checked on new data.
+
+        Returns
+        -------
+        parameters : pandas.DataFrame
+            One row per feature, in input order, with ``feature``,
+            ``winsor_lower_bound`` and ``winsor_upper_bound`` (``-inf`` and
+            ``inf`` without clipping), ``pre_mean`` and ``pre_std`` (the z-score
+            before Yeo-Johnson; 0 and 1 without it), ``yeo_johnson_lambda``
+            (missing when the step is skipped or the training column is
+            constant), ``yeo_johnson_collapsed`` (True when the power step made
+            the feature nearly constant), ``mean`` and ``std`` (0 and 1 without
+            standardization). A training column with no values has missing bounds.
+        """
+        check_is_fitted(self, "n_features_in_")
+        return pd.DataFrame(
+            {
+                "feature": [str(name) for name in self.feature_names_in_],
+                "winsor_lower_bound": [bounds[0] for bounds in self.winsor_bounds_],
+                "winsor_upper_bound": [bounds[1] for bounds in self.winsor_bounds_],
+                "pre_mean": [scale[0] for scale in self.pre_scales_],
+                "pre_std": [scale[1] for scale in self.pre_scales_],
+                "yeo_johnson_lambda": [
+                    np.nan if pt is None else float(pt.lambdas_[0])
+                    for pt in self.power_transformers_
+                ],
+                "yeo_johnson_collapsed": [bool(flag) for flag in self.yeo_johnson_collapsed_],
+                "mean": [scale[0] for scale in self.scales_],
+                "std": [scale[1] for scale in self.scales_],
+            }
+        )

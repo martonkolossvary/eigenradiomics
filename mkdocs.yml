@@ -113,6 +113,8 @@ nav:
       - Plotting: api/plotting.md
       - Clinical & Module-Trait: api/clinical.md
       - Feature Models: api/feature_models.md
+      - Cohort Description: api/cohort.md
+      - Mediation & Linearity: api/mediation_linearity.md
       - Validation Utilities (internal): api/utils.md
   - Project:
       - Quality Report: quality.md

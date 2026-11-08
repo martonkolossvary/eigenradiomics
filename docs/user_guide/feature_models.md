@@ -58,19 +58,152 @@ With a `RadiomicsDataset`, the outcome (`StudyDesign` time/event/target), `group
 (design group), and catalog are taken from the dataset automatically:
 `compute_feature_associations(dataset)`.
 
+## Effects of an exposure on each feature (trials)
+
+In a trial, the question is reversed: does a treatment change each feature? Then
+each feature is the outcome and the treatment is the predictor.
+`compute_exposure_effects` fits one model per feature. The default `"ancova"` model
+is follow-up value ~ exposure + baseline value of the same feature + covariates;
+`"change"` uses the follow-up minus the baseline value as the outcome:
+
+```python
+from eigenradiomics import compute_exposure_effects, plot_forest
+
+result = compute_exposure_effects(
+    followup[features],           # one row per patient: the follow-up values
+    clinical["treated"],          # the exposure (1 or 0), aligned by index
+    baseline=baseline[features],  # the baseline values of the same features
+    model_tiers={"Adjusted": ["age", "female", "ldl_baseline"]},
+    covariate_data=clinical,
+    catalog=catalog,
+)
+result.grouped_summary("family")   # significant features per family
+plot_forest(result, top=20, label_by="feature_name")
+```
+
+The effect is the difference in the feature between the exposure groups at the
+same baseline value. With `groups` (for example the patient of each plaque), the
+model has a random intercept for the group. The result is a
+`FeatureAssociationResult`, so `plot_volcano`, `to_excel` and the heatmap tracks
+work as below. `grouped_summary(by)` counts the features with an FDR below 0.05 per
+group, for example per `"family"` or per `"feature_name"` (one feature across its
+bin settings). `plot_forest` draws the effect and 95% CI of the top features, with
+filled markers for FDR-significant rows.
+
+To report several adjustment levels, give each its own tier and show them together.
+The forest plot then draws one marker per tier in each row, each tier with its own
+shape:
+
+```python
+models = {
+    "Model 1: baseline value": [],
+    "Model 2: + clinical factors": ["age", "female", "ldl_baseline"],
+    "Model 3: + plaque volume": ["age", "female", "ldl_baseline", "log_plaque_volume"],
+}
+result = compute_exposure_effects(followup[features], clinical["treated"], baseline=baseline[features],
+                                  model_tiers=models, covariate_data=clinical, catalog=catalog)
+plot_forest(
+    result,
+    tier="Model 3: + plaque volume",  # chooses and orders the rows
+    tiers=list(models),               # drawn in each row
+    one_per="feature_name",           # the best bin setting of each base feature
+    group_by="family_group",          # a bold section per large IBSI group
+    label_by=lambda row: f"{row['feature_name']} ({row['family']})",
+    fontsize=12,
+)
+```
+
+Each tier has its own Benjamini-Hochberg correction. Use the same patients in all
+tiers (complete cases for the largest model), so that the tiers differ only in
+their adjustment.
+
+## Describe the cohort: Table 1 and flow diagram
+
+`baseline_table` gives one row per baseline variable: the median (interquartile
+range) or the number (percent) in each group, and a p-value (Mann-Whitney U,
+Fisher exact or chi-square test). `plot_flow_diagram` draws a CONSORT-style
+diagram; a step is a box text, or a pair of the box text and the text of the side
+box for the patients left out:
+
+```python
+from eigenradiomics import baseline_table, plot_flow_diagram
+
+table_1 = baseline_table(
+    patients, "treated",
+    {"age": "Age, years", "female": "Female sex", "center": "Center"},
+    group_labels={1: "Statin", 0: "No statin"},
+    categorical=["center"],
+)
+plot_flow_diagram(
+    [("355 patients", "2 left out: duplicate images"), "353 patients"],
+    {"Statin": [("157 patients", "1 left out: missing covariate"), "156 analysed"],
+     "No statin": [("171 patients", "2 left out: missing covariate"), "169 analysed"]},
+    path="flow_diagram.png",
+)
+```
+
+## Mediation and the shape of a continuous exposure
+
+`compute_mediation_effects` splits the effect of an exposure on each feature into
+a part through a mediator (indirect) and the rest (direct), with the
+product-of-coefficients method and bootstrap confidence intervals. With
+`baseline`, the models have the ANCOVA form. The result has the tiers
+`"Total effect"`, `"Direct effect"` and `"Indirect effect"`, so `plot_forest`
+can show all three in each row:
+
+```python
+from eigenradiomics import compute_mediation_effects, plot_forest
+
+paths = compute_mediation_effects(
+    followup[features], clinical["statin"], clinical["ldl_reduction"],
+    baseline=baseline[features], adjust_for=["age", "female", "ldl_baseline"],
+    covariate_data=clinical, n_boot=1000, catalog=catalog,
+)
+plot_forest(paths, tier="Total effect", tiers=paths.tiers, top=20)
+```
+
+The split assumes no unmeasured confounding of the exposure, the mediator and the
+feature, and no exposure-mediator interaction.
+
+`compute_exposure_linearity` adds a restricted cubic spline of a continuous
+exposure (3 knots by default) to the ANCOVA and tests the spline terms;
+`plot_exposure_curves` draws the spline (solid, with a grey 95% CI band) next to
+the straight line (dashed), one panel per feature:
+
+```python
+from eigenradiomics import compute_exposure_linearity, plot_exposure_curves
+
+shape = compute_exposure_linearity(followup[top], clinical["ldl_reduction"],
+                                   baseline=baseline[top], adjust_for=["age"],
+                                   covariate_data=clinical, reference=0.0)
+plot_exposure_curves(shape, x_label="LDL-C reduction, mmol/L")
+```
+
+Three knots find a bend (for example a plateau); four or five knots also find an
+S shape.
+
 ## Volcano plots (1 → 3×3)
 
 `plot_volcano` draws one panel per model tier; the grid is chosen from the panel
 count (1→1×1, 2→1×2, 3→1×3, 4→2×2, 5–9→3×3) or set with `layout=(rows, cols)`.
-FDR-significant points are coloured by a catalog column. The colours come from
-the package's eight-colour `EIGEN_VIBRANT` palette (`tab20` for more than eight
-categories). An outlier-aware x-axis keeps one extreme effect from flattening a
-panel.
+FDR-significant points are filled and coloured by a catalog column; the other
+points are open grey markers, so significance does not depend on colour. The IBSI
+groups (`family_group`) get fixed colours that differ in lightness; other
+categories use the package's eight-colour `EIGEN_VIBRANT` palette (`tab20` for more
+than eight), or a `palette` you give. Two lines carry direct labels: the FDR cut
+(dashed) and the nominal p = 0.05 (dotted). An outlier-aware x-axis keeps one
+extreme effect from flattening a panel.
+
+With `marker_by="family"`, each IBSI family gets its own marker shape, and the
+legend lists the families under a heading for their large group (Intensity,
+Texture, Morphology). `IBSI_FAMILY_GROUPS` holds this structure with a plain name
+for each family; `category_labels` replaces the names.
 
 ```python
 from eigenradiomics import plot_volcano
 
-fig = plot_volcano(result, color_by="family_group", marker_by="family_group")
+fig = plot_volcano(result, color_by="family_group", marker_by="family",
+                   x_label="Difference at follow-up (SD)", fontsize=12)
 ```
 
 ![Volcano plot](../assets/figures/volcano.png)

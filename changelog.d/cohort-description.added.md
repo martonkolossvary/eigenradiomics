@@ -1,0 +1,1 @@
+`baseline_table` summarizes baseline variables per group (median and interquartile range, or number and percent) with a p-value, and `plot_flow_diagram` draws a CONSORT-style flow diagram of the cohort selection.

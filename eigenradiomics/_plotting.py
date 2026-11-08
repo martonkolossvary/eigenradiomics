@@ -23,7 +23,17 @@ OKABE_ITO: list[str] = [
 CVD_MARKERS: list[str] = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
 
 
-def apply_science_style(figure_titlesize: int = 13) -> None:
+#: Colours of the IBSI feature groups (catalog column ``family_group``). Each passes
+#: 3:1 against white, and the intensity and texture colours differ in lightness
+#: (4.8:1), so the groups stay apart in grey scale. Points get a dark outline.
+IBSI_GROUP_COLORS: dict[str, str] = {
+    "Intensity": "#00447C",  # dark blue
+    "Texture": "#E69F00",  # orange (Okabe-Ito)
+    "Morphology": "#009E73",  # bluish green (Okabe-Ito)
+}
+
+
+def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> None:
     """Apply the SciencePlots accessible style with a safe sans-serif fallback.
 
     Uses the ``["science", "no-latex"]`` style when available and falls back to
@@ -34,6 +44,10 @@ def apply_science_style(figure_titlesize: int = 13) -> None:
     ----------
     figure_titlesize : int
         Font size for figure suptitles (differs slightly between plot types).
+    base_size : float
+        Font size of normal text. Axis labels get 1 point more, axis titles 2 points
+        more and tick labels 1 point less. The default 10 keeps the earlier sizes;
+        use 12 for figures read at their printed size.
     """
     try:
         plt.style.use(["science", "no-latex"])
@@ -48,11 +62,11 @@ def apply_science_style(figure_titlesize: int = 13) -> None:
         {
             "font.family": "sans-serif",
             "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans", "sans-serif"],
-            "font.size": 10,
-            "axes.labelsize": 11,
-            "axes.titlesize": 12,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "figure.titlesize": figure_titlesize,
+            "font.size": base_size,
+            "axes.labelsize": base_size + 1,
+            "axes.titlesize": base_size + 2,
+            "xtick.labelsize": base_size - 1,
+            "ytick.labelsize": base_size - 1,
+            "figure.titlesize": max(figure_titlesize, base_size + 2),
         }
     )

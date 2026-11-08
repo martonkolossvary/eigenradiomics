@@ -432,6 +432,32 @@ def _volcano_result(n_tiers: int = 2, n_features: int = 8):
     )
 
 
+def test_volcano_groups_the_legend_by_large_family(tmp_path):
+    res = _volcano_result(n_tiers=1)
+    families = {"Intensity": "intensity", "Texture": "glcm", "Morphology": "morphology"}
+    res.table["family"] = res.table["family_group"].map(families)
+    res.table.loc[0, ["p_value", "p_fdr"]] = [1e-4, 1e-3]  # one significant feature
+    fig = plot_volcano(
+        res, marker_by="family", x_label="Effect (SD)", fontsize=12, path=tmp_path / "v.png"
+    )
+    texts = {text.get_text(): text for text in fig.legends[0].get_texts()}
+    assert texts["Intensity"].get_fontweight() == "bold"  # a heading above its families
+    assert {"Intensity statistics", "GLCM (co-occurrence)", "Morphology (shape)"} <= set(
+        texts
+    )  # IBSI labels
+    assert fig.axes[0].get_xlabel() == "Effect (SD)"
+    assert "FDR = 0.05 " in [text.get_text() for text in fig.axes[0].texts]  # the labelled FDR cut
+    plt.close(fig)
+    # One marker category in several colour groups: the flat legend, with the given labels.
+    res.table["family"] = "same"
+    palette = {"Texture": "#000000", "Intensity": "#E69F00", "Morphology": "#009E73"}
+    fig = plot_volcano(
+        res, marker_by="family", palette=palette, category_labels={"same": "One family"}
+    )
+    assert "One family" in [text.get_text() for text in fig.legends[0].get_texts()]
+    plt.close(fig)
+
+
 @pytest.mark.parametrize(
     ("n_tiers", "expected_axes", "expected_visible"),
     [(1, 1, 1), (2, 2, 2), (3, 3, 3), (4, 4, 4), (5, 9, 5), (9, 9, 9)],
@@ -687,7 +713,7 @@ def test_zero_p_value_kept_in_plots():
     ok = res.table.index[res.table["status"].eq("ok")]
     res.table.loc[ok[0], "p_value"] = 0.0  # an underflowed p-value
     fig = plot_volcano(res)
-    assert len(fig.axes[0].collections) == len(ok)  # one scatter call per point
+    assert sum(len(c.get_offsets()) for c in fig.axes[0].collections) == len(ok)  # no point lost
     plt.close(fig)
     fig = plot_rwas_manhattan(res)
     y = fig.axes[0].collections[0].get_offsets()[:, 1]
@@ -762,9 +788,8 @@ def test_log2_effect_nan_for_linear_beta():
 
 def test_volcano_reference_line_labelled_nominal():
     fig = plot_volcano(_volcano_result(n_tiers=1), fdr_alpha=0.05)
-    labels = [text.get_text() for text in fig.legends[0].get_texts()]
-    assert "p = 0.05 (nominal)" in labels
-    assert not any("(FDR)" in label for label in labels)
+    labels = [text.get_text() for text in fig.axes[0].texts]  # direct labels on the lines
+    assert labels == ["p = 0.05 "]  # no significant feature, so no FDR cut line
     plt.close(fig)
 
 

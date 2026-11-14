@@ -1,0 +1,1 @@
+`plot_volcano(threshold_lines=False)` leaves out the FDR cut and the nominal p line, so only the fill shows significance. Without `color_by`, the legend swatch of the significant points has their highlight colour. With the same column for `color_by` and `marker_by`, the legend has one entry per category, with its colour and marker.

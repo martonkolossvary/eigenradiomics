@@ -786,6 +786,33 @@ def test_log2_effect_nan_for_linear_beta():
     assert np.allclose(res.bar(value="log2_effect").data, expected)
 
 
+def test_volcano_without_threshold_lines():
+    res = _volcano_result(n_tiers=1)
+    res.table.loc[0, ["p_value", "p_fdr"]] = [1e-4, 1e-3]  # one significant feature
+    fig = plot_volcano(res, color_by=None, marker_by="family_group", threshold_lines=False)
+    ax = fig.axes[0]
+    assert len(ax.texts) == 0  # no line labels
+    horizontal = [line for line in ax.lines if len(set(line.get_ydata())) == 1 and len(set(line.get_xdata())) > 1]
+    assert horizontal == []  # only the vertical line at 0 remains
+    swatches = {text.get_text(): handle for text, handle in zip(fig.legends[0].get_texts(), fig.legends[0].legend_handles)}
+    assert swatches["FDR < 0.05 (filled)"].get_markerfacecolor() == "#D55E00"  # the colour of the points
+    plt.close(fig)
+
+
+def test_volcano_one_column_for_colour_and_marker():
+    res = _volcano_result(n_tiers=1)
+    res.table.loc[res.table["family_group"] == "Texture", ["p_value", "p_fdr"]] = [1e-4, 1e-3]
+    fig = plot_volcano(res, color_by="family_group", marker_by="family_group")
+    texts = [text.get_text() for text in fig.legends[0].get_texts()]
+    assert sorted(texts[:-2]) == ["Intensity", "Morphology", "Texture"]  # each group once, no headings
+    assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
+    handles = dict(zip(texts, fig.legends[0].legend_handles))
+    assert handles["Texture"].get_markerfacecolor() == "#E69F00"  # the IBSI group colour
+    assert len({handles[group].get_marker() for group in ("Intensity", "Morphology", "Texture")}) == 3
+    assert all(text.get_fontweight() != "bold" for text in fig.legends[0].get_texts())
+    plt.close(fig)
+
+
 def test_volcano_reference_line_labelled_nominal():
     fig = plot_volcano(_volcano_result(n_tiers=1), fdr_alpha=0.05)
     labels = [text.get_text() for text in fig.axes[0].texts]  # direct labels on the lines

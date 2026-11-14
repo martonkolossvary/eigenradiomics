@@ -1167,6 +1167,8 @@ _NONSIG_COLOR = "#B8B8B8"
 _NONSIG_EDGE = "#767676"
 #: Outline of filled markers, so pale fills keep 3:1 against white.
 _POINT_EDGE = "#1A1A1A"
+#: Fill of the significant points when no *color_by* column colours them.
+_SIG_HIGHLIGHT = "#D55E00"
 
 
 def _resolve_layout(layout: str | tuple[int, int], n: int) -> tuple[int, int]:
@@ -1200,6 +1202,7 @@ def plot_volcano(
     palette: Mapping[str, Any] | None = None,
     category_labels: Mapping[str, str] | None = None,
     fdr_alpha: float = 0.05,
+    threshold_lines: bool = True,
     layout: str | tuple[int, int] = "auto",
     axis_mode: str = "panel",
     outlier_strategy: str = "clip",
@@ -1224,11 +1227,15 @@ def plot_volcano(
     Significance does not depend on colour: FDR-significant points are filled
     (with a dark outline), the others are open grey markers. Two lines carry direct
     labels: the FDR cut (dashed, the largest p-value with FDR < ``fdr_alpha``) and
-    the nominal p = ``fdr_alpha`` (dotted).
+    the nominal p = ``fdr_alpha`` (dotted). ``threshold_lines=False`` leaves both out,
+    so only the fill shows significance. Without *color_by*, the significant points
+    have one highlight colour.
 
     When each *marker_by* category lies in one *color_by* category (for example
     the IBSI families in their large groups), the legend lists the marker
-    categories under a heading for each colour category.
+    categories under a heading for each colour category. When *marker_by* and
+    *color_by* are the same column, each category has one legend entry with its
+    colour and marker.
 
     Parameters
     ----------
@@ -1251,6 +1258,9 @@ def plot_volcano(
         IBSI families: :data:`~eigenradiomics.catalog.IBSI_FAMILY_LABELS`.
     fdr_alpha : float
         FDR threshold for "significant" points.
+    threshold_lines : bool, default=True
+        Whether to draw the FDR cut and the nominal p = ``fdr_alpha`` line, with
+        their labels.
     layout : "auto" or (rows, cols)
         Panel grid.
     axis_mode : {"panel", "shared"}
@@ -1368,6 +1378,7 @@ def plot_volcano(
             ylim,
             x_label,
             fontsize,
+            threshold_lines,
         )
         if index % cols == 0:
             ax.set_ylabel(r"$-\log_{10}$(p-value)")
@@ -1391,12 +1402,21 @@ def plot_volcano(
 
     significance = [
         blank("Significance"),
-        point("o", "0.25", _POINT_EDGE, f"FDR < {fdr_alpha:g} (filled)"),
+        point("o", "0.25" if color_map else _SIG_HIGHLIGHT, _POINT_EDGE, f"FDR < {fdr_alpha:g} (filled)"),
         point("o", "none", _NONSIG_EDGE, f"FDR ≥ {fdr_alpha:g} (open)"),
     ]
-    nested = has_color and has_marker and _is_nested(shown, marker_by, color_by)  # type: ignore[arg-type]
+    # One column sets both colour and marker: one legend entry per category, with both.
+    same = has_color and has_marker and marker_by == color_by
+    nested = not same and has_color and has_marker and _is_nested(shown, marker_by, color_by)  # type: ignore[arg-type]
     headings: list[str] = ["Significance"]
-    if nested:
+    if same:
+        handles = [
+            point(marker_map[c], color_map.get(c, _NONSIG_COLOR), _POINT_EDGE, labels.get(c, c))
+            for c in marker_cats
+        ]
+        handles += significance[1:]
+        ncol = len(handles)
+    elif nested:
         groups = []
         for category in _in_order(
             sorted(shown[color_by].dropna().astype(str).unique()), color_map
@@ -1480,6 +1500,7 @@ def _draw_volcano_panel(
     ylim: tuple[float, float],
     x_label: str,
     fontsize: float = 10,
+    threshold_lines: bool = True,
 ) -> None:
     ax.set_title(tier)
     ax.set_xlabel(x_label)
@@ -1495,7 +1516,7 @@ def _draw_volcano_panel(
     if color_map and color_by:
         frame["_colour"] = frame[color_by].astype(str).map(color_map).fillna(_NONSIG_COLOR)
     else:
-        frame["_colour"] = "#D55E00"
+        frame["_colour"] = _SIG_HIGHLIGHT
     size = 2.0 * fontsize
     for (marker, significant), part in frame.groupby(["_marker", "_sig"], sort=False):
         if significant:
@@ -1523,6 +1544,10 @@ def _draw_volcano_panel(
                 zorder=2,
             )
     ax.axvline(0, color="black", linestyle="-", linewidth=0.6, alpha=0.6, zorder=1)
+    ax.set_xlim(xlim)
+    ax.set_ylim(ylim)
+    if not threshold_lines:
+        return
     nominal = -np.log10(fdr_alpha)
     ax.axhline(nominal, color=_NONSIG_EDGE, linestyle=":", linewidth=1.0, zorder=1)
     significant_p = data.loc[data["_sig"], "p_value"]
@@ -1553,8 +1578,6 @@ def _draw_volcano_panel(
             fontsize=label_size,
             color="0.3",
         )
-    ax.set_xlim(xlim)
-    ax.set_ylim(ylim)
 
 
 def plot_rwas_manhattan(

@@ -11,6 +11,7 @@ from eigenradiomics.preprocessing._harmonize import ComBatHarmonizer
 from eigenradiomics.preprocessing._prep import RadiomicsPrepTransformer
 from eigenradiomics.preprocessing._redundancy import RedundantFeatureRemover
 from eigenradiomics.preprocessing._score_selector import FeatureScoreSelector
+from eigenradiomics.preprocessing._size import SizeAdjuster
 
 __all__ = [
     "RadiomicsFeatureRemover",
@@ -22,4 +23,5 @@ __all__ = [
     "FeatureScoreSelector",
     "RedundantFeatureRemover",
     "ComBatHarmonizer",
+    "SizeAdjuster",
 ]

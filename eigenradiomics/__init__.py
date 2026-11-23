@@ -74,6 +74,7 @@ from eigenradiomics.preprocessing import (
     RadiomicsFeatureRemover,
     RadiomicsPrepTransformer,
     RedundantFeatureRemover,
+    SizeAdjuster,
 )
 from eigenradiomics.reducers import (
     BaseReducer,
@@ -104,6 +105,7 @@ __all__ = [
     "RadiomicsFeatureRemover",
     "FeatureScoreSelector",
     "RedundantFeatureRemover",
+    "SizeAdjuster",
     "ComBatHarmonizer",
     "WGCNAReducer",
     "PCAReducer",

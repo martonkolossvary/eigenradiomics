@@ -1,0 +1,1 @@
+`plot_effect_agreement`: each panel now joins only the two results of its pair. Before, it kept only the features fitted in every result, so pairs with other features (for example two plaque components side by side) showed no points.

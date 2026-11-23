@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -344,6 +346,15 @@ def test_mediation_plots(tmp_path):
     assert (tmp_path / "qq.png").exists() and len(fig.axes) == 2
     points = fig.axes[0].collections[-1].get_offsets()
     assert len(points) == 3  # one point per feature
+    # A strong signal: the y-axis follows the observed values and keeps every point
+    # in view, and a p of 0 (underflow) stays finite.
+    strong = result.table.copy()
+    strong.loc[strong["model"] == "Indirect effect", "mediator_to_feature_p"] = [1e-40, 1e-20, 0.0]
+    fig = plot_mediation_qq({"Strong": dataclasses.replace(result, table=strong)})
+    ax = fig.axes[0]
+    observed = ax.collections[-1].get_offsets()[:, 1]
+    assert np.isfinite(observed).all() and observed.max() <= ax.get_ylim()[1]
+    assert ax.get_xlim()[1] < ax.get_ylim()[1]
     with pytest.raises(ValueError, match="no column"):
         plot_mediation_qq({"Set 1": result}, column="zz")
     with pytest.raises(TypeError, match="MediationResult"):
@@ -354,3 +365,12 @@ def test_mediation_plots(tmp_path):
         )
     with pytest.raises(ValueError, match="not a column"):
         plot_mediation_example(followup, baseline, exposure, mediator, result, "zz")
+
+
+def test_plot_text_has_no_negative_zero():
+    from eigenradiomics.mediation_plots import _format_ci, _percent
+
+    assert _percent(-0.004) == "0%"
+    assert _percent(-0.012) == "-1%"
+    assert _percent(0.48) == "48%"
+    assert _format_ci(-0.001, -0.02, 0.004) == "0.00 (-0.02 to 0.00)"

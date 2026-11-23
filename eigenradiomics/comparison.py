@@ -490,23 +490,37 @@ def plot_effect_agreement(
     axis_labels = {**{name: name for name in names}, **(axis_labels or {})}
     units = units or {}
     tier_labels = tier_labels or {}
-    overlaps = {tier: significance_overlap(results, tier, fdr_alpha=fdr_alpha) for tier in tiers}
+    # Each pair on its own: a panel shows the features fitted in its two results, even
+    # when other results have other features (for example another plaque component).
+    overlaps = {
+        (tier, a, b): significance_overlap(
+            {a: results[a], b: results[b]}, tier, fdr_alpha=fdr_alpha
+        )
+        for tier in tiers
+        for a, b in pairs
+    }
 
     def effects(table: pd.DataFrame, name: str) -> pd.Series:
         return _on_plot_scale(results[name], table[f"{name} effect"])
 
     limits = {
         name: _symmetric_xlim(
-            np.concatenate([effects(overlaps[tier], name).to_numpy() for tier in tiers]),
+            np.concatenate(
+                [
+                    effects(table, name).to_numpy()
+                    for key, table in overlaps.items()
+                    if name in key[1:]
+                ]
+            ),
             "include",
             100.0,
         )
-        for name in names
+        for name in {name for pair in pairs for name in pair}
     }
     panels = {}
     for tier in tiers:
-        table = overlaps[tier]
         for a, b in pairs:
+            table = overlaps[tier, a, b]
             frame = pd.DataFrame(
                 {
                     "_x": effects(table, a),

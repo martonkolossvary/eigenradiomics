@@ -1,0 +1,1 @@
+Mediation plots: a share or an effect that rounds to 0 prints as "0%" or "0.00", not "-0%" or "-0.00". `plot_mediation_qq` no longer forces equal axes: the y-axis follows the observed p-values, so a strong signal stays readable, and a p-value of 0 stays finite.

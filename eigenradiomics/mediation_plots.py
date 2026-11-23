@@ -61,8 +61,18 @@ def _indirect_rows(result: MediationResult) -> pd.DataFrame:
     return result.table[result.table["model"] == "Indirect effect"].set_index("feature")
 
 
+def _number(value: float) -> str:
+    """A number with 2 decimals, without a minus sign on 0 (-0.004 gives "0.00")."""
+    return f"{value:.2f}" if round(value, 2) != 0 else "0.00"
+
+
 def _format_ci(value: float, low: float, high: float) -> str:
-    return f"{value:.2f} ({low:.2f} to {high:.2f})"
+    return f"{_number(value)} ({_number(low)} to {_number(high)})"
+
+
+def _percent(value: float) -> str:
+    """A share as a whole percent, without a minus sign on 0 (-0.4% gives "0%")."""
+    return f"{value:.0%}" if round(value * 100) != 0 else "0%"
 
 
 def _format_p(p: float) -> str:
@@ -404,8 +414,8 @@ def plot_mediation_summary(
                 ax.text(
                     0.02,
                     0.97,
-                    f"Share: {s['share']:.0%} (95% CI {s['share_ci_low']:.0%} to "
-                    f"{s['share_ci_high']:.0%}), median of {int(s['n_features'])} features",
+                    f"Share: {_percent(s['share'])} (95% CI {_percent(s['share_ci_low'])} to "
+                    f"{_percent(s['share_ci_high'])}), median of {int(s['n_features'])} features",
                     transform=ax.transAxes,
                     va="top",
                     fontsize=small,
@@ -641,6 +651,9 @@ def plot_mediation_qq(
     Correlated features move together, so the points can leave the band as a group
     even without signal: read the band as a guide, not a test.
 
+    The x-axis spans the expected values and the y-axis the observed ones, so a strong
+    signal stays readable; the two axes then have different scales.
+
     Parameters
     ----------
     results : mapping of str to MediationResult
@@ -680,15 +693,16 @@ def plot_mediation_qq(
         tail = (1 - ci_level) / 2
         low = -np.log10(stats.beta.ppf(1 - tail, rank, m - rank + 1))
         high = -np.log10(stats.beta.ppf(tail, rank, m - rank + 1))
+        observed = -np.log10(np.clip(p, np.finfo(float).tiny, 1.0))  # a p of 0 underflowed
         ax.fill_between(expected, low, high, color="0.85", linewidth=0)
-        top = max(float(expected.max()), float(-np.log10(p.min())) if m else 1.0) * 1.05
-        ax.plot([0, top], [0, top], color="black", linewidth=0.9)
-        ax.scatter(
-            expected, -np.log10(p), s=10, facecolor="white", edgecolor="black", linewidth=0.6
+        right = float(expected.max()) * 1.05 if m else 1.0
+        top = max(
+            right, float(observed.max()) * 1.05 if m else 1.0, float(high.max()) if m else 1.0
         )
-        ax.set_xlim(0, top)
+        ax.plot([0, right], [0, right], color="black", linewidth=0.9)
+        ax.scatter(expected, observed, s=10, facecolor="white", edgecolor="black", linewidth=0.6)
+        ax.set_xlim(0, right)
         ax.set_ylim(0, top)
-        ax.set_aspect("equal")
         ax.set_xlabel(r"Expected $-\log_{10}$ p")
         if i == 0:
             ax.set_ylabel(f"Observed $-\\log_{{10}}$ p,\n{label}")

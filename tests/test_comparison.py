@@ -143,6 +143,28 @@ def test_effect_agreement_lines_and_r():
     plt.close(fig)
 
 
+def test_effect_agreement_pairs_with_other_features():
+    # Two pairs of results with no shared feature (for example two plaque components):
+    # each panel shows the features of its own pair.
+    results = _results()
+    other = {}
+    for name in ("A", "B"):
+        table = results[name].table.assign(feature=lambda t: "y_" + t["feature"])
+        other[f"Y{name}"] = FeatureAssociationResult(
+            table=table, outcome_type="continuous", tiers=TIERS
+        )
+    fig = plot_effect_agreement(
+        {"A": results["A"], "B": results["B"], **other}, ["M1"], pairs=[("A", "B"), ("YA", "YB")]
+    )
+    for ax in fig.axes[:2]:
+        texts = [text.get_text() for text in ax.texts]
+        assert "no fitted features" not in texts
+        assert any(text.startswith("r = ") for text in texts)
+        points = sum(len(c.get_offsets()) for c in ax.collections)
+        assert points == 6
+    plt.close(fig)
+
+
 def test_effect_agreement_unknown_pair():
     with pytest.raises(KeyError, match="unknown"):
         plot_effect_agreement(_results(), TIERS, pairs=[("A", "D")])

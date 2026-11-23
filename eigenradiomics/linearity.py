@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from eigenradiomics._influence import most_influential_rows
 from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._stats import _fdr_correct
 from eigenradiomics._utils import _save_figure
@@ -69,6 +70,8 @@ class LinearityResult:
         One row per feature: ``n``, the straight-line ``slope`` with its 95% CI
         and ``p_linear``, ``p_nonlinear`` (the Wald test of the spline terms, HC3)
         and ``p_nonlinear_fdr`` (Benjamini-Hochberg over the features tested).
+        With an influence check, also ``left_out``, ``p_nonlinear_without`` and
+        ``p_nonlinear_fdr_without``.
     curves : pandas.DataFrame
         The curves on a grid of exposure values: ``feature``, ``exposure``,
         ``spline``, ``spline_low``, ``spline_high`` and ``linear``, all as
@@ -98,6 +101,7 @@ def compute_exposure_linearity(
     n_knots: int = 3,
     reference: float | None = None,
     grid_size: int = 50,
+    leave_out_influential: int = 0,
 ) -> LinearityResult:
     """Test whether a continuous exposure acts on each feature in a straight line.
 
@@ -125,12 +129,19 @@ def compute_exposure_linearity(
         The exposure value at which the curves are 0 (default: the median).
     grid_size : int
         The number of exposure values in each curve.
+    leave_out_influential : int, default=0
+        An influence check. For each feature, leave out this many units: the
+        ones whose removal changes the spline terms the most (found one at a
+        time), and test the spline terms again with the same knots. A bend that
+        rests on one or two units at the end of the exposure range then goes.
 
     Returns
     -------
     LinearityResult
     """
     sm = _import_statsmodels()
+    if leave_out_influential < 0:
+        raise ValueError(f"leave_out_influential must be 0 or more, got {leave_out_influential}.")
     if n_knots not in _KNOT_QUANTILES:
         raise ValueError(f"n_knots must be 3, 4 or 5, got {n_knots}.")
     index = followup.index
@@ -180,17 +191,22 @@ def compute_exposure_linearity(
         restriction = np.eye(spline_design.shape[1])[terms]
         test = curved.wald_test(restriction, scalar=True)
         low, high = linear.conf_int()[1]
-        rows.append(
-            {
-                "feature": feature,
-                "n": len(frame),
-                "slope": linear.params[1],
-                "slope_ci_low": low,
-                "slope_ci_high": high,
-                "p_linear": linear.pvalues[1],
-                "p_nonlinear": float(test.pvalue),
-            }
-        )
+        row = {
+            "feature": feature,
+            "n": len(frame),
+            "slope": linear.params[1],
+            "slope_ci_low": low,
+            "slope_ci_high": high,
+            "p_linear": linear.pvalues[1],
+            "p_nonlinear": float(test.pvalue),
+        }
+        if leave_out_influential:
+            out = most_influential_rows(spline_design, y, terms, leave_out_influential)
+            keep = np.setdiff1d(np.arange(len(y)), out)
+            again = sm.OLS(y[keep], spline_design[keep]).fit(cov_type="HC3", use_t=True)
+            row["left_out"] = ", ".join(str(label) for label in frame.index[out])
+            row["p_nonlinear_without"] = float(again.wald_test(restriction, scalar=True).pvalue)
+        rows.append(row)
         coefficients = curved.params[1 : 2 + spline.shape[1]]
         covariance = curved.cov_params()[1 : 2 + spline.shape[1], 1 : 2 + spline.shape[1]]
         estimate = shift @ coefficients
@@ -210,6 +226,8 @@ def compute_exposure_linearity(
         )
     table = pd.DataFrame(rows)
     table["p_nonlinear_fdr"] = _fdr_correct(table["p_nonlinear"].to_numpy()) if len(table) else []
+    if leave_out_influential and len(table):
+        table["p_nonlinear_fdr_without"] = _fdr_correct(table["p_nonlinear_without"].to_numpy())
     return LinearityResult(table, pd.concat(curves, ignore_index=True), x, knots, reference)
 
 

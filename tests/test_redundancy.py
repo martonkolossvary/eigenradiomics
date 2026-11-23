@@ -98,3 +98,63 @@ def test_input_checks():
     fitted = RedundantFeatureRemover().fit(_X())
     with pytest.raises(ValueError, match="DataFrame"):
         fitted.transform(np.zeros((2, 7)))
+
+
+def test_affine_copies_are_straight_line_functions_with_the_same_gaps():
+    a = np.array([1.0, 2.0, 4.0, 7.0, 11.0, np.nan])
+    X = pd.DataFrame(
+        {
+            "a": a,
+            "b": 2 * a + 3,  # straight line, same gap
+            "c": 1 - 0.5 * a,  # straight line with a negative slope
+            "d": a**2,  # monotone, not a straight line
+            "e": np.append(2 * a[:-1] + 3, 99.0),  # straight line, but a value in a's gap
+            "f": [1.0, 2.0, np.nan, np.nan, np.nan, np.nan],  # two values only
+            "g": [5.0, 9.0, np.nan, np.nan, np.nan, np.nan],  # a line through f, but 2 rows
+        }
+    )
+    assert RedundantFeatureRemover().fit(X).decisions_["reason"].tolist() == ["passed"] * 7
+    decisions = RedundantFeatureRemover(affine_copies=True).fit(X).decisions_.set_index("feature")
+    assert decisions["reason"].to_dict() == {
+        "a": "passed",
+        "b": "affine_copy",
+        "c": "affine_copy",
+        "d": "passed",
+        "e": "passed",
+        "f": "passed",
+        "g": "passed",
+    }
+    assert decisions.loc["b", "copy_of"] == "a" and decisions.loc["c", "copy_of"] == "a"
+
+
+def test_an_exact_copy_keeps_its_own_reason_with_affine_copies():
+    X = pd.DataFrame({"a": [1.0, 2.0, 4.0], "b": [1.0, 2.0, 4.0], "c": [3.0, 5.0, 9.0]})
+    reasons = RedundantFeatureRemover(affine_copies=True).fit(X).decisions_["reason"].tolist()
+    assert reasons == ["passed", "copy", "affine_copy"]
+
+
+def test_near_constant_follows_the_caret_rule():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(
+        {
+            "rare": [0.0] * 97 + [1.0, 2.0, 3.0],  # ratio 97, 3% distinct
+            "two_codes": [0.0] * 96 + [1.0] * 4,  # ratio 24, 2% distinct
+            "balanced": [0.0] * 50 + [1.0] * 50,  # ratio 1
+            "common_but_varied": [0.0] * 97 + list(rng.normal(size=3)),  # ratio 97, 4% distinct
+            "continuous": rng.normal(size=100),  # 100% distinct
+            "noisy_zeros": [0.0] * 60 + [1e-32] * 37 + [0.5, 0.7, 0.9],  # rounding noise
+        }
+    )
+    X.loc[0, "rare"] = np.nan  # a gap: the rule uses the values present
+    reasons = RedundantFeatureRemover(near_constant=True).fit(X).decisions_["reason"].tolist()
+    assert reasons == [
+        "near_constant",
+        "near_constant",
+        "passed",
+        "near_constant",
+        "passed",
+        "near_constant",  # 1e-32 counts as 0, so the ratio is 97 and not 60/37
+    ]
+    looser = RedundantFeatureRemover(near_constant=True, freq_ratio=30).fit(X)
+    assert looser.decisions_["reason"].tolist()[1] == "passed"  # ratio 24 is below 30
+    assert RedundantFeatureRemover().fit(X).decisions_["reason"].eq("passed").all()

@@ -29,6 +29,7 @@ from numpy.typing import NDArray
 from scipy import stats
 
 from eigenradiomics._features import resolve_analysis_features
+from eigenradiomics._influence import most_influential_rows
 from eigenradiomics._stats import _fdr_correct
 from eigenradiomics._utils import _format_family_name, _save_figure
 from eigenradiomics.catalog import FeatureCatalog
@@ -916,6 +917,7 @@ def compute_exposure_effects(
     covariate_data: pd.DataFrame | None = None,
     groups: Any = None,
     catalog: FeatureCatalog | pd.DataFrame | None = None,
+    leave_out_influential: int = 0,
 ) -> FeatureAssociationResult:
     """Estimate the effect of an exposure on each feature, as in a trial analysis.
 
@@ -960,6 +962,13 @@ def compute_exposure_effects(
         A cluster identifier for a random intercept, aligned by index.
     catalog : FeatureCatalog or DataFrame, optional
         Adds ``feature_name``, ``family``, ``family_group`` and ``config``.
+    leave_out_influential : int, default=0
+        An influence check (OLS only, so not with *groups*). For each fit, leave
+        out this many units: the ones whose removal changes the exposure effect
+        the most (DFBETA), found one at a time. The table then also has
+        ``left_out`` (their index labels), ``effect_without``, ``p_without`` and
+        ``p_fdr_without`` (Benjamini-Hochberg within each tier). A result that
+        rests on one or two units changes much without them.
 
     Returns
     -------
@@ -971,6 +980,10 @@ def compute_exposure_effects(
     """
     if model not in ("ancova", "change", "followup"):
         raise ValueError(f"model must be 'ancova', 'change' or 'followup', got {model!r}.")
+    if leave_out_influential < 0:
+        raise ValueError(f"leave_out_influential must be 0 or more, got {leave_out_influential}.")
+    if leave_out_influential and groups is not None:
+        raise ValueError("leave_out_influential works with OLS only, not with groups.")
     if model != "followup" and baseline is None:
         raise ValueError(f"model={model!r} needs the baseline values.")
     if not isinstance(followup, pd.DataFrame):
@@ -1022,6 +1035,10 @@ def compute_exposure_effects(
             fit = _fit_feature(work, "__exposure__", terms, spec)
             if fit.get("status") == "constant_feature":
                 fit["status"] = "constant_exposure"
+            if leave_out_influential and fit.get("status") == "ok":
+                fit.update(
+                    _without_influential(work, "__exposure__", terms, leave_out_influential)
+                )
             rows.append(
                 {
                     "model": tier_name,
@@ -1034,8 +1051,11 @@ def compute_exposure_effects(
                 }
             )
 
-    table = pd.DataFrame(rows).reindex(columns=[*_RESULT_FIELDS, "p_fdr"])
-    table = _apply_fdr(table)
+    influence = ["left_out", "effect_without", "p_without", "p_fdr_without"]
+    columns = [*_RESULT_FIELDS, "p_fdr", *(influence if leave_out_influential else [])]
+    table = _apply_fdr(pd.DataFrame(rows).reindex(columns=columns))
+    if leave_out_influential:
+        table = _apply_fdr(table, "p_without", "p_fdr_without")
     table = _annotate_catalog(table, catalog)
     return FeatureAssociationResult(table=table, outcome_type="continuous", tiers=list(tiers))
 
@@ -1099,12 +1119,40 @@ def _build_tiers(
     return tiers
 
 
-def _apply_fdr(table: pd.DataFrame) -> pd.DataFrame:
+def _apply_fdr(
+    table: pd.DataFrame, p_column: str = "p_value", fdr_column: str = "p_fdr"
+) -> pd.DataFrame:
     for _, idx in table.groupby("model", sort=False).groups.items():
-        mask = table.index.isin(idx) & table["p_value"].notna()
+        mask = table.index.isin(idx) & table[p_column].notna()
         if mask.any():
-            table.loc[mask, "p_fdr"] = _fdr_correct(table.loc[mask, "p_value"].to_numpy())
+            table.loc[mask, fdr_column] = _fdr_correct(table.loc[mask, p_column].to_numpy())
     return table
+
+
+def _without_influential(
+    work: pd.DataFrame, exposure: str, covariates: Sequence[str], n_rows: int
+) -> dict[str, Any]:
+    """The OLS exposure effect after leaving out the *n_rows* most influential units.
+
+    A unit is influential when leaving it out changes the exposure coefficient
+    much (its DFBETA, see :func:`~eigenradiomics._influence.most_influential_rows`).
+    The rows and the design are those of the main fit.
+    """
+    subset = work[["__outcome__", exposure, *covariates]].apply(pd.to_numeric, errors="coerce")
+    subset = subset.dropna()
+    design, _ = _design(subset, exposure, covariates)
+    y = subset["__outcome__"].to_numpy(dtype=float)
+    rows = most_influential_rows(design, y, [1], n_rows)
+    reduced = subset.drop(index=subset.index[rows])
+    reduced_design, sd = _design(reduced, exposure, covariates)
+    fit = _to_raw_units(
+        _fit_ols_hc3(reduced["__outcome__"].to_numpy(dtype=float), reduced_design, 1), sd
+    )
+    return {
+        "left_out": ", ".join(str(label) for label in subset.index[rows]),
+        "effect_without": fit.get("effect", np.nan),
+        "p_without": fit.get("p_value", np.nan),
+    }
 
 
 def _value_column(table: pd.DataFrame, value: str) -> pd.Series:
@@ -1295,56 +1343,21 @@ def plot_volcano(
     matplotlib.figure.Figure
     """
     import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
 
-    from eigenradiomics._plotting import IBSI_GROUP_COLORS, apply_science_style
-    from eigenradiomics.catalog import IBSI_FAMILY_LABELS
-    from eigenradiomics.plotting import _assign_colors
+    from eigenradiomics._plotting import apply_science_style
 
     if axis_mode not in ("panel", "shared"):
         raise ValueError(f"axis_mode must be 'panel' or 'shared', got {axis_mode!r}.")
-    if outlier_strategy not in ("clip", "include"):
-        raise ValueError(
-            f"outlier_strategy must be 'clip' or 'include', got {outlier_strategy!r}."
-        )
+    _check_outlier_strategy(outlier_strategy)
 
     panels = list(tiers) if tiers is not None else list(result.tiers)
     if not 1 <= len(panels) <= 9:
         raise ValueError(f"plot_volcano supports 1-9 panels, got {len(panels)}.")
 
-    is_ratio = result.outcome_type in ("survival", "binary")
-    shown = result.table[
-        result.table["model"].isin(panels)
-        & result.table["status"].eq("ok")
-        & result.table["p_value"].notna()
-    ].copy()
-    if is_ratio:
-        shown["_x"] = np.log2(shown["effect"].clip(lower=np.finfo(float).tiny))
-    else:
-        shown["_x"] = shown["coef"]
-    shown["_y"] = -np.log10(shown["p_value"].clip(lower=np.nextafter(0, 1)))
-    shown["_sig"] = shown["p_fdr"].lt(fdr_alpha)
-
-    has_color = bool(color_by) and color_by in shown.columns
-    categories = (
-        sorted(shown.loc[shown["_sig"], color_by].dropna().astype(str).unique())
-        if has_color
-        else []
+    shown = _volcano_points(result, panels, fdr_alpha)
+    color_map, marker_map, labels = _volcano_encodings(
+        shown, color_by, marker_by, palette, category_labels
     )
-    if palette is None and categories and set(categories) <= set(IBSI_GROUP_COLORS):
-        palette = IBSI_GROUP_COLORS
-    if palette is not None:
-        categories = _in_order(categories, palette)
-    color_map = _assign_colors(categories, palette) if categories else {}
-    has_marker = bool(marker_by) and marker_by in shown.columns
-    marker_cats = sorted(shown[marker_by].dropna().astype(str).unique()) if has_marker else []
-    labels = dict(category_labels) if category_labels is not None else {}
-    if not labels and marker_cats and set(marker_cats) <= set(IBSI_FAMILY_LABELS):
-        labels = IBSI_FAMILY_LABELS
-    marker_cats = _in_order(marker_cats, labels)
-    marker_map = {
-        c: _VOLCANO_MARKERS[i % len(_VOLCANO_MARKERS)] for i, c in enumerate(marker_cats)
-    }
 
     rows, cols = _resolve_layout(layout, len(panels))
     apply_science_style(base_size=fontsize)
@@ -1385,6 +1398,106 @@ def plot_volcano(
     for hidden in flat[len(panels) :]:
         hidden.set_visible(False)
 
+    legend = _volcano_legend(
+        fig, shown, color_by, marker_by, color_map, marker_map, labels, fdr_alpha, fontsize
+    )
+    if title:
+        fig.suptitle(title, weight="bold")
+    fig.tight_layout()
+    fig.canvas.draw()
+    legend_height = legend.get_window_extent().height / fig.bbox.height
+    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
+    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return fig
+
+
+def _check_outlier_strategy(outlier_strategy: str) -> None:
+    if outlier_strategy not in ("clip", "include"):
+        raise ValueError(
+            f"outlier_strategy must be 'clip' or 'include', got {outlier_strategy!r}."
+        )
+
+
+def _volcano_points(
+    result: FeatureAssociationResult, panels: Sequence[str], fdr_alpha: float
+) -> pd.DataFrame:
+    """The fitted rows of *panels*, with the plot columns ``_x``, ``_y`` and ``_sig``."""
+    shown = result.table[
+        result.table["model"].isin(panels)
+        & result.table["status"].eq("ok")
+        & result.table["p_value"].notna()
+    ].copy()
+    if result.outcome_type in ("survival", "binary"):
+        shown["_x"] = np.log2(shown["effect"].clip(lower=np.finfo(float).tiny))
+    else:
+        shown["_x"] = shown["coef"]
+    shown["_y"] = -np.log10(shown["p_value"].clip(lower=np.nextafter(0, 1)))
+    shown["_sig"] = shown["p_fdr"].lt(fdr_alpha)
+    return shown
+
+
+def _volcano_encodings(
+    shown: pd.DataFrame,
+    color_by: str | None,
+    marker_by: str | None,
+    palette: Mapping[str, Any] | None,
+    category_labels: Mapping[str, str] | None,
+) -> tuple[dict[str, Any], dict[str, str], Mapping[str, str]]:
+    """The colour of each *color_by* category (of the significant rows), the marker of
+    each *marker_by* category, and the legend labels of the marker categories."""
+    from eigenradiomics._plotting import IBSI_GROUP_COLORS
+    from eigenradiomics.catalog import IBSI_FAMILY_LABELS
+    from eigenradiomics.plotting import _assign_colors
+
+    has_color = bool(color_by) and color_by in shown.columns
+    categories = (
+        sorted(shown.loc[shown["_sig"], color_by].dropna().astype(str).unique())
+        if has_color
+        else []
+    )
+    if palette is None and categories and set(categories) <= set(IBSI_GROUP_COLORS):
+        palette = IBSI_GROUP_COLORS
+    if palette is not None:
+        categories = _in_order(categories, palette)
+    color_map = _assign_colors(categories, palette) if categories else {}
+    has_marker = bool(marker_by) and marker_by in shown.columns
+    marker_cats = sorted(shown[marker_by].dropna().astype(str).unique()) if has_marker else []
+    labels = dict(category_labels) if category_labels is not None else {}
+    if not labels and marker_cats and set(marker_cats) <= set(IBSI_FAMILY_LABELS):
+        labels = IBSI_FAMILY_LABELS
+    marker_cats = _in_order(marker_cats, labels)
+    marker_map = {
+        c: _VOLCANO_MARKERS[i % len(_VOLCANO_MARKERS)] for i, c in enumerate(marker_cats)
+    }
+    return color_map, marker_map, labels
+
+
+def _volcano_legend(
+    fig: Any,
+    shown: pd.DataFrame,
+    color_by: str | None,
+    marker_by: str | None,
+    color_map: Mapping[str, Any],
+    marker_map: Mapping[str, str],
+    labels: Mapping[str, str],
+    fdr_alpha: float,
+    fontsize: float,
+    significance_labels: tuple[str, str] | None = None,
+    extra: Sequence[Any] = (),
+    columns: int | None = None,
+) -> Any:
+    """The figure legend of a volcano plot, below the panels.
+
+    *significance_labels* replaces the texts of the filled and the open marker,
+    *extra* adds handles (for example lines) after them, and *columns* sets the
+    number of legend columns.
+    """
+    from matplotlib.lines import Line2D
+
+    has_color = bool(color_by) and color_by in shown.columns
+    has_marker = bool(marker_by) and marker_by in shown.columns
+    marker_cats = list(marker_map)
+
     def point(marker: str, face: Any, edge: str, label: str) -> Line2D:
         return Line2D(
             [0],
@@ -1400,10 +1513,20 @@ def plot_volcano(
     def blank(label: str = "") -> Line2D:
         return Line2D([0], [0], linestyle="", marker="", label=label)
 
+    filled_label, open_label = significance_labels or (
+        f"FDR < {fdr_alpha:g} (filled)",
+        f"FDR ≥ {fdr_alpha:g} (open)",
+    )
     significance = [
         blank("Significance"),
-        point("o", "0.25" if color_map else _SIG_HIGHLIGHT, _POINT_EDGE, f"FDR < {fdr_alpha:g} (filled)"),
-        point("o", "none", _NONSIG_EDGE, f"FDR ≥ {fdr_alpha:g} (open)"),
+        point(
+            "o",
+            "0.25" if color_map else _SIG_HIGHLIGHT,
+            _POINT_EDGE,
+            filled_label,
+        ),
+        point("o", "none", _NONSIG_EDGE, open_label),
+        *extra,
     ]
     # One column sets both colour and marker: one legend entry per category, with both.
     same = has_color and has_marker and marker_by == color_by
@@ -1456,7 +1579,7 @@ def plot_volcano(
     legend = fig.legend(
         handles=handles,
         loc="lower center",
-        ncol=ncol,
+        ncol=columns or ncol,
         frameon=False,
         fontsize=fontsize - 1,
         handletextpad=0.4,
@@ -1465,14 +1588,7 @@ def plot_volcano(
     for text in legend.get_texts():
         if text.get_text() in headings:
             text.set_fontweight("bold")
-    if title:
-        fig.suptitle(title, weight="bold")
-    fig.tight_layout()
-    fig.canvas.draw()
-    legend_height = legend.get_window_extent().height / fig.bbox.height
-    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
-    return fig
+    return legend
 
 
 def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:

@@ -15,8 +15,9 @@ docstrings live on the per-area API pages linked in each row.
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `encode_clinical_series` | [Clinical & Module-Trait](clinical.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
+| Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement` | [Comparison](comparison.md) |
 | Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |
-| Mediation & linearity | `compute_mediation_effects`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
+| Mediation & linearity | `compute_mediation_effects`, `MediationResult`, `describe_mediator_overlap`, `plot_mediation_example`, `plot_mediation_summary`, `plot_mediation_groups`, `plot_mediation_qq`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
 | Version | `__version__` | package version string |
 
 ```python
@@ -38,10 +39,14 @@ from eigenradiomics import (
     compute_group_enrichment, identify_hub_features,
     # feature-outcome models + volcano
     compute_feature_associations, compute_exposure_effects, plot_volcano, plot_forest,
+    # several exposures side by side
+    significance_overlap, plot_volcano_grid, plot_significance_upset, plot_effect_agreement,
     # cohort description
     baseline_table, plot_flow_diagram,
     # mediation and the shape of a continuous exposure
-    compute_mediation_effects, compute_exposure_linearity, plot_exposure_curves,
+    compute_mediation_effects, MediationResult, describe_mediator_overlap,
+    plot_mediation_example, plot_mediation_summary, plot_mediation_groups, plot_mediation_qq,
+    compute_exposure_linearity, plot_exposure_curves,
 )
 ```
 

@@ -173,3 +173,41 @@ def test_forest_with_several_tiers_sections_and_one_row_per_base_feature():
     assert legend.get_title().get_text().startswith("Filled marker")
     with pytest.raises(ValueError, match="unknown tier"):
         plot_forest(result, tiers=["Univariable", "Model 9"])
+
+
+def test_leave_out_influential_finds_the_unit_that_carries_the_effect():
+    baseline, followup, exposure, covariates = _trial()
+    rng = np.random.default_rng(7)
+    followup["c"] = 0.7 * baseline["c"] + rng.normal(scale=0.5, size=len(baseline))  # no effect...
+    followup.loc["p3", "c"] = 25.0 * exposure["p3"] + 25.0 * (1 - exposure["p3"]) * -1
+    # ...except one extreme unit, which makes a large effect on its own
+    result = compute_exposure_effects(
+        followup,
+        exposure,
+        baseline=baseline,
+        adjust_for=["age"],
+        covariate_data=covariates,
+        leave_out_influential=1,
+    )
+    table = result.table.set_index(["model", "feature"])
+    row = table.loc[("Adjusted", "c")]
+    assert row["left_out"] == "p3"
+    assert abs(row["effect_without"]) < 0.05 and abs(row["effect"]) > 0.2
+    # the true effect of 'a' barely moves without its most influential unit
+    a = table.loc[("Adjusted", "a")]
+    assert a["effect_without"] == pytest.approx(a["effect"], abs=0.1) and a["p_fdr_without"] < 0.05
+    # the influence check equals a refit without that unit
+    keep = followup.index != "p3"
+    refit = _ols(
+        followup.loc[keep, "c"], [exposure[keep], covariates["age"][keep], baseline.loc[keep, "c"]]
+    )
+    assert row["effect_without"] == pytest.approx(refit.params[1])
+    assert row["p_without"] == pytest.approx(refit.pvalues[1])
+    plain = compute_exposure_effects(followup, exposure, baseline=baseline)
+    assert "left_out" not in plain.table.columns
+    with pytest.raises(ValueError, match="OLS only"):
+        compute_exposure_effects(
+            followup, exposure, baseline=baseline, groups=exposure, leave_out_influential=1
+        )
+    with pytest.raises(ValueError, match="0 or more"):
+        compute_exposure_effects(followup, exposure, baseline=baseline, leave_out_influential=-1)

@@ -6,6 +6,18 @@ continuous exposure acts in a straight line. See the
 
 ::: eigenradiomics.mediation.compute_mediation_effects
 
+::: eigenradiomics.mediation.MediationResult
+
+::: eigenradiomics.mediation.describe_mediator_overlap
+
+::: eigenradiomics.mediation_plots.plot_mediation_example
+
+::: eigenradiomics.mediation_plots.plot_mediation_summary
+
+::: eigenradiomics.mediation_plots.plot_mediation_groups
+
+::: eigenradiomics.mediation_plots.plot_mediation_qq
+
 ::: eigenradiomics.linearity.compute_exposure_linearity
 
 ::: eigenradiomics.linearity.LinearityResult

@@ -17,6 +17,12 @@ from eigenradiomics.clinical import (
     encode_clinical_series,
 )
 from eigenradiomics.cohort import baseline_table, plot_flow_diagram
+from eigenradiomics.comparison import (
+    plot_effect_agreement,
+    plot_significance_upset,
+    plot_volcano_grid,
+    significance_overlap,
+)
 from eigenradiomics.dataset import RadiomicsDataset, StudyDesign
 from eigenradiomics.feature_models import (
     FeatureAssociationResult,
@@ -40,7 +46,17 @@ from eigenradiomics.linearity import (
     compute_exposure_linearity,
     plot_exposure_curves,
 )
-from eigenradiomics.mediation import compute_mediation_effects
+from eigenradiomics.mediation import (
+    MediationResult,
+    compute_mediation_effects,
+    describe_mediator_overlap,
+)
+from eigenradiomics.mediation_plots import (
+    plot_mediation_example,
+    plot_mediation_groups,
+    plot_mediation_qq,
+    plot_mediation_summary,
+)
 from eigenradiomics.pictologics import split_observer_tables
 from eigenradiomics.plotting import (
     Bar,
@@ -138,9 +154,19 @@ __all__ = [
     "FeatureAssociationResult",
     "plot_volcano",
     "plot_forest",
+    "plot_volcano_grid",
+    "plot_significance_upset",
+    "plot_effect_agreement",
+    "significance_overlap",
     "baseline_table",
     "plot_flow_diagram",
     "compute_mediation_effects",
+    "MediationResult",
+    "describe_mediator_overlap",
+    "plot_mediation_example",
+    "plot_mediation_summary",
+    "plot_mediation_groups",
+    "plot_mediation_qq",
     "compute_exposure_linearity",
     "plot_exposure_curves",
     "LinearityResult",

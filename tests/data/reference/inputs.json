@@ -1,0 +1,58 @@
+{
+  "numpy": "2.4.4",
+  "python": "3.12.10",
+  "scipy": "1.17.1",
+  "sets": {
+    "features_a": {
+      "distance": "1 - abs(Pearson r)",
+      "factor_corr": 0.2,
+      "noise": 4,
+      "rows": 60,
+      "seed": 101,
+      "shape": [
+        60,
+        48
+      ],
+      "sizes": [
+        16,
+        12,
+        10,
+        6
+      ]
+    },
+    "features_b": {
+      "distance": "1 - abs(Pearson r)",
+      "factor_corr": 0.3,
+      "noise": 6,
+      "rows": 40,
+      "seed": 202,
+      "shape": [
+        40,
+        60
+      ],
+      "sizes": [
+        15,
+        12,
+        10,
+        8,
+        5,
+        4
+      ]
+    },
+    "patients_a": {
+      "distance": "Euclidean",
+      "scores": 6,
+      "seed": 303,
+      "separation": 2.5,
+      "shape": [
+        60,
+        6
+      ],
+      "sizes": [
+        25,
+        20,
+        15
+      ]
+    }
+  }
+}

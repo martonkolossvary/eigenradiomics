@@ -21,6 +21,7 @@ from eigenradiomics import (  # noqa: E402
     plot_clustered_heatmap,
     plot_eigengene_profiles,
     plot_hub_significance,
+    plot_module_composition,
 )
 
 
@@ -164,6 +165,54 @@ def test_corr_panel_group_errors(groups, message):
     corr = pd.DataFrame(0.0, index=df.index, columns=["a", "b"])
     with pytest.raises(ValueError, match=message):
         plot_clustered_heatmap(df, right=CorrPanel(corr, groups=groups))
+
+
+def _composition_case():
+    names = [f"f{i}" for i in range(10)]
+    labels = pd.Series(["b"] * 3 + ["a"] * 5 + ["grey"] * 2, index=names)
+    families = pd.Series(list("xyyxxxyzxy"), index=names, name="Family")
+    return labels, families
+
+
+def test_module_composition_draws_the_shares_largest_module_first():
+    from matplotlib.colors import to_rgba
+
+    labels, families = _composition_case()
+    fig = plot_module_composition(labels, families)
+    ax = fig.axes[0]
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["a", "b", "grey"]
+    widths = [round(p.get_width(), 6) for p in ax.patches]
+    # x (5 features), then y (4), then z (1); one bar segment per module each
+    assert widths == [0.6, 0.333333, 0.5, 0.2, 0.666667, 0.5, 0.2, 0.0, 0.0]
+    assert ax.patches[0].get_facecolor() == to_rgba("#E69F00")  # Okabe-Ito orange
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["x", "y", "z"]
+    assert [t.get_text() for t in ax.texts] == [" 5", " 3", " 2"]
+    plt.close(fig)
+
+
+def test_module_composition_counts_into_a_given_axes_without_unassigned():
+    labels, families = _composition_case()
+    fig, ax = plt.subplots()
+    out = plot_module_composition(labels, families, ax=ax, shares=False, show_unassigned=False)
+    assert out is fig
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["a", "b"]
+    assert [p.get_width() for p in ax.patches][:2] == [3.0, 1.0]  # x in a and in b
+    plt.close(fig)
+    with pytest.raises(ValueError, match="no module"):
+        plot_module_composition(labels.iloc[8:], families, show_unassigned=False)
+
+
+def test_more_than_eight_categories_warn_about_tab20():
+    names = [f"f{i}" for i in range(9)]
+    labels = pd.Series(["a"] * 9, index=names)
+    families = pd.Series([f"fam{i}" for i in range(9)], index=names)
+    with pytest.warns(UserWarning, match="tab20"):
+        fig = plot_module_composition(labels, families)
+    plt.close(fig)
+    sim = pd.DataFrame(np.eye(9), index=names, columns=names)
+    with pytest.warns(UserWarning, match="tab20"):
+        fig = plot_clustered_heatmap(sim, top=[families])
+    plt.close(fig)
 
 
 def test_order_from_cluster_labels_only():

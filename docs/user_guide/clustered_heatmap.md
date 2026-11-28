@@ -86,6 +86,25 @@ fig = plot_clustered_heatmap(
 The cluster (module) strip on the left also gets a "Module" legend. Set
 `show_legend=False` to drop the legend column.
 
+## Module composition
+
+A per-feature family strip is hard to read when there are many features. The
+module composition panel shows the same information per module: one stacked bar
+for each module (the largest at the top, the unassigned features last) with the
+share of each family, and the number of features at the end of the bar. Its
+default colours are the colour-blind-safe Okabe-Ito colours:
+
+```python
+from eigenradiomics import plot_module_composition
+
+artifacts = reducer.get_reduction_artifacts()
+families = catalog.frame.set_index("feature")["family"]
+fig = plot_module_composition(artifacts.cluster_labels, families.rename("Family"))
+```
+
+Pass `ax=` to draw the panel into an axes of your own figure, `shares=False` for
+numbers of features, and `show_unassigned=False` to leave out the unassigned bar.
+
 ## Bottom annotation bars
 
 Pass numeric per-feature tracks via `bottom` — a `pandas` Series (its name
@@ -196,8 +215,9 @@ correlation bottom-right) to keep the central matrix uncluttered.
 
 !!! warning "Beyond eight categories"
     With more than eight categories a strip falls back to Matplotlib's `tab20`,
-    which is **not** colourblind-safe. Prefer ≤ 8 categories, or pass explicit
-    `colors=` / `cluster_colors=`.
+    which is **not** colourblind-safe, and a warning says so. Prefer ≤ 8
+    categories, or pass explicit `colors=` / `cluster_colors=`, for example from
+    `eigenradiomics.plotting.OKABE_ITO`.
 
 ## Key options
 

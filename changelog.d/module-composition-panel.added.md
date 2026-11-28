@@ -1,0 +1,1 @@
+`plot_module_composition`: one stacked bar per module with the share of each category (for example each feature family), from the largest module to the smallest, with the unassigned features last. Its default colours are the colour-blind-safe Okabe-Ito colours.

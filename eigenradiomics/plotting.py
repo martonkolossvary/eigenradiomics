@@ -38,6 +38,9 @@ EIGEN_VIBRANT: list[str] = [
     "#1E293B",  # slate
 ]
 
+#: Okabe-Ito with black last: the default colours of the module composition panel.
+_CVD_SAFE: list[str] = [*OKABE_ITO[1:], OKABE_ITO[0]]
+
 #: Default bar colour when "by_module" is requested but no modules are available.
 _DEFAULT_BAR_COLOR = "#4477AA"
 
@@ -160,16 +163,26 @@ def _as_similarity_frame(similarity: NDArray | pd.DataFrame) -> pd.DataFrame:
 def _assign_colors(
     categories: Sequence[Any],
     explicit: Mapping[Any, Any] | None,
+    palette: Sequence[Any] = EIGEN_VIBRANT,
 ) -> dict[Any, Any]:
-    """Map each category to a colour (explicit overrides; else a palette)."""
+    """Map each category to a colour (explicit overrides; else a palette).
+
+    More categories than palette colours fall back to ``tab20``, with a warning.
+    """
     if explicit is not None:
         return {category: explicit.get(category, "lightgrey") for category in categories}
-    if len(categories) <= len(EIGEN_VIBRANT):
-        palette: list[Any] = list(EIGEN_VIBRANT)
-    else:
+    colors: list[Any] = list(palette)
+    if len(categories) > len(colors):
+        warnings.warn(
+            f"{len(categories)} categories are more than the {len(colors)} palette colours, so "
+            "they get tab20 colours, which are not colour-blind safe. Pass explicit colours, or "
+            "join small categories.",
+            UserWarning,
+            stacklevel=3,
+        )
         tab = plt.get_cmap("tab20")
-        palette = [tab(i % 20) for i in range(len(categories))]
-    return {category: palette[i] for i, category in enumerate(categories)}
+        colors = [tab(i % 20) for i in range(len(categories))]
+    return {category: colors[i] for i, category in enumerate(categories)}
 
 
 def _r_module_colors(categories: Sequence[Any]) -> dict[Any, Any] | None:
@@ -644,6 +657,124 @@ def plot_clustered_heatmap(
             )
             ax_legend.axis("off")
 
+    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return fig
+
+
+def plot_module_composition(
+    cluster_labels: pd.Series,
+    categories: pd.Series,
+    *,
+    colors: Mapping[Any, Any] | None = None,
+    unassigned_label: Any = "grey",
+    show_unassigned: bool = True,
+    shares: bool = True,
+    title: str | None = None,
+    ax: Axes | None = None,
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> plt.Figure:
+    """Plot the share of each category (for example each feature family) in each module.
+
+    Each module gets one stacked horizontal bar, from the largest module at the
+    top to the smallest, with the unassigned features last. The number of
+    features of the module is printed at the end of its bar. This panel can
+    replace a per-feature family strip of :func:`plot_clustered_heatmap`.
+
+    Parameters
+    ----------
+    cluster_labels : pandas.Series
+        The module of each feature, indexed by feature name (for example
+        ``reducer.get_reduction_artifacts().cluster_labels``).
+    categories : pandas.Series
+        The category of each feature, indexed by feature name (for example the
+        catalog ``family``). A feature without a category counts as "unknown".
+    colors : mapping, optional
+        ``{category: colour}``. Otherwise the Okabe-Ito colours, which stay apart
+        with the common colour-vision deficiencies; more than 8 categories fall
+        back to ``tab20``, with a warning.
+    unassigned_label : default="grey"
+        The label of the features in no module; its bar comes last.
+    show_unassigned : bool, default=True
+        Draw the bar of the unassigned features.
+    shares : bool, default=True
+        Draw the shares (0 to 100%); with False, the numbers of features.
+    title : str, optional
+        Axes title.
+    ax : matplotlib.axes.Axes, optional
+        Draw into this axes; otherwise into a new figure.
+    figsize : tuple, optional
+        Size of a new figure; auto-sized from the number of modules otherwise.
+    path, dpi, save_pdf, save_tiff :
+        Save the figure, as in :func:`plot_clustered_heatmap`.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+    """
+    from matplotlib.ticker import PercentFormatter
+
+    labels = pd.Series(cluster_labels).dropna()
+    cats = pd.Series(categories).reindex(labels.index).astype(object).fillna("unknown")
+    modules = _module_order(labels, unassigned_label)
+    if not show_unassigned:
+        modules = [module for module in modules if module != unassigned_label]
+    if not modules:
+        raise ValueError("cluster_labels has no module to draw.")
+    sizes = cats.value_counts()
+    order = sorted(dict.fromkeys(cats), key=lambda category: -int(sizes[category]))
+    counts = pd.crosstab(labels, cats).reindex(index=modules, columns=order, fill_value=0)
+    values = counts.div(counts.sum(axis=1), axis=0) if shares else counts
+    palette = _assign_colors(order, colors, _CVD_SAFE)
+
+    if ax is None:
+        fig, ax = plt.subplots(figsize=figsize or (6.0, 0.8 + 0.3 * len(modules)))
+        own_figure = True
+    else:
+        fig = cast(plt.Figure, ax.get_figure())
+        own_figure = False
+    y = np.arange(len(modules))
+    left = np.zeros(len(modules))
+    for category in order:
+        width = values[category].to_numpy(dtype=float)
+        ax.barh(
+            y,
+            width,
+            left=left,
+            color=palette[category],
+            edgecolor="white",
+            linewidth=0.5,
+            label=str(category),
+        )
+        left += width
+    for row, (end, total) in enumerate(zip(left, counts.sum(axis=1), strict=True)):
+        ax.text(end, row, f" {int(total)}", va="center", ha="left", fontsize=7)
+    ax.set_yticks(y)
+    ax.set_yticklabels([str(module) for module in modules])
+    ax.set_ylim(len(modules) - 0.5, -0.5)
+    ax.set_xlim(0.0, 1.12 if shares else 1.12 * float(left.max()))
+    if shares:
+        ax.xaxis.set_major_formatter(PercentFormatter(1.0))
+    ax.set_xlabel("Share of features" if shares else "Features", fontsize=7)
+    ax.tick_params(labelsize=7)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(
+        title=str(categories.name) if categories.name is not None else None,
+        loc="upper left",
+        bbox_to_anchor=(1.02, 1.0),
+        frameon=False,
+        fontsize=7,
+        title_fontsize=7,
+        handlelength=1.0,
+    )
+    if title is not None:
+        ax.set_title(title, fontsize=8)
+    if own_figure:
+        fig.tight_layout()
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 

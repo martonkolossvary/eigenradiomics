@@ -208,5 +208,5 @@ paired = reducer.transform_paired(
 
 # Convert to wide tabular format for downstream clinical association analysis
 paired_summary = paired.to_dataframe(prefix_mode="suffix")
-print(paired_summary[["wgcna_0_baseline", "wgcna_0_followup", "wgcna_0_delta", "trajectory_distance"]].head())
+print(paired_summary[["wgcna_turquoise_baseline", "wgcna_turquoise_followup", "wgcna_turquoise_delta", "trajectory_distance"]].head())
 ```

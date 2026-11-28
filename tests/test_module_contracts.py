@@ -245,3 +245,12 @@ def test_invalid_shared_parameters_raise_with_their_name(
     X, _, _ = module_data(seed=29)
     with pytest.raises(ValueError, match=name):
         make(**params).fit(X)
+
+
+def test_score_names_follow_the_modules(make: Callable[..., BaseModuleReducer]) -> None:
+    X, _, _ = module_data(seed=30)
+    reducer = fit_quietly(make(), X)
+    prefix = reducer._reducer_prefix
+    assert reducer.get_feature_names_out().tolist() == [
+        f"{prefix}_{module}" for module in reducer.module_names_
+    ]

@@ -1462,3 +1462,20 @@ def test_dendrogram_draws_the_r_colors_with_their_r_rgb_values():
     expected = {tuple(np.round(to_rgba(color_hex(c)), 6)) for c in set(r.module_colors_)}
     assert drawn == expected
     assert tuple(np.round(to_rgba("#00FF00"), 6)) in drawn
+
+
+def test_score_names_follow_the_modules():
+    """transform columns are named by module, so a join by name cannot mix modules up."""
+    from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
+
+    X_fit, _ = make_case_data("clear")
+    r = WGCNAReducer(**CASE_PARAMS["clear"]).fit(X_fit)
+    expected = ["wgcna_blue", "wgcna_brown", "wgcna_green", "wgcna_turquoise", "wgcna_yellow"]
+    assert r.get_feature_names_out().tolist() == expected
+    assert list(r.set_output(transform="pandas").transform(X_fit).columns) == expected
+    two = WGCNAReducer(**{**CASE_PARAMS["clear"], "n_module_components": 2}).fit(X_fit)
+    assert two.get_feature_names_out().tolist()[:3] == [
+        "wgcna_blue_0",
+        "wgcna_blue_1",
+        "wgcna_brown_0",
+    ]

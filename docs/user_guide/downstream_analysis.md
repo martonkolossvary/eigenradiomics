@@ -19,7 +19,7 @@ flowchart LR
 ## Get Labeled Eigengenes
 
 `WGCNAReducer.transform` returns a NumPy array. To carry the **sample index** and
-**eigengene names** (`wgcna_0`, `wgcna_1`, …) into downstream stats, opt into
+**eigengene names** (`wgcna_blue`, `wgcna_brown`, …, one per module) into downstream stats, opt into
 scikit-learn's pandas output:
 
 ```python
@@ -27,7 +27,7 @@ from eigenradiomics import WGCNAReducer
 
 reducer = WGCNAReducer(soft_power="auto", min_module_size=20, store_tom=True)
 reducer.set_output(transform="pandas")          # eigengenes come back as a DataFrame
-eigengenes = reducer.fit_transform(X)            # index = samples, columns = wgcna_*
+eigengenes = reducer.fit_transform(X)            # index = samples, columns = wgcna_<module>
 ```
 
 `set_output(transform="pandas")` works on the whole `Pipeline` too, so the final

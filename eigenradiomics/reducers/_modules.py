@@ -524,6 +524,27 @@ class BaseModuleReducer(BaseReducer):
     # module getters
     # ------------------------------------------------------------------
 
+    def get_feature_names_out(self, input_features: NDArray | None = None) -> NDArray:
+        """Return the score names by module: ``{prefix}_{module}``.
+
+        With ``n_module_components > 1``, the components of a module are
+        ``{prefix}_{module}_0``, ``{prefix}_{module}_1`` and so on. The names
+        follow the columns of ``transform`` (the order of ``module_names_``), so a
+        join by name cannot pick the score of another module.
+        """
+        from sklearn.utils.validation import check_is_fitted
+
+        check_is_fitted(self, "n_components_")
+        names: list[str] = []
+        for module in self.module_names_:
+            loadings = np.asarray(self.module_loadings_[module])
+            width = loadings.shape[1] if loadings.ndim == 2 else 1
+            if self.n_module_components == 1:
+                names.append(f"{self._reducer_prefix}_{module}")
+            else:
+                names.extend(f"{self._reducer_prefix}_{module}_{k}" for k in range(width))
+        return np.asarray(names, dtype=str)
+
     def get_module_assignments(self) -> dict[str, list[str]]:
         """Return mapping of module name → list of input feature names.
 

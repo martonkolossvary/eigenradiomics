@@ -116,6 +116,6 @@ All reducers produce reducer-scoped output names through `get_feature_names_out(
 
 Examples:
 
-- `wgcna_0`, `wgcna_1`, `wgcna_2`
+- `wgcna_blue`, `wgcna_brown`, `wgcna_turquoise` (module reducers name each score by its module)
 - `pca_0`, `pca_1`, `pca_2`
 - `umap_0`, `umap_1`

@@ -91,7 +91,7 @@ print(paired.effect_size)                # Cohen's d per module
 # Merge into a single wide table for survival / classification models:
 wide_df = paired.to_dataframe(prefix_mode="suffix")
 print(wide_df.columns)
-# -> ['wgcna_0_baseline', 'wgcna_0_followup', 'wgcna_0_delta', 'wgcna_0_relative_change', 'trajectory_distance']
+# -> ['wgcna_blue_baseline', 'wgcna_blue_followup', 'wgcna_blue_delta', 'wgcna_blue_relative_change', ..., 'trajectory_distance']
 ```
 
 ---

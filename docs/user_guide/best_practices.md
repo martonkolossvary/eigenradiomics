@@ -22,7 +22,7 @@ flowchart LR
 
 - **Fit on train only.** Every transformer learns its mapping in `fit` and replays it in `transform`. Inside cross-validation, put the *whole* pipeline (including the reducer) in the splitter so the reduction is fit per fold — never `fit_transform` the full cohort first.
 - **Group by patient.** Use `dataset.groups` with `GroupKFold` so repeated scans of one patient don't straddle train/test. See [Downstream Analysis](downstream_analysis.md#feeding-eigengenes-into-a-model-leakage-safe-cv).
-- **Keep labels through the pipeline.** Call `.set_output(transform="pandas")` so eigengenes keep their sample index and `wgcna_*` names for joining to traits/outcomes.
+- **Keep labels through the pipeline.** Call `.set_output(transform="pandas")` so eigengenes keep their sample index and their module names (`wgcna_turquoise`, ...) for joining to traits/outcomes.
 
 ## Feature identity
 

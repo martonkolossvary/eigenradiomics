@@ -5,7 +5,8 @@
 
 Each case also runs with ``tree_cut="pywgcna"`` (the cases with the suffix
 ``_pywgcna``). Their stored outputs equal the outputs of the code before the R
-tree cut, so they show that the old results stay available.
+tree cut (except the score names, which now name the modules), so they show
+that the old results stay available.
 """
 
 from __future__ import annotations

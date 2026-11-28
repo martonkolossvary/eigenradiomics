@@ -16,7 +16,7 @@ flowchart LR
     M --> G[Merge similar<br/>modules]
     G --> ORIENT{Sign<br/>Alignment}
     ORIENT --> E[Module eigengenes<br/>SVD loadings stored]
-    E --> Y([Reduced Y<br/>wgcna_0, wgcna_1, ...])
+    E --> Y([Reduced Y<br/>wgcna_blue, wgcna_brown, ...])
 ```
 
 ---
@@ -235,7 +235,7 @@ The PyWGCNA 2.2.1 `cutreeHybrid` does not give the R labels. It can put noise
 features into modules and take features out of their modules, and it numbers the
 modules in tree order, not by size. Earlier versions of eigenradiomics used it.
 To repeat their results, set `tree_cut="pywgcna"`: the tests show that this
-setting gives the earlier outputs exactly.
+setting gives the earlier values exactly (the score names now name the modules).
 
 With `tree_cut="r"`, the modules also get the R WGCNA colours, as R
 `labels2colors` gives them (`standardColors()`): turquoise for the largest

@@ -4,7 +4,7 @@
 The default cases use the R tree cut and the R WGCNA module colours. The
 ``_pywgcna`` cases use the PyWGCNA 2.2.1 tree cut and colours, and their outputs
 equal those of the code before the module code moved into a shared base (step 0
-of the feature-module plan). The test fits each case on the stored input rows
+of the feature-module plan), except the score names, which now name the modules. The test fits each case on the stored input rows
 and compares every output: names, labels and indices must be equal, and numbers
 must agree within 1e-12.
 """

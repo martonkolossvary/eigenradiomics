@@ -88,7 +88,7 @@ pipe = Pipeline([
 ])
 
 Y = pipe.fit_transform(X)        # wide table -> a handful of module eigengenes
-print(Y.shape)                   # (n_samples, n_modules), columns wgcna_0, wgcna_1, ...
+print(Y.shape)                   # (n_samples, n_modules), columns wgcna_blue, wgcna_brown, ...
 ```
 
 !!! tip "New here?"

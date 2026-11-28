@@ -98,7 +98,7 @@ For sklearn pipelines, `RadiomicsFeatureRemover` removes matching columns during
 
 ## Design Notes
 
-- Reducers inherit from a common base class and use reducer-specific output names such as `wgcna_0`, `wgcna_1`, ...
+- Reducers inherit from a common base class and use reducer-specific output names such as `pca_0`, `pca_1`, ...; module reducers name each score by its module, such as `wgcna_turquoise`.
 - numpy inputs are supported; synthetic feature names are generated internally so fitted reducers can still validate future inputs safely.
 - The package framework is designed as a stable scaffolding for future add-ins such as PCA, sparse PCA, dictionary learning, NMF, and encoder-based reducers. (Currently, only WGCNA is implemented for initial evaluation.)
 

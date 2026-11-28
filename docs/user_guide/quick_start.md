@@ -39,7 +39,7 @@ print(Y.shape)   # (n_samples, n_modules)
 ```
 
 The output `Y` is an \\(n \\times k\\) matrix with `k << m` and reducer-specific
-output names such as `wgcna_0`, `wgcna_1`, ... Upstream preprocessing stays in
+output names such as `wgcna_blue`, `wgcna_brown`, ... (one per module). Upstream preprocessing stays in
 the same pipeline.
 
 !!! tip "Feature scale and WGCNA"

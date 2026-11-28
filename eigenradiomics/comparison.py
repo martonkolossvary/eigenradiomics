@@ -378,7 +378,7 @@ def plot_significance_upset(
                 linewidths=0.8,
                 zorder=3,
             )
-        for xi, combo in zip(x, combos, strict=True):
+        for xi, combo in zip(x.tolist(), combos, strict=True):
             ys = [rows - 1 - names.index(name) for name in combo]
             if len(ys) > 1:
                 dots.plot([xi, xi], [min(ys), max(ys)], color="black", linewidth=1.6, zorder=2)

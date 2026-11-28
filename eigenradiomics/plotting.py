@@ -786,7 +786,7 @@ def plot_clustered_heatmap(
             panel_values *= signs[:, None]
         panel_cmap = plt.get_cmap(corr_panel.cmap).copy()
         panel_cmap.set_bad(NO_VALUE_COLOR)
-    group_titles = hl.place_titles(group_spans, cell, -(hl.PANEL_GAP - 0.5))
+    group_titles = hl.place_titles(group_spans, cell, -(hl.PANEL_GAP - 1.0))
     panel_names = [str(name) for name in columns if name is not None]
     heights = []
     for bar in bars:
@@ -865,7 +865,9 @@ def plot_clustered_heatmap(
 
     def axes(key: str) -> Axes:
         x, y, w, h = boxes[key]
-        return fig.add_axes((x / W, 1 - (y + h) / H, w / W, h / H))
+        ax = fig.add_axes((x / W, 1 - (y + h) / H, w / W, h / H))
+        ax.grid(False)  # a global style may switch grids on
+        return ax
 
     def text(x_mm: float, y_mm: float, content: str, **kwargs: Any) -> Any:
         kwargs.setdefault("fontsize", hl.FONT)
@@ -1103,6 +1105,7 @@ def _draw_block(
         )
         cax.set_xticks(block.ticks, block.tick_labels, fontsize=hl.FONT)
         cax.set_yticks([])
+        cax.grid(False)
         cax.tick_params(axis="x", length=1.5, width=0.4, pad=1)
         for spine in cax.spines.values():
             spine.set_linewidth(0.4)

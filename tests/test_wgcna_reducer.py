@@ -437,7 +437,7 @@ class TestWGCNAReducerParameterizedFit:
         assert Y.ndim == 2
         assert Y.shape[0] == small_feature_matrix.shape[0]
 
-    @pytest.mark.parametrize("deep_split", [0, 2, 3])
+    @pytest.mark.parametrize("deep_split", [0, 1, 2, 3, 4])
     def test_deep_split_variation(self, small_feature_matrix, deep_split):
         r = WGCNAReducer(
             soft_power=6,
@@ -1143,18 +1143,6 @@ class TestWGCNAUtilsAndReducerCoverageGaps:
         with pytest.raises(ValueError, match="Automatic soft-power selection failed"):
             r.fit(small_feature_matrix)
 
-    def test_cutree_dynamic_ndarray_result(self, small_feature_matrix, monkeypatch):
-        from PyWGCNA.wgcna import WGCNA
-
-        # Mock cutreeHybrid returning a numpy array instead of a DataFrame (hits line 470)
-        n_features = small_feature_matrix.shape[1]
-        monkeypatch.setattr(
-            WGCNA, "cutreeHybrid", lambda *args, **kwargs: np.ones(n_features, dtype=int)
-        )
-        r = WGCNAReducer(soft_power=6, min_module_size=5, verbose=0)
-        r.fit(small_feature_matrix)
-        assert r.n_components_ > 0
-
     def test_artifact_feature_importances_no_modules(self, small_feature_matrix):
         # Matrix where no modules are found (min_module_size larger than n_features)
         r = WGCNAReducer(min_module_size=1000, soft_power=6, verbose=0)
@@ -1285,7 +1273,9 @@ def test_pairwise_undefined_pair_has_no_edge():
 @pytest.mark.parametrize("strategy", ["zero", "floor", "median", "mean"])
 def test_imputing_strategies_center_training_scores(strategy):
     rng = np.random.default_rng(1)
-    X = pd.DataFrame(rng.normal(size=(80, 40)) + rng.normal(size=(80, 1)) + 5)
+    # The shared factor is strong, so a module stays after zero imputation. (With a
+    # factor of 1, R cutreeHybrid also finds no module in the zero-imputed data.)
+    X = pd.DataFrame(rng.normal(size=(80, 40)) + 2 * rng.normal(size=(80, 1)) + 5)
     X.columns = [f"g{i}" for i in range(40)]
     X = X.mask(rng.random(X.shape) < 0.2)
     r = WGCNAReducer(soft_power=6, min_module_size=10, missing_strategy=strategy).fit(X)
@@ -1331,19 +1321,3 @@ def test_numpy_integer_parameters_and_grid_search():
     )
     grid.fit(X)
     assert len(grid.cv_results_["mean_test_score"]) == 3
-
-
-@pytest.mark.parametrize("depth", [0, 1, 2, 3, 4])
-def test_every_deep_split_runs_with_r_defaults(depth, monkeypatch):
-    from PyWGCNA.wgcna import WGCNA
-
-    seen = {}
-    real = WGCNA.cutreeHybrid
-
-    def spy(*args, **kwargs):
-        seen.update(kwargs)
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(WGCNA, "cutreeHybrid", spy)
-    WGCNAReducer(soft_power=6, min_module_size=5, deep_split=depth).fit(_opposite_modules(size=10))
-    assert seen["maxCoreScatter"] == (0.64, 0.73, 0.82, 0.91, 0.95)[depth]

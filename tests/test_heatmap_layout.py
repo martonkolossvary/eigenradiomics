@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from matplotlib.text import Text  # noqa: E402
-from scipy.cluster.hierarchy import linkage  # noqa: E402
+from scipy.cluster.hierarchy import leaves_list, linkage  # noqa: E402
 from scipy.spatial.distance import squareform  # noqa: E402
 
 from eigenradiomics import Bar, CorrPanel, Strip, plot_clustered_heatmap  # noqa: E402
@@ -227,7 +227,9 @@ def test_group_titles_of_any_length_never_overlap() -> None:
     placed = place_titles(titles, 3.0, -2.0)
     spans = [(centre - width / 2, centre + width / 2) for _, width, centre in placed]
     assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:], strict=False))
-    assert spans[0][0] >= -2.0 and placed[0][0] == ["A very long", "title of the", "first group"]
+    assert spans[0][0] >= -2.0  # the first title does not reach the top strip
+    lines = placed[0][0]  # the wrap follows the font of the active style
+    assert len(lines) >= 2 and " ".join(lines) == "A very long title of the first group"
     rng = np.random.default_rng(4)
     sim, z, labels = _network(rng, 60, 3, 0.1, False)
     corr = pd.DataFrame(rng.uniform(-1, 1, (60, 5)), index=sim.index, columns=list("abcde"))
@@ -262,4 +264,35 @@ def test_long_variable_names_push_the_legend_down() -> None:
     lowest_name = min(t.get_window_extent(renderer).y0 for t in panel.get_xticklabels())
     legend_titles = [t for t in fig.texts if t.get_text() == "Correlation"]
     assert legend_titles[0].get_window_extent(renderer).y1 < lowest_name
+    plt.close(fig)
+
+
+def test_extreme_pages_and_inputs_warn_or_raise() -> None:
+    rng = np.random.default_rng(6)
+    sim, z, labels = _network(rng, 60, 3, 0.1, False)
+    names = list(sim.index)
+    zero = Bar(pd.Series(0.0, index=names), title="zero")
+    fig = plot_clustered_heatmap(sim.abs(), linkage=z, bottom=[zero])
+    assert [ax for ax in fig.axes if ax.containers][0].get_ylim() == (0.0, 1.0)
+    plt.close(fig)
+    corr = pd.DataFrame(rng.uniform(-1, 1, (60, 3)), index=names, columns=list("abc"))
+    turned = CorrPanel(corr, align=pd.Series(-1.0, index=names))  # a Series needs no labels
+    fig = plot_clustered_heatmap(sim.abs(), linkage=z, right=turned)
+    panel = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape == (60, 3)][0]
+    order = [names[i] for i in leaves_list(z)]
+    np.testing.assert_allclose(panel.images[0].get_array(), -corr.loc[order].to_numpy())
+    plt.close(fig)
+    wide = pd.DataFrame(0.1, index=names, columns=[f"v{i}" for i in range(40)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(ValueError, match="no room for the heatmap"):
+            plot_clustered_heatmap(sim.abs(), right=wide, page=60)
+    with pytest.warns(UserWarning, match="heatmap is only"):
+        fig = plot_clustered_heatmap(sim.abs(), right=wide.iloc[:, :24], page=(90, 200))
+    plt.close(fig)
+    with pytest.warns(UserWarning, match="needs .* mm of height"):
+        fig = plot_clustered_heatmap(
+            sim.abs(), linkage=z, cluster_labels=labels, right=corr, page=(180, 45),
+            top=[Strip(labels.rename("A")), Strip(labels.rename("B"))],
+        )  # fmt: skip
     plt.close(fig)

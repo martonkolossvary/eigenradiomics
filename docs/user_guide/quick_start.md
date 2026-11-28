@@ -84,8 +84,8 @@ the data to an ndarray, validation falls back to feature order. See
 reducer = pipe.named_steps["reduce"]
 
 reducer.module_names_                   # module names, e.g. ['dimgrey', 'silver', ...]
-reducer.wgcna_get_module_sizes()        # {'dimgrey': 38, 'silver': 35, ...}
-reducer.wgcna_get_module_assignments()  # module -> list of feature names
+reducer.get_module_sizes()              # {'dimgrey': 38, 'silver': 35, ...}
+reducer.get_module_assignments()        # module -> list of feature names
 reducer.wgcna_get_soft_power_table()    # scale-free topology table (soft_power="auto")
 
 fig = reducer.wgcna_plot_dendrogram(figsize=(11, 4))

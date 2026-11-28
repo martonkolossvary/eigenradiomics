@@ -181,13 +181,18 @@ X_recon = reducer.inverse_transform(Y_test)
 
 The reducer exposes helper methods to inspect the fitted model:
 
-- `wgcna_get_module_assignments()` — features assigned to each module
-- `wgcna_get_module_sizes()` — number of features per module
-- `wgcna_get_feature_importances()` — per-feature SVD loadings within each module
+- `get_module_assignments()` — features assigned to each module
+- `get_module_sizes()` — number of features per module
+- `get_feature_importances()` — per-feature SVD loadings within each module
+- `module_labels_` — the module of each input feature (`"grey"` for an unassigned feature)
 - `wgcna_get_soft_power_table()` — scale-free topology table (when `soft_power="auto"`)
 - `wgcna_plot_soft_power()` — soft-power diagnostic plot
 - `wgcna_plot_dendrogram()` — feature dendrogram with module colour bar
 - `get_catalog_enrichment()` — over-representation analysis against feature catalogs
+
+The module steps come from `BaseModuleReducer`, the shared base of the module reducers.
+The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
+`wgcna_get_feature_importances()` still work and give the same results.
 
 ---
 

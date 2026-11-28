@@ -77,6 +77,7 @@ from eigenradiomics.preprocessing import (
     SizeAdjuster,
 )
 from eigenradiomics.reducers import (
+    BaseModuleReducer,
     BaseReducer,
     IsomapReducer,
     LLEReducer,
@@ -100,6 +101,7 @@ from eigenradiomics.reproducibility import (
 __all__ = [
     "__version__",
     "BaseReducer",
+    "BaseModuleReducer",
     "ReductionArtifacts",
     "PairedReductionResult",
     "RadiomicsFeatureRemover",

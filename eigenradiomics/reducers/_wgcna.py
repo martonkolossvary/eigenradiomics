@@ -1,7 +1,8 @@
 """WGCNAReducer — sklearn-compatible WGCNA dimensionality reduction.
 
 Wraps PyWGCNA's static network-construction functions and adds custom SVD-based
-eigengene computation so that ``transform`` can project unseen data.
+eigengene computation so that ``transform`` can project unseen data. The module
+steps that all module reducers share live in ``BaseModuleReducer``.
 """
 
 from __future__ import annotations
@@ -12,23 +13,16 @@ import numbers
 import os
 import threading
 import warnings
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.cluster.hierarchy import cut_tree, leaves_list, linkage
-from scipy.spatial.distance import squareform
+from scipy.cluster.hierarchy import leaves_list, linkage
 from sklearn.utils.validation import check_is_fitted
 
-from eigenradiomics._utils import check_constant_features
-from eigenradiomics.reducers._base import BaseReducer
-from eigenradiomics.reducers._wgcna_utils import (
-    _wgcna_compute_eigengene,
-    _wgcna_fit_single,
-    _wgcna_project_module,
-)
+from eigenradiomics.reducers._modules import BaseModuleReducer
 
 if TYPE_CHECKING:
     import matplotlib.figure
@@ -63,14 +57,15 @@ def _import_pywgcna() -> Any:
     return _WGCNA
 
 
-class WGCNAReducer(BaseReducer):
+class WGCNAReducer(BaseModuleReducer):
     """Dimensionality reduction via Weighted Gene Co-expression Network Analysis.
 
     Builds a co-expression network from the feature matrix, identifies modules
     of correlated features using PyWGCNA's static methods, and represents each
     module by its first principal component (eigengene).  The loadings are
     stored so that ``transform`` can project unseen data without re-running
-    the network construction.
+    the network construction. ``transform``, ``inverse_transform``, the module
+    getters and the catalog enrichment come from :class:`BaseModuleReducer`.
 
     Parameters
     ----------
@@ -156,6 +151,15 @@ class WGCNAReducer(BaseReducer):
     """
 
     _reducer_prefix: str = "wgcna"
+    _fitted_attributes = (
+        *BaseModuleReducer._fitted_attributes,
+        "soft_power_",
+        "soft_power_table_",
+        "soft_power_criteria_met_",
+        "dendrogram_",
+        "tom_",
+        "module_colors_",
+    )
 
     def __init__(
         self,
@@ -209,17 +213,11 @@ class WGCNAReducer(BaseReducer):
     # sklearn interface
     # ------------------------------------------------------------------
 
-    def _get_tags(self) -> dict[str, bool]:
-        """Return scikit-learn tags for estimator checks (sklearn < 1.6)."""
-        tags = super()._get_tags()
-        tags["allow_nan"] = self.missing_strategy != "raise"
-        return tags
-
-    def __sklearn_tags__(self) -> Any:
-        """Return scikit-learn tags for estimator checks (sklearn >= 1.6)."""
-        tags = super().__sklearn_tags__()
-        tags.input_tags.allow_nan = self.missing_strategy != "raise"
-        return tags
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Restore a pickled reducer; give ``module_labels_`` to an older one."""
+        if "module_colors_" in state and "module_labels_" not in state:
+            state["module_labels_"] = list(state["module_colors_"])
+        super().__setstate__(state)
 
     def _validate_params(self) -> None:
         """Validate constructor parameters at fit time."""
@@ -292,47 +290,6 @@ class WGCNAReducer(BaseReducer):
                 f"got {self.orient_eigengenes!r}."
             )
 
-    def _clear_fitted_attributes(self) -> None:
-        """Remove all fitted attributes so a refit starts clean."""
-        fitted_attrs = [
-            "soft_power_",
-            "soft_power_table_",
-            "soft_power_criteria_met_",
-            "network_features_",
-            "dendrogram_",
-            "tom_",
-            "module_colors_",
-            "module_names_",
-            "module_assignments_",
-            "module_centers_",
-            "module_scales_",
-            "module_loadings_",
-            "n_components_",
-            "feature_names_in_",
-            "n_features_in_",
-            "impute_values_",
-        ]
-        for attr in fitted_attrs:
-            if hasattr(self, attr):
-                delattr(self, attr)
-
-    def _guard_all_nan_features(self, feature_names: Sequence[str]) -> None:
-        """Check for all-NaN features, replace impute value with 0.0, and warn."""
-        if self.impute_values_ is None:
-            return
-        nan_mask = np.isnan(self.impute_values_)
-        if np.any(nan_mask):
-            n_nan = int(np.sum(nan_mask))
-            names = ", ".join(str(feature_names[i]) for i in np.flatnonzero(nan_mask)[:5])
-            suffix = " ..." if n_nan > 5 else ""
-            warnings.warn(
-                f"{n_nan} feature(s) are entirely NaN across all training samples; "
-                f"their impute values are set to 0.0: {names}{suffix}.",
-                UserWarning,
-                stacklevel=3,
-            )
-            self.impute_values_[nan_mask] = 0.0
-
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> WGCNAReducer:
         """Build the WGCNA network and compute module eigengene loadings.
 
@@ -346,68 +303,12 @@ class WGCNAReducer(BaseReducer):
 
         WGCNA = _import_pywgcna()
 
-        X_arr = self._validate_input(X, reset=True, allow_nan=(self.missing_strategy != "raise"))
+        # Check and impute the input, and leave out constant features. check_mat
+        # has no missing values; the eigengene loadings use it, as transform does.
+        X_imputed, check_mat = self._prepare_fit_data(X)
         feature_names = self.feature_names_in_
-        n_samples, n_features = X_arr.shape
-        if n_samples < 3:
-            raise ValueError(
-                "WGCNAReducer requires n_samples >= 3 to estimate correlations; "
-                f"got n_samples = {n_samples}."
-            )
-        if n_features < 3:
-            raise ValueError(
-                "WGCNAReducer requires n_features >= 3 to build a correlation network; "
-                f"got n_features = {n_features}."
-            )
-
-        # 1. Compute impute values
-        if self.missing_strategy == "raise":
-            self.impute_values_ = None
-            X_imputed = X_arr
-        elif self.missing_strategy == "zero":
-            self.impute_values_ = np.zeros(n_features, dtype=float)
-            X_imputed = np.where(np.isnan(X_arr), 0.0, X_arr)
-        elif self.missing_strategy == "floor":
-            self.impute_values_ = np.nanmin(X_arr, axis=0)
-            self._guard_all_nan_features(feature_names)
-            X_imputed = np.where(np.isnan(X_arr), self.impute_values_, X_arr)
-        elif self.missing_strategy in ("mean", "pairwise"):
-            self.impute_values_ = np.nanmean(X_arr, axis=0)
-            self._guard_all_nan_features(feature_names)
-            if self.missing_strategy == "pairwise":
-                X_imputed = X_arr
-            else:
-                X_imputed = np.where(np.isnan(X_arr), self.impute_values_, X_arr)
-        elif self.missing_strategy == "median":
-            self.impute_values_ = np.nanmedian(X_arr, axis=0)
-            self._guard_all_nan_features(feature_names)
-            X_imputed = np.where(np.isnan(X_arr), self.impute_values_, X_arr)
-
-        # Constant features check. The check (and the eigengene loadings) use
-        # the same imputed matrix that transform() sees.
-        if self.missing_strategy != "pairwise":
-            check_mat = X_imputed
-        else:
-            assert self.impute_values_ is not None
-            check_mat = np.where(np.isnan(X_arr), self.impute_values_, X_arr)
-        constant_mask = check_constant_features(check_mat, threshold=0.0)
-        constant = np.flatnonzero(constant_mask)
-        if constant.size > 0:
-            names = ", ".join(str(feature_names[i]) for i in constant[:5])
-            suffix = " ..." if constant.size > 5 else ""
-            warnings.warn(
-                f"{constant.size} feature(s) have zero variance and will not enter the "
-                f"correlation network (left unassigned): {names}{suffix}.",
-                stacklevel=2,
-            )
-        # Only non-constant features enter the topology.
-        self.network_features_ = np.flatnonzero(~constant_mask)
+        n_features = check_mat.shape[1]
         n_net = self.network_features_.size
-        if n_net < 3:
-            raise ValueError(
-                "WGCNAReducer requires at least 3 non-constant features to build a "
-                f"correlation network; got {n_net}."
-            )
         net_names = feature_names[self.network_features_]
 
         if self.correlation_method == "spearman":
@@ -532,26 +433,9 @@ class WGCNAReducer(BaseReducer):
         # --- 7. Merge close modules ---
         merged_colors = self._merge_close_modules(X_net, color_list, protect=grey_color)
 
-        # --- 8. Build module assignments ---
-        unique_modules = sorted(set(merged_colors))
-        if not self.include_grey and grey_color is not None and grey_color in unique_modules:
-            unique_modules.remove(grey_color)
-
+        # --- 8. Module assignments and eigengene loadings via SVD ---
+        self._store_modules(merged_colors, check_mat)
         self.module_colors_ = merged_colors
-        self.module_names_ = unique_modules
-        self.module_assignments_: dict[str, NDArray] = {}
-        for mod in unique_modules:
-            self.module_assignments_[mod] = np.array(
-                [i for i, c in enumerate(merged_colors) if c == mod]
-            )
-
-        # --- 9. Compute eigengene loadings via SVD ---
-        self._compute_module_loadings(check_mat, self.n_module_components)
-
-        self.n_components_ = sum(
-            self.module_loadings_[mod].shape[1] if self.module_loadings_[mod].ndim == 2 else 1
-            for mod in unique_modules
-        )
         if self.n_components_ == 0:
             warnings.warn(
                 "WGCNA found no modules (every feature was assigned to the grey "
@@ -561,146 +445,6 @@ class WGCNAReducer(BaseReducer):
             )
         return self
 
-    def transform(self, X: NDArray | pd.DataFrame) -> NDArray:
-        """Project data into the module eigengene space.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-
-        Returns
-        -------
-        Y : ndarray of shape (n_samples, n_components_)
-        """
-        check_is_fitted(self, "module_loadings_")
-        X_arr = self._validate_input(X, reset=False, allow_nan=(self.missing_strategy != "raise"))
-        if self.missing_strategy != "raise" and self.impute_values_ is not None:
-            X_arr = np.where(np.isnan(X_arr), self.impute_values_, X_arr)
-
-        n_samples = X_arr.shape[0]
-
-        effective_jobs = self.n_jobs
-        if effective_jobs is not None and effective_jobs != 1 and len(self.module_names_) > 1:
-            from joblib import Parallel, delayed
-
-            columns = Parallel(n_jobs=effective_jobs)(
-                delayed(_wgcna_project_module)(
-                    X_arr,
-                    self.module_assignments_[mod],
-                    self.module_centers_[mod],
-                    self.module_scales_[mod],
-                    self.module_loadings_[mod],
-                )
-                for mod in self.module_names_
-            )
-        else:
-            columns = [
-                _wgcna_project_module(
-                    X_arr,
-                    self.module_assignments_[mod],
-                    self.module_centers_[mod],
-                    self.module_scales_[mod],
-                    self.module_loadings_[mod],
-                )
-                for mod in self.module_names_
-            ]
-
-        result: NDArray = np.column_stack(columns) if columns else np.empty((n_samples, 0))
-        return result
-
-    def inverse_transform(self, Y: NDArray) -> NDArray:
-        """Map reduced data back to the original space via the SVD loadings.
-
-        Parameters
-        ----------
-        Y : array-like of shape (n_samples, n_components_)
-
-        Returns
-        -------
-        X_recon : ndarray of shape (n_samples, n_features)
-        """
-        check_is_fitted(self, "module_loadings_")
-        Y_arr = np.asarray(Y, dtype=float)
-        if Y_arr.ndim != 2 or Y_arr.shape[1] != self.n_components_:
-            raise ValueError(
-                f"Expected 2-D array with {self.n_components_} columns, got {Y_arr.shape}."
-            )
-
-        n_samples = Y_arr.shape[0]
-        n_features = len(self.feature_names_in_)
-        X_recon = np.zeros((n_samples, n_features))
-
-        col_offset = 0
-        for mod in self.module_names_:
-            feat_idx = self.module_assignments_[mod]
-            loadings = self.module_loadings_[mod]
-            if loadings.ndim == 2:
-                k_i = loadings.shape[1]
-                Y_mod = Y_arr[:, col_offset : col_offset + k_i]
-                X_mod_scaled = Y_mod @ loadings.T
-                col_offset += k_i
-            else:
-                Y_mod = Y_arr[:, col_offset : col_offset + 1]
-                loadings_row = loadings.reshape(1, -1)
-                X_mod_scaled = Y_mod @ loadings_row
-                col_offset += 1
-            # Unscale and recenter
-            X_recon[:, feat_idx] = (
-                X_mod_scaled * self.module_scales_[mod] + self.module_centers_[mod]
-            )
-
-        return X_recon
-
-    def get_catalog_enrichment(
-        self,
-        catalog: Any,
-        columns: str | Sequence[str] | None = None,
-        *,
-        include_grey: bool = False,
-        method: str = "fisher",
-        alternative: str = "greater",
-    ) -> pd.DataFrame:
-        """Compute over-representation analysis of catalog metadata within WGCNA modules.
-
-        Parameters
-        ----------
-        catalog : FeatureCatalog, DataFrame, or CSV path
-            Catalog describing features.
-        columns : str or sequence of str, optional
-            Catalog columns to test (e.g. ``["family", "family_group"]``). If None,
-            tests all eligible string/categorical columns in the catalog.
-        include_grey : bool, default=False
-            Whether to include the unassigned 'grey' module in enrichment calculations.
-        method : {"fisher", "chi2", "hypergeometric"}, default="fisher"
-            Statistical test for over-representation.
-        alternative : {"greater", "less", "two-sided"}, default="greater"
-            Alternative hypothesis for the test.
-
-        Returns
-        -------
-        enrichment : pandas.DataFrame
-            Detailed over-representation results table.
-        """
-        check_is_fitted(self, "module_assignments_")
-        assignments = {}
-        for mod, idxs in self.module_assignments_.items():
-            for i in idxs:
-                assignments[self.feature_names_in_[i]] = mod
-
-        labels_series = pd.Series(assignments)
-        if not include_grey:
-            labels_series = labels_series[labels_series != "grey"]
-
-        from eigenradiomics.analysis import compute_group_enrichment
-
-        return compute_group_enrichment(
-            labels_series,
-            catalog,
-            columns=columns,
-            method=method,
-            alternative=alternative,
-        )
-
     # ------------------------------------------------------------------
     # WGCNA-specific public methods (all prefixed wgcna_)
     # ------------------------------------------------------------------
@@ -708,25 +452,24 @@ class WGCNAReducer(BaseReducer):
     def wgcna_get_module_assignments(self) -> dict[str, list[str]]:
         """Return mapping of module colour → list of input feature names.
 
+        Alias of :meth:`get_module_assignments`, with the same result.
+
         Returns
         -------
         assignments : dict[str, list[str]]
         """
-        check_is_fitted(self, "module_assignments_")
-        return {
-            mod: self.feature_names_in_[idx].tolist()
-            for mod, idx in self.module_assignments_.items()
-        }
+        return self.get_module_assignments()
 
     def wgcna_get_module_sizes(self) -> dict[str, int]:
         """Return number of features in each module.
+
+        Alias of :meth:`get_module_sizes`, with the same result.
 
         Returns
         -------
         sizes : dict[str, int]
         """
-        check_is_fitted(self, "module_assignments_")
-        return {mod: len(idx) for mod, idx in self.module_assignments_.items()}
+        return self.get_module_sizes()
 
     def wgcna_get_soft_power_table(self) -> pd.DataFrame | None:
         """Return the soft-power analysis table (only when ``soft_power="auto"``).
@@ -741,6 +484,8 @@ class WGCNAReducer(BaseReducer):
     def wgcna_get_feature_importances(self, *, normalize: bool = True) -> dict[str, pd.DataFrame]:
         """Return per-module feature importances based on SVD loadings.
 
+        Alias of :meth:`get_feature_importances`, with the same result.
+
         Parameters
         ----------
         normalize : bool
@@ -754,31 +499,7 @@ class WGCNAReducer(BaseReducer):
             ``["feature", "loading", "importance"]``, sorted by
             ``importance`` descending.
         """
-        check_is_fitted(self, "module_loadings_")
-        result: dict[str, pd.DataFrame] = {}
-        for mod in self.module_names_:
-            feat_idx = self.module_assignments_[mod]
-            names = self.feature_names_in_[feat_idx]
-            loadings = self.module_loadings_[mod]
-            if loadings.ndim == 2:
-                abs_load = np.sqrt((loadings**2).sum(axis=1))
-                primary_loading = loadings[:, 0]
-            else:
-                abs_load = np.abs(loadings)
-                primary_loading = loadings
-            if normalize and abs_load.sum() > 0:
-                importance = abs_load / abs_load.sum()
-            else:
-                importance = abs_load
-            df = pd.DataFrame(
-                {
-                    "feature": names,
-                    "loading": primary_loading,
-                    "importance": importance,
-                }
-            )
-            result[mod] = df.sort_values("importance", ascending=False).reset_index(drop=True)
-        return result
+        return self.get_feature_importances(normalize=normalize)
 
     def wgcna_plot_soft_power(
         self, figsize: tuple[int, int] = (10, 5)
@@ -868,10 +589,6 @@ class WGCNAReducer(BaseReducer):
         linkage_matrix: NDArray = self.dendrogram_
         return linkage_matrix
 
-    def _artifact_cluster_labels(self) -> pd.Series | None:
-        """Per-feature merged module colour (includes any unassigned features)."""
-        return pd.Series(self.module_colors_, index=self.feature_names_in_, name="module")
-
     def _artifact_feature_order(self) -> NDArray | None:
         """Feature names in dendrogram-leaf order."""
         # Network features in leaf order. Constant features are not in the
@@ -879,17 +596,6 @@ class WGCNAReducer(BaseReducer):
         order = self.network_features_[leaves_list(self.dendrogram_)]
         ordered: NDArray = np.asarray(self.feature_names_in_)[order]
         return ordered
-
-    def _artifact_feature_importances(self) -> pd.DataFrame | None:
-        """Per-module SVD-loading importances flattened into one table."""
-        frames = []
-        for module, frame in self.wgcna_get_feature_importances().items():
-            annotated = frame.copy()
-            annotated["module"] = module
-            frames.append(annotated)
-        if not frames:
-            return None
-        return pd.concat(frames, ignore_index=True)
 
     # ------------------------------------------------------------------
     # internal helpers
@@ -926,121 +632,11 @@ class WGCNAReducer(BaseReducer):
         )
         return int(legacy_power), False
 
-    def _merge_close_modules(
-        self, X_arr: NDArray, color_list: list[str], protect: str | None = None
-    ) -> list[str]:
-        """Iteratively merge modules via hierarchical clustering of eigengene dissimilarity."""
-        colors = list(color_list)
-
-        while True:
-            unique_mods = sorted(set(colors))
-            if protect is not None and protect in unique_mods:
-                unique_mods.remove(protect)
-            n_mods = len(unique_mods)
-            if n_mods <= 1:
-                break
-
-            # Compute eigengenes per module using NaN-safe math
-            eigengenes = np.empty((X_arr.shape[0], n_mods))
-            for col, mod in enumerate(unique_mods):
-                idx = np.array([i for i, c in enumerate(colors) if c == mod])
-                X_mod = X_arr[:, idx]
-                centers = np.nanmean(X_mod, axis=0)
-                centers = np.nan_to_num(centers, nan=0.0)
-                scales = np.nanstd(X_mod, axis=0, ddof=1)
-                scales = np.nan_to_num(scales, nan=1.0)
-                n_const = int((scales == 0).sum())
-                if n_const > 0:
-                    logger.debug(
-                        "Module '%s' has %d zero-variance feature(s) during merge.",
-                        mod,
-                        n_const,
-                    )
-                    scales[scales == 0] = 1.0
-                X_scaled = np.nan_to_num((X_mod - centers) / scales, nan=0.0)
-                # Orient along the module mean, so that a signed merge is defined.
-                eg, _ = _wgcna_compute_eigengene(X_scaled, 1, "mean_correlation")
-                eigengenes[:, col] = eg
-
-            # Dissimilarity: 1 - cor (signed) or 1 - |cor| (absolute).
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", category=RuntimeWarning)
-                corr_mat = np.corrcoef(eigengenes, rowvar=False)
-
-            n_nan = np.isnan(corr_mat).sum()
-            if n_nan > 0:
-                warnings.warn(
-                    f"Eigengene correlation matrix contains {n_nan} NaN "
-                    f"entries (likely from constant-variance modules). "
-                    f"These are set to 0 for merging.",
-                    stacklevel=2,
-                )
-                np.nan_to_num(corr_mat, copy=False, nan=0.0)
-            signed = self.merge_policy == "signed" or (
-                self.merge_policy == "auto" and self.network_type != "unsigned"
-            )
-            diss_mat = np.asarray(1.0 - corr_mat if signed else 1.0 - np.abs(corr_mat))
-            np.fill_diagonal(diss_mat, 0.0)
-
-            # Hierarchical clustering (average linkage) + cut at threshold
-            diss_condensed = squareform(diss_mat, checks=False)
-            me_dendro = linkage(diss_condensed, method="average")
-            branch_labels = cut_tree(me_dendro, height=self.me_diss_threshold).ravel()
-
-            # Determine merges: modules sharing a branch are merged
-            n_new_mods = len(set(branch_labels))
-            if n_new_mods >= n_mods:
-                break
-
-            branch_to_color: dict[int, str] = {}
-            for branch_id in sorted(set(branch_labels)):
-                members = [unique_mods[k] for k, b in enumerate(branch_labels) if b == branch_id]
-                best = max(members, key=lambda m: sum(1 for c in colors if c == m))
-                branch_to_color[branch_id] = best
-
-            mod_to_merged: dict[str, str] = {}
-            for k, mod in enumerate(unique_mods):
-                mod_to_merged[mod] = branch_to_color[branch_labels[k]]
-            colors = [mod_to_merged.get(c, c) for c in colors]
-
-        return colors
-
-    def _compute_module_loadings(self, X_arr: NDArray, n_module_components: int = 1) -> None:
-        """Compute and store SVD loadings for each module."""
-        self.module_centers_: dict[str, NDArray] = {}
-        self.module_scales_: dict[str, NDArray] = {}
-        self.module_loadings_: dict[str, NDArray] = {}
-
-        effective_jobs = self.n_jobs
-        if effective_jobs is not None and effective_jobs != 1 and len(self.module_names_) > 1:
-            from joblib import Parallel, delayed
-
-            results = Parallel(n_jobs=effective_jobs)(
-                delayed(_wgcna_fit_single)(
-                    mod,
-                    X_arr,
-                    self.module_assignments_[mod],
-                    n_module_components,
-                    self.orient_eigengenes,
-                )
-                for mod in self.module_names_
-            )
-        else:
-            results = [
-                _wgcna_fit_single(
-                    mod,
-                    X_arr,
-                    self.module_assignments_[mod],
-                    n_module_components,
-                    self.orient_eigengenes,
-                )
-                for mod in self.module_names_
-            ]
-
-        for mod, centers, scales, loadings in results:
-            self.module_centers_[mod] = centers
-            self.module_scales_[mod] = scales
-            self.module_loadings_[mod] = loadings
+    def _signed_merge(self) -> bool:
+        """Apply ``merge_policy``: "auto" is signed unless the network is unsigned."""
+        return self.merge_policy == "signed" or (
+            self.merge_policy == "auto" and self.network_type != "unsigned"
+        )
 
     @contextlib.contextmanager
     def _capture_output(self) -> Iterator[None]:

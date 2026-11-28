@@ -4,6 +4,8 @@ The reducer framework is centered around a common base class plus reducer-specif
 
 ::: eigenradiomics.reducers.BaseReducer
 
+::: eigenradiomics.reducers.BaseModuleReducer
+
 ::: eigenradiomics.reducers.WGCNAReducer
 
 ::: eigenradiomics.reducers.PCAReducer

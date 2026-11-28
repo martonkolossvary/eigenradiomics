@@ -1,0 +1,1 @@
+`BaseModuleReducer`: the shared base of the reducers that group features into modules. `WGCNAReducer` now uses it, with the same results. It adds the generic methods `get_module_assignments`, `get_module_sizes` and `get_feature_importances`, and the attribute `module_labels_` (the module of each input feature). The `wgcna_get_*` methods stay as aliases.

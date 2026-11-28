@@ -177,7 +177,7 @@ Y_train = pipe.fit_transform(X_train)
 Y_test = pipe.transform(X_test)
 
 reducer = pipe.named_steps["reduce"]
-importances = reducer.wgcna_get_feature_importances()   # one table for each module
+importances = reducer.get_feature_importances()         # one table for each module
 first_module = reducer.module_names_[0]                 # PyWGCNA chooses the module names
 print(importances[first_module].head())
 ```

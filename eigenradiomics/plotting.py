@@ -202,6 +202,45 @@ def _module_order(labels: pd.Series, unassigned: Any) -> list[Any]:
     return sorted(first_seen, key=lambda module: (module == unassigned, -int(sizes[module])))
 
 
+def _feature_signs(flip: pd.Series | Sequence[float], feature_names: list[Any]) -> pd.Series:
+    """Return +1 or -1 for each feature; NaN and 0 keep the sign (+1)."""
+    if isinstance(flip, pd.Series):
+        signs = flip.reindex(feature_names)
+    else:
+        values = list(flip)
+        if len(values) != len(feature_names):
+            raise ValueError(
+                f"flip has {len(values)} entries but the similarity matrix has "
+                f"{len(feature_names)} features."
+            )
+        signs = pd.Series(values, index=feature_names)
+    signs = pd.to_numeric(signs, errors="raise").astype(float).fillna(1.0).replace(0.0, 1.0)
+    if not signs.isin([1.0, -1.0]).all():
+        raise ValueError("flip must be +1 or -1 (or NaN or 0, which keep the sign).")
+    return signs
+
+
+def _lower_values(
+    lower: NDArray | pd.DataFrame, sim: pd.DataFrame, order_names: list[Any]
+) -> NDArray:
+    """Return the *lower* matrix in the display order (an array follows the *sim* order)."""
+    frame = _as_similarity_frame(lower)
+    if not isinstance(lower, pd.DataFrame):
+        if frame.shape != sim.shape:
+            raise ValueError(
+                f"lower has shape {frame.shape}, but the similarity matrix has {sim.shape}."
+            )
+        frame = pd.DataFrame(frame.to_numpy(), index=sim.index, columns=sim.columns)
+    missing = [
+        name for name in order_names if name not in frame.index or name not in frame.columns
+    ]
+    if missing:
+        names = ", ".join(map(str, missing[:5]))
+        raise ValueError(f"lower lacks {len(missing)} feature(s) of the plot: {names}.")
+    values: NDArray = frame.loc[order_names, order_names].to_numpy(dtype=float)
+    return values
+
+
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
     """Put a pandas *obj* in the row order of *index*, by index label.
 
@@ -268,6 +307,10 @@ def plot_clustered_heatmap(
     vmin: float | None = None,
     vmax: float | None = None,
     below_cutoff_color: str | None = None,
+    lower: NDArray | pd.DataFrame | None = None,
+    upper_label: str | None = None,
+    lower_label: str | None = None,
+    flip: pd.Series | Sequence[float] | None = None,
     show_dendrogram: bool = True,
     show_cluster_strip: bool = True,
     show_legend: bool = True,
@@ -318,6 +361,19 @@ def plot_clustered_heatmap(
         variables) drawn to the right with its own diverging colourbar.
     cmap, vmin, vmax, below_cutoff_color :
         Similarity colour scaling (``below_cutoff_color`` is ``set_under``).
+    lower : ndarray or DataFrame, optional
+        A second square matrix of the same features (for example the
+        correlations of the change), drawn below the diagonal; ``similarity``
+        fills the diagonal and the part above it. A DataFrame aligns by feature
+        name; an array follows the ``similarity`` order.
+    upper_label, lower_label : str, optional
+        Labels of the two matrices, in the top-right and bottom-left corners.
+    flip : Series or sequence, optional
+        A sign (+1 or -1) for each feature, for example the sign of its kME.
+        The matrix values become ``value * sign_i * sign_j``, so each module
+        block of a signed correlation matrix shows one sign. NaN and 0 keep the
+        sign. A black mark in a thin column left of the heatmap marks each
+        flipped feature. The right panel and the bottom bars do not change.
     show_dendrogram, show_cluster_strip, show_legend : bool
         Toggle the left dendrogram, the left cluster strip, and the legend column.
     labels : "auto", sequence, Series, None, or False
@@ -407,7 +463,20 @@ def plot_clustered_heatmap(
 
     n = len(order_names)
     ordered = sim.loc[order_names, order_names]
-    ordered_values = ordered.to_numpy()
+    ordered_values = ordered.to_numpy(dtype=float)
+    signs = (
+        _feature_signs(flip, feature_names).loc[order_names].to_numpy()
+        if flip is not None
+        else None
+    )
+    if signs is not None:
+        ordered_values = ordered_values * np.outer(signs, signs)
+    if lower is not None:
+        lower_values = _lower_values(lower, sim, order_names)
+        if signs is not None:
+            lower_values = lower_values * np.outer(signs, signs)
+        below = np.tril(np.ones((n, n), dtype=bool), k=-1)
+        ordered_values = np.where(below, lower_values, ordered_values)
     if not np.isfinite(ordered_values).any():
         raise ValueError("similarity matrix has no finite values to plot.")
     if vmin is None:
@@ -484,6 +553,10 @@ def plot_clustered_heatmap(
     if draw_strip:
         col["strip"] = len(width_ratios)
         width_ratios.append(0.30)
+    draw_flip = signs is not None and bool((signs < 0).any())
+    if draw_flip:
+        col["flip"] = len(width_ratios)
+        width_ratios.append(0.10)
     col["heat"] = len(width_ratios)
     width_ratios.append(10.0)
     if corr_panel is not None:
@@ -512,7 +585,7 @@ def plot_clustered_heatmap(
     if below_cutoff_color is not None:
         cmap_obj.set_under(below_cutoff_color)
     image = ax_heat.imshow(
-        ordered.to_numpy(),
+        ordered_values,
         aspect="auto",
         cmap=cmap_obj,
         vmin=vmin,
@@ -532,6 +605,30 @@ def plot_clustered_heatmap(
         ax_heat.set_yticks([])
     if title is not None:
         fig.suptitle(title, weight="bold")
+    box = {"facecolor": "white", "edgecolor": "none", "pad": 1.5}
+    for corner_label, x, y, ha, va in (
+        (upper_label, 0.99, 0.99, "right", "top"),
+        (lower_label, 0.01, 0.01, "left", "bottom"),
+    ):
+        if corner_label is not None:
+            ax_heat.text(
+                x, y, corner_label, transform=ax_heat.transAxes, ha=ha, va=va, fontsize=7, bbox=box
+            )
+    if draw_flip:
+        assert signs is not None
+        ax_flip = fig.add_subplot(grid[heat_row, col["flip"]])
+        ax_flip.imshow(
+            np.where(signs < 0, 0.0, 1.0).reshape(n, 1),
+            aspect="auto",
+            cmap="gray",
+            vmin=0.0,
+            vmax=1.0,
+            interpolation="nearest",
+        )
+        ax_flip.set_xticks([])
+        ax_flip.set_yticks([])
+        for spine in ax_flip.spines.values():
+            spine.set_visible(False)
 
     # Compact colourbar tucked into the bottom-left corner under the heatmap.
     cbar_host = grid[cbar_row, col["heat"]].subgridspec(1, 2, width_ratios=[0.5, 0.5], wspace=0.0)

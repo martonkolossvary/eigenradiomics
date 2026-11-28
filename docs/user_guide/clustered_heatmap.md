@@ -62,6 +62,31 @@ fig = plot_clustered_heatmap(
 If you omit `linkage`, rows are ordered by `cluster_labels` (or left as given);
 omit `cluster_labels` and the colour strip is dropped.
 
+## Signed correlation matrices
+
+A signed matrix (for example Spearman r with `cmap="RdBu_r", vmin=-1, vmax=1`)
+has two display options:
+
+- `lower=` draws a second square matrix of the same features below the
+  diagonal, for example the correlations of the change, with the main matrix
+  above it. `upper_label` and `lower_label` name the two halves.
+- `flip=` takes a sign (+1 or -1) for each feature, for example the sign of its
+  kME. It multiplies the rows and the columns by these signs, so each module
+  block shows one sign. A black mark in a thin column left of the heatmap marks
+  each flipped feature. NaN and 0 keep the sign. The right panel and the bottom
+  bars keep their own signs.
+
+```python
+fig = plot_clustered_heatmap(
+    corr_baseline,                       # above the diagonal
+    lower=corr_change,                   # below the diagonal
+    upper_label="Baseline", lower_label="Change",
+    flip=np.sign(kme_own_module),        # one sign in each module block
+    linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
+    cmap="RdBu_r", vmin=-1, vmax=1,
+)
+```
+
 ## Top annotation strips
 
 Pass up to a few categorical strips via `top`. Each is a per-feature `pandas`

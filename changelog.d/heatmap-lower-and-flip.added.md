@@ -1,0 +1,1 @@
+`plot_clustered_heatmap`: `lower=` draws a second matrix of the same features below the diagonal (with `upper_label` and `lower_label`), and `flip=` multiplies the rows and columns by a sign for each feature, so each module block of a signed matrix shows one sign; a thin column marks the flipped features.

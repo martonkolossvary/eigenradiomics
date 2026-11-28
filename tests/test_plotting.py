@@ -215,6 +215,65 @@ def test_more_than_eight_categories_warn_about_tab20():
     plt.close(fig)
 
 
+def _signed_case(n: int = 6):
+    names = [f"f{i}" for i in range(n)]
+    rng = np.random.default_rng(3)
+    raw = rng.uniform(-1, 1, (n, n))
+    upper = pd.DataFrame((raw + raw.T) / 2, index=names, columns=names)
+    np.fill_diagonal(upper.values, 1.0)
+    raw = rng.uniform(-1, 1, (n, n))
+    lower = pd.DataFrame((raw + raw.T) / 2, index=names, columns=names)
+    return names, upper, lower
+
+
+def test_lower_matrix_fills_the_part_below_the_diagonal():
+    names, upper, lower = _signed_case()
+    order = names[::-1]
+    fig = plot_clustered_heatmap(
+        upper, order=order, lower=lower, upper_label="Baseline", lower_label="Change",
+        vmin=-1, vmax=1,
+    )  # fmt: skip
+    shown = np.asarray(fig.axes[0].images[0].get_array())
+    u, low = upper.loc[order, order].to_numpy(), lower.loc[order, order].to_numpy()
+    below = np.tril(np.ones((6, 6), dtype=bool), k=-1)
+    np.testing.assert_array_equal(shown[below], low[below])
+    np.testing.assert_array_equal(shown[~below], u[~below])
+    assert [t.get_text() for t in fig.axes[0].texts] == ["Baseline", "Change"]
+    plt.close(fig)
+    # An array follows the order of the similarity matrix.
+    fig = plot_clustered_heatmap(upper, order=order, lower=lower.to_numpy())
+    np.testing.assert_array_equal(np.asarray(fig.axes[0].images[0].get_array())[below], low[below])
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("lower", "message"),
+    [(np.zeros((5, 5)), "shape"), (pd.DataFrame(np.zeros((2, 2))), "lacks")],
+)
+def test_lower_matrix_errors(lower, message):
+    names, upper, _ = _signed_case()
+    with pytest.raises(ValueError, match=message):
+        plot_clustered_heatmap(upper, lower=lower)
+
+
+def test_flip_changes_the_signs_and_marks_the_flipped_features():
+    names, upper, lower = _signed_case()
+    signs = pd.Series([1, -1, 1, np.nan, -1, 0], index=names)
+    fig = plot_clustered_heatmap(upper, order=names, lower=lower, flip=signs)
+    s = np.array([1, -1, 1, 1, -1, 1], dtype=float)
+    expected = np.where(
+        np.tril(np.ones((6, 6), dtype=bool), k=-1), lower.to_numpy(), upper.to_numpy()
+    ) * np.outer(s, s)
+    np.testing.assert_allclose(np.asarray(fig.axes[0].images[0].get_array()), expected)
+    marks = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape == (6, 1)]
+    assert np.asarray(marks[0].images[0].get_array()).ravel().tolist() == [1, 0, 1, 1, 0, 1]
+    plt.close(fig)
+    with pytest.raises(ValueError, match="flip must be"):
+        plot_clustered_heatmap(upper, flip=[2, 1, 1, 1, 1, 1])
+    with pytest.raises(ValueError, match="entries"):
+        plot_clustered_heatmap(upper, flip=[1, -1])
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

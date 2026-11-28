@@ -303,6 +303,7 @@ class TestWGCNAReducerParameterValidation:
             ("verbose", -1, "verbose must be a non-negative integer"),
             ("network_type", "invalid", "network_type must be one of"),
             ("tom_type", "invalid", "tom_type must be one of"),
+            ("tree_cut", "dynamicTreeCut", "tree_cut must be 'r' or 'pywgcna'"),
             ("n_module_components", 0, "n_module_components must be a positive integer"),
             ("n_module_components", -5, "n_module_components must be a positive integer"),
             ("n_module_components", "invalid", "n_module_components must be a positive integer"),
@@ -1321,3 +1322,35 @@ def test_numpy_integer_parameters_and_grid_search():
     )
     grid.fit(X)
     assert len(grid.cv_results_["mean_test_score"]) == 3
+
+
+def test_pywgcna_tree_cut_accepts_an_array_result(small_feature_matrix, monkeypatch):
+    """tree_cut="pywgcna" also works when PyWGCNA cutreeHybrid returns an array."""
+    from PyWGCNA.wgcna import WGCNA
+
+    n_features = small_feature_matrix.shape[1]
+    monkeypatch.setattr(
+        WGCNA, "cutreeHybrid", lambda *args, **kwargs: np.ones(n_features, dtype=int)
+    )
+    r = WGCNAReducer(soft_power=6, min_module_size=5, verbose=0, tree_cut="pywgcna")
+    r.fit(small_feature_matrix)
+    assert r.n_components_ > 0
+
+
+@pytest.mark.parametrize("depth", [0, 1, 2, 3, 4])
+def test_pywgcna_tree_cut_gets_the_r_core_scatter(depth, monkeypatch):
+    """tree_cut="pywgcna" passes the R maxCoreScatter of each deepSplit to PyWGCNA."""
+    from PyWGCNA.wgcna import WGCNA
+
+    seen = {}
+    real = WGCNA.cutreeHybrid
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(WGCNA, "cutreeHybrid", spy)
+    X = _opposite_modules(size=10)
+    WGCNAReducer(soft_power=6, min_module_size=5, deep_split=depth, tree_cut="pywgcna").fit(X)
+    assert seen["maxCoreScatter"] == (0.64, 0.73, 0.82, 0.91, 0.95)[depth]
+    assert seen["respectSmallClusters"] is False

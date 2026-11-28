@@ -212,6 +212,7 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 | `me_diss_threshold` | `0.2` | Module-eigengene dissimilarity threshold for merging similar modules (0–1). |
 | `deep_split` | `2` | `cutreeHybrid` sensitivity (0–4); higher splits the dendrogram more aggressively into smaller modules. |
 | `pam_respect_dendro` | `False` | Whether the PAM stage of `cutreeHybrid` respects the dendrogram. |
+| `tree_cut` | `"r"` | `"r"`: the eigenradiomics port of R `cutreeHybrid`, which gives the R WGCNA modules. `"pywgcna"`: PyWGCNA 2.2.1 `cutreeHybrid`, as in earlier versions. Use `"pywgcna"` only to repeat earlier results. |
 | `include_grey` | `False` | If `True`, keep unassigned ("grey") features as an extra pseudo-module; if `False` (default), they are excluded from the output. |
 | `store_tom` | `False` | Keep the Topological Overlap Matrix as `tom_`. Memory-intensive ($O(m^2)$). |
 | `n_module_components` | `1` | Number of principal components (eigengenes) to extract per module. Setting $k > 1$ captures richer intra-module variation. |
@@ -228,8 +229,13 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 The dynamic tree cut is a port of R dynamicTreeCut `cutreeHybrid` (version
 1.63.1) with `respectSmallClusters = FALSE`. The tests compare its labels with R
 on stored reference data: `deepSplit` 0 to 4, with and without the PAM stage,
-and with `pamRespectsDendro = TRUE`. The labels are equal. The reducer does not
-use the PyWGCNA 2.2.1 `cutreeHybrid`, because its labels are not the R labels.
+and with `pamRespectsDendro = TRUE`. The labels are equal.
+
+The PyWGCNA 2.2.1 `cutreeHybrid` does not give the R labels. It can put noise
+features into modules and take features out of their modules, and it numbers the
+modules in tree order, not by size. Earlier versions of eigenradiomics used it.
+To repeat their results, set `tree_cut="pywgcna"`: the tests show that this
+setting gives the earlier outputs exactly.
 
 ---
 

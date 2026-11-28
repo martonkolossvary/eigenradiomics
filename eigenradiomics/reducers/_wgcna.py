@@ -21,7 +21,7 @@ from numpy.typing import NDArray
 from scipy.cluster.hierarchy import leaves_list, linkage
 from sklearn.utils.validation import check_is_fitted
 
-from eigenradiomics.reducers._dynamic_tree_cut import cutree_hybrid
+from eigenradiomics.reducers._dynamic_tree_cut import _MAX_CORE_SCATTER, cutree_hybrid
 from eigenradiomics.reducers._modules import BaseModuleReducer, _is_integer
 
 if TYPE_CHECKING:
@@ -98,12 +98,19 @@ class WGCNAReducer(BaseModuleReducer):
         absolute for unsigned networks.
     deep_split : int
         Sensitivity of the dynamic tree cut (0–4). A higher value gives more
-        and smaller modules. The tree cut is a port of R dynamicTreeCut
-        ``cutreeHybrid`` with ``respectSmallClusters = FALSE``; it gives the R
-        labels. (The PyWGCNA 2.2.1 ``cutreeHybrid`` does not.)
+        and smaller modules. Both tree cuts get the R ``maxCoreScatter`` and
+        ``minGap`` of this value.
     pam_respect_dendro : bool, default=False
         In the PAM stage of the tree cut, assign an unassigned feature only to
         a module on its own branch (R ``pamRespectsDendro``).
+    tree_cut : {"r", "pywgcna"}, default="r"
+        The dynamic tree cut. ``"r"`` is the eigenradiomics port of R
+        dynamicTreeCut ``cutreeHybrid`` (with ``respectSmallClusters = FALSE``);
+        its modules equal those of R WGCNA. ``"pywgcna"`` is PyWGCNA 2.2.1
+        ``cutreeHybrid``, which earlier versions of eigenradiomics used; use it
+        only to repeat their results. It can put noise features into modules
+        and take features out of their modules, and it numbers the modules in
+        tree order, not by size.
     store_tom : bool
         If True, keep the TOM matrix as ``tom_`` (memory-intensive).
     include_grey : bool
@@ -175,6 +182,7 @@ class WGCNAReducer(BaseModuleReducer):
         n_module_components: int = 1,
         missing_strategy: str = "raise",
         orient_eigengenes: str | bool = "mean_correlation",
+        tree_cut: str = "r",
     ) -> None:
         self.network_type = network_type
         self.tom_type = tom_type
@@ -198,6 +206,7 @@ class WGCNAReducer(BaseModuleReducer):
         self.n_module_components = n_module_components
         self.missing_strategy = missing_strategy
         self.orient_eigengenes = orient_eigengenes
+        self.tree_cut = tree_cut
 
     # ------------------------------------------------------------------
     # sklearn interface
@@ -279,6 +288,8 @@ class WGCNAReducer(BaseModuleReducer):
                 f"orient_eigengenes must be one of {valid_orient_modes}, "
                 f"got {self.orient_eigengenes!r}."
             )
+        if self.tree_cut not in {"r", "pywgcna"}:
+            raise ValueError(f"tree_cut must be 'r' or 'pywgcna', got {self.tree_cut!r}.")
 
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> WGCNAReducer:
         """Build the WGCNA network and compute module eigengene loadings.
@@ -388,14 +399,34 @@ class WGCNAReducer(BaseModuleReducer):
 
             self.dendrogram_ = dendro
 
-            # --- 5. Dynamic tree cut (the R cutreeHybrid labels) ---
-            numeric_labels = cutree_hybrid(
-                dendro,
-                dist,
-                min_cluster_size=int(self.min_module_size),
-                deep_split=int(self.deep_split),
-                pam_respects_dendro=bool(self.pam_respect_dendro),
-            )
+            # --- 5. Dynamic tree cut ---
+            if self.tree_cut == "r":  # the R cutreeHybrid labels
+                numeric_labels = cutree_hybrid(
+                    dendro,
+                    dist,
+                    min_cluster_size=int(self.min_module_size),
+                    deep_split=int(self.deep_split),
+                    pam_respects_dendro=bool(self.pam_respect_dendro),
+                )
+            else:  # "pywgcna": the PyWGCNA 2.2.1 tree cut of earlier versions
+                # PyWGCNA reads maxCoreScatter with a 1-based index (deepSplit 0
+                # acts as 1, and 4 raises IndexError), so pass the R values.
+                dist_df = pd.DataFrame(dist, columns=net_names, index=net_names)
+                cut_result = WGCNA.cutreeHybrid(
+                    dendro,
+                    dist_df,
+                    minClusterSize=int(self.min_module_size),
+                    deepSplit=int(self.deep_split),
+                    maxCoreScatter=_MAX_CORE_SCATTER[int(self.deep_split)],
+                    minGap=(1.0 - _MAX_CORE_SCATTER[int(self.deep_split)]) * 0.75,
+                    pamRespectsDendro=self.pam_respect_dendro,
+                    respectSmallClusters=False,
+                )
+                del dist_df
+                if isinstance(cut_result, pd.DataFrame):
+                    numeric_labels = cut_result.iloc[:, 0].values
+                else:
+                    numeric_labels = np.asarray(cut_result)
             del dist
 
             # --- 6. Map numeric labels → colors ---

@@ -1,0 +1,1 @@
+`WGCNAReducer`: the new parameter `tree_cut` chooses the dynamic tree cut. `"r"` (the default) is the port of R `cutreeHybrid`. `"pywgcna"` is the PyWGCNA 2.2.1 tree cut of earlier versions, and it gives their results exactly.

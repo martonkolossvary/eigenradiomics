@@ -2,8 +2,10 @@
 """Write the golden outputs of the current WGCNAReducer.
 
 Run this script only on code whose WGCNA results are correct. Step 0 of the
-feature-module plan ran it before the module code moved into a shared base.
-``tests/test_wgcna_golden.py`` then checks that later code gives the same results.
+feature-module plan ran it before the module code moved into a shared base. The
+second run came with the R tree cut (``tree_cut="r"``). Its ``_pywgcna`` cases
+equal the outputs of the first run. ``tests/test_wgcna_golden.py`` then checks
+that later code gives the same results.
 
 Usage, from the repository root::
 

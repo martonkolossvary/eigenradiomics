@@ -2,6 +2,10 @@
 
 ``dev/make_wgcna_golden.py`` uses this module to write ``tests/data/wgcna_golden.npz``.
 ``tests/test_wgcna_golden.py`` uses it to compare new results with the stored ones.
+
+Each case also runs with ``tree_cut="pywgcna"`` (the cases with the suffix
+``_pywgcna``). Their stored outputs equal the outputs of the code before the R
+tree cut, so they show that the old results stay available.
 """
 
 from __future__ import annotations
@@ -37,6 +41,10 @@ CASE_PARAMS: dict[str, dict[str, Any]] = {
         "verbose": 0,
     },
 }
+_LEGACY = "_pywgcna"  # the suffix of a case with the PyWGCNA 2.2.1 tree cut
+CASE_PARAMS.update(
+    {case + _LEGACY: {**params, "tree_cut": "pywgcna"} for case, params in CASE_PARAMS.items()}
+)
 
 _SEEDS = {"clear": 20261127, "pairwise": 20261128, "spearman2": 20261129}
 
@@ -54,6 +62,7 @@ def _module_block(rng: np.random.Generator, n_rows: int, size: int, signed: bool
 
 def make_case_data(case: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return the seeded training rows and new rows of one case."""
+    case = case.removesuffix(_LEGACY)  # a legacy case uses the data of its base case
     rng = np.random.default_rng(_SEEDS[case])
     if case == "clear":
         n_fit, n_new = 60, 15

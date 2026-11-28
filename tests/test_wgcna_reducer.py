@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import os
 import pickle
+import subprocess
+import sys
+import textwrap
 
 import numpy as np
 import pandas as pd
@@ -18,6 +21,7 @@ from sklearn.preprocessing import StandardScaler
 pywgcna = pytest.importorskip("PyWGCNA", reason="PyWGCNA not installed")
 
 from eigenradiomics.reducers import WGCNAReducer  # noqa: E402
+from eigenradiomics.reducers._wgcna import _faq_soft_power  # noqa: E402
 from eigenradiomics.reducers._wgcna_utils import _wgcna_compute_eigengene  # noqa: E402
 
 
@@ -146,15 +150,23 @@ class TestWGCNAReducerMethods:
         assert total <= small_feature_matrix.shape[1]
 
     def test_soft_power_table_auto(self, small_feature_matrix):
-        # No power meets the criteria on this small matrix: "raise" raises, and
-        # the default fallback warns and records the failed criteria.
+        # No power meets the criteria on this small matrix: "raise" raises. The
+        # default fallback uses the WGCNA FAQ power for 50 samples, "best_r2" the
+        # best-R² power. Both warn and record the failed criteria.
         with pytest.raises(ValueError, match="soft-power selection failed"):
             WGCNAReducer(soft_power="auto", min_module_size=20, soft_power_fallback="raise").fit(
                 small_feature_matrix
             )
-        r = WGCNAReducer(soft_power="auto", min_module_size=20, verbose=0)
+        best = WGCNAReducer(
+            soft_power="auto", min_module_size=20, verbose=0, soft_power_fallback="best_r2"
+        )
         with pytest.warns(UserWarning, match="best-R"):
+            best.fit(small_feature_matrix)
+        assert best.soft_power_criteria_met_ is False
+        r = WGCNAReducer(soft_power="auto", min_module_size=20, verbose=0)
+        with pytest.warns(UserWarning, match="WGCNA FAQ power 6 for 50 samples"):
             r.fit(small_feature_matrix)
+        assert r.soft_power_ == 6
         table = r.wgcna_get_soft_power_table()
         assert isinstance(table, pd.DataFrame)
         assert "Power" in table.columns
@@ -1302,6 +1314,67 @@ def test_auto_power_default_warns_and_records_failed_criteria():
     with pytest.warns(UserWarning, match="No soft power meets"):
         r.fit(X)
     assert r.soft_power_criteria_met_ is False
+    assert r.soft_power_ == 6  # the WGCNA FAQ power for 80 samples
+
+
+@pytest.mark.parametrize(
+    ("n_samples", "network_type", "power"),
+    [
+        (19, "unsigned", 9),
+        (20, "signed hybrid", 8),
+        (30, "signed hybrid", 8),
+        (31, "unsigned", 7),
+        (40, "unsigned", 7),
+        (41, "signed hybrid", 6),
+        (19, "signed", 18),
+        (30, "signed", 16),
+        (40, "signed", 14),
+        (90, "signed", 12),
+    ],
+)
+def test_faq_soft_power_follows_the_wgcna_faq_table(n_samples, network_type, power):
+    """The WGCNA FAQ table; 30 and 40 samples, which two rows share, get the higher power."""
+    assert _faq_soft_power(n_samples, network_type) == power
+
+
+def test_first_fit_keeps_the_session_settings_and_shows_its_warnings():
+    """When PyWGCNA loads, it turns off all warnings and NumPy errors and sets plot styles.
+
+    The first fit must keep the settings of the session and show its own
+    warnings. A new Python process is necessary, because PyWGCNA loads only once.
+    """
+    code = textwrap.dedent(
+        """
+        import warnings
+
+        import matplotlib
+        import numpy as np
+
+        from eigenradiomics import WGCNAReducer
+
+
+        def style():
+            # dict.items reads the stored values; the backend can resolve on import.
+            return {k: v for k, v in dict.items(matplotlib.rcParams) if k != "backend"}
+
+
+        # No catch_warnings here: it would undo a changed filter list by itself.
+        shown = []
+        warnings.simplefilter("always")
+        warnings.showwarning = lambda message, *args, **kwargs: shown.append(str(message))
+        filters, errors, before = list(warnings.filters), np.geterr(), style()
+        X = np.random.default_rng(0).normal(size=(80, 20))
+        WGCNAReducer(soft_power="auto", r_squared_cut=0.9999, min_module_size=5).fit(X)
+        assert any("No soft power meets" in m for m in shown), shown
+        assert list(warnings.filters) == filters, "warning filters changed"
+        assert np.geterr() == errors, "NumPy error settings changed"
+        assert style() == before, "matplotlib settings changed"
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False, timeout=300
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
 
 
 def test_numpy_integer_parameters_and_grid_search():

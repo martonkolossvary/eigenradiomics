@@ -107,8 +107,8 @@ linkage, module labels, ordering) every plot consumes.
 
 The example sets `soft_power=6`, the WGCNA FAQ choice for more than 40 samples.
 No power meets the scale-free criteria on these synthetic blocks, so
-`soft_power="auto"` falls back to power 27, and two of the four blocks turn grey
-(see [troubleshooting](troubleshooting.md#automatic-soft-power-selection-fails)).
+`soft_power="auto"` also gives 6 here, with a warning (see
+[troubleshooting](troubleshooting.md#automatic-soft-power-selection-fails)).
 
 ```python
 from eigenradiomics import WGCNAReducer

@@ -71,10 +71,6 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
-filterwarnings = [
-	'ignore:.*ChainedAssignmentError.*:FutureWarning:PyWGCNA\.wgcna',
-	'ignore:.*observed=False.*:FutureWarning:PyWGCNA\.wgcna',
-]
 
 [tool.mypy]
 python_version = "3.10"

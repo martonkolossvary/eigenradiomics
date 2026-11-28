@@ -44,7 +44,7 @@ flowchart LR
 - **`orient_eigengenes` in predictive vs longitudinal studies:**
     - `"mean_correlation"` (default) aligns the eigengene positive sign with the overall average feature trajectory of that module, making positive eigengene changes intuitive in longitudinal and phenotype analyses.
     - `"hub_feature"` aligns the eigengene strictly with the single most central hub feature in the module.
-- **`soft_power="auto"`** picks the lowest power that meets the scale-free criteria (R², mean connectivity, negative slope); if none does, it uses the best-R² power, warns, and sets `soft_power_criteria_met_` to False (`soft_power_fallback="raise"` stops instead); inspect `wgcna_plot_soft_power()` if modules look off.
+- **`soft_power="auto"`** picks the lowest power that meets the scale-free criteria (R², mean connectivity, negative slope); if none does, it uses the WGCNA FAQ power for the number of samples, warns, and sets `soft_power_criteria_met_` to False (`soft_power_fallback="best_r2"` uses the best-R² power, and `"raise"` stops); inspect `wgcna_plot_soft_power()` if modules look off.
 - **Module merging** uses `merge_policy="auto"`: signed (`1 - r`) for signed and signed hybrid networks, so modules with opposite eigengenes stay apart.
 - **`min_module_size`** controls granularity; too large yields all-grey (no modules → a `(n, 0)` output, with a warning). Lower it or set `include_grey=True`.
 - **Constant features** can't enter the network (they're left unassigned with a warning) — drop them upstream.

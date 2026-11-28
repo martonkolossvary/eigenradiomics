@@ -204,7 +204,7 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 | `tom_type` | `"signed"` | Topological Overlap Matrix type: `"signed"` or `"unsigned"`. |
 | `correlation_method` | `"pearson"` | `"pearson"` or `"spearman"`. Spearman rank-transforms features for network construction (robust to monotone non-linearities) while keeping eigengene loadings on the original scale. |
 | `soft_power` | `"auto"` | Soft-thresholding power $\beta$ for the adjacency matrix. `"auto"` picks the lowest power that meets the scale-free criteria (R², mean connectivity, negative slope); an integer fixes it for deterministic pipelines. |
-| `soft_power_fallback` | `"best_r2"` | What `soft_power="auto"` does when no power meets the criteria. `"best_r2"` warns, uses the power with the highest R², and sets `soft_power_criteria_met_` to False. `"raise"` raises a `ValueError`. |
+| `soft_power_fallback` | `"faq"` | What `soft_power="auto"` does when no power meets the criteria. `"faq"` uses the WGCNA FAQ power for the number of samples: 9 for fewer than 20, 8 for 20 to 30, 7 for 31 to 40 and 6 for more than 40, twice these for a signed network. `"best_r2"` uses the power with the highest R², as in earlier versions; it can be high. Both warn and set `soft_power_criteria_met_` to False. `"raise"` raises a `ValueError`. |
 | `r_squared_cut` | `0.9` | Target R² for scale-free topology when `soft_power="auto"`. Lower it if automatic selection fails to reach the threshold. |
 | `mean_cut` | `100` | Mean-connectivity ceiling used during automatic soft-power selection. |
 | `power_min`, `power_max` | `1`, `30` | Inclusive range of candidate powers evaluated when `soft_power="auto"`. |

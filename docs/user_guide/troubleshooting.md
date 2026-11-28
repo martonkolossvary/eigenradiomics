@@ -84,12 +84,20 @@ single-threaded (`WGCNAReducer(n_jobs=1)`) to avoid nested processes. See
 ### Automatic soft-power selection fails
 
 ```
-UserWarning: No soft power meets the scale-free criteria; using the best-R² power ...
+UserWarning: No soft power meets the scale-free criteria; using the WGCNA FAQ power 6 for 90 samples ...
 ValueError: Automatic soft-power selection failed: ...   (with soft_power_fallback="raise")
 ```
 
 **Cause:** no candidate power has a scale-free fit R² above `r_squared_cut`,
-a mean connectivity of at most `mean_cut`, and a negative slope.
+a mean connectivity of at most `mean_cut`, and a negative slope. Data with
+strong, separate blocks of features is often not scale-free.
+
+**What the reducer does:** by default (`soft_power_fallback="faq"`), it uses the
+power that the WGCNA FAQ gives for the number of samples: 6 for more than 40
+samples, up to 9 for fewer than 20, and twice these for a signed network.
+`soft_power_fallback="best_r2"` uses the power with the highest R², as earlier
+versions did. That power can be high (27 to 30 on block data), and then
+modules can turn grey.
 
 **Fixes:**
 

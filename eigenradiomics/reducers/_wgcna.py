@@ -35,15 +35,47 @@ _capture_lock = threading.Lock()
 
 
 def _import_pywgcna() -> Any:
-    """Lazy import of PyWGCNA with a clear error message."""
+    """Lazy import of PyWGCNA with a clear error message.
+
+    When PyWGCNA loads, it turns off all warnings and the NumPy divide and
+    invalid warnings, and it sets matplotlib and seaborn styles. The import
+    undoes these changes, so the session keeps its own settings.
+    """
+    import matplotlib
+
     try:
-        from PyWGCNA import WGCNA as _WGCNA  # noqa: N811
+        with warnings.catch_warnings(), np.errstate(), matplotlib.rc_context():
+            from PyWGCNA import WGCNA as _WGCNA  # noqa: N811
     except ImportError as exc:
         raise ImportError(
             "PyWGCNA is required for WGCNAReducer. "
             "Install it with: pip install 'eigenradiomics[wgcna]'"
         ) from exc
     return _WGCNA
+
+
+@contextlib.contextmanager
+def _pywgcna_settings() -> Iterator[None]:
+    """Run PyWGCNA code with the settings that PyWGCNA sets for itself when it loads.
+
+    PyWGCNA ignores the NumPy divide and invalid errors. The pandas and NumPy
+    warnings that its code raises are about its code, not about the input, so
+    they are hidden. Warnings from other modules still show.
+    """
+    with warnings.catch_warnings(), np.errstate(divide="ignore", invalid="ignore"):
+        warnings.filterwarnings("ignore", module="PyWGCNA")
+        yield
+
+
+def _faq_soft_power(n_samples: int, network_type: str) -> int:
+    """Return the soft power of the WGCNA FAQ table (December 2017) for a sample count.
+
+    Unsigned and signed hybrid networks get 9 for fewer than 20 samples, 8 for 20
+    to 30, 7 for 31 to 40 and 6 for more than 40. Signed networks get twice these
+    powers. The table rows share 30 and 40 samples; these get the higher power.
+    """
+    power = 9 if n_samples < 20 else 8 if n_samples <= 30 else 7 if n_samples <= 40 else 6
+    return 2 * power if network_type == "signed" else power
 
 
 class WGCNAReducer(BaseModuleReducer):
@@ -80,12 +112,16 @@ class WGCNAReducer(BaseModuleReducer):
         Mean connectivity threshold for soft-power selection.
     power_min, power_max : int
         Inclusive range of candidate powers evaluated when ``soft_power="auto"``.
-    soft_power_fallback : {"best_r2", "raise"}, default="best_r2"
+    soft_power_fallback : {"faq", "best_r2", "raise"}, default="faq"
         What ``soft_power="auto"`` does when no candidate meets all criteria.
-        ``"best_r2"`` keeps the PyWGCNA choice (the power with the highest R²),
-        warns, and sets ``soft_power_criteria_met_`` to False. ``"raise"``
-        raises a ValueError. The scale-free R² can change much between nearby
-        powers, also for clear modules, so inspect the power table.
+        ``"faq"`` uses the power of the WGCNA FAQ for the number of samples: 9
+        for fewer than 20, 8 for 20 to 30, 7 for 31 to 40 and 6 for more than
+        40, and twice these for a signed network. ``"best_r2"`` uses the power
+        with the highest R² (the PyWGCNA choice of earlier versions), which can
+        be high. Both warn and set ``soft_power_criteria_met_`` to False.
+        ``"raise"`` raises a ValueError. The scale-free R² can change much
+        between nearby powers, also for clear modules, so inspect the power
+        table.
     min_module_size : int
         Minimum number of features per module.
     me_diss_threshold : float
@@ -168,7 +204,7 @@ class WGCNAReducer(BaseModuleReducer):
         mean_cut: float = 100,
         power_min: int = 1,
         power_max: int = 30,
-        soft_power_fallback: str = "best_r2",
+        soft_power_fallback: str = "faq",
         min_module_size: int = 50,
         me_diss_threshold: float = 0.2,
         merge_policy: str = "auto",
@@ -273,9 +309,9 @@ class WGCNAReducer(BaseModuleReducer):
                 f"missing_strategy must be one of {valid_missing_strategies}, "
                 f"got {self.missing_strategy!r}."
             )
-        if self.soft_power_fallback not in {"raise", "best_r2"}:
+        if self.soft_power_fallback not in {"faq", "best_r2", "raise"}:
             raise ValueError(
-                "soft_power_fallback must be 'raise' or 'best_r2', "
+                "soft_power_fallback must be 'faq', 'best_r2' or 'raise', "
                 f"got {self.soft_power_fallback!r}."
             )
         if self.merge_policy not in {"auto", "signed", "absolute"}:
@@ -318,7 +354,7 @@ class WGCNAReducer(BaseModuleReducer):
             X_net = X_imputed
         X_topo = X_net[:, self.network_features_]
 
-        with self._capture_output():
+        with self._capture_output(), _pywgcna_settings():
             if self.missing_strategy == "pairwise":
                 df_net = pd.DataFrame(X_topo, columns=net_names)
                 corr = df_net.corr(method="pearson", min_periods=3).to_numpy()
@@ -362,7 +398,9 @@ class WGCNAReducer(BaseModuleReducer):
                     networkType=self.network_type,
                 )
                 self.soft_power_table_ = power_table
-                power, criteria_met = self._select_soft_power(power_table, power_est)
+                power, criteria_met = self._select_soft_power(
+                    power_table, power_est, X_topo.shape[0]
+                )
                 self.soft_power_ = power
                 self.soft_power_criteria_met_: bool | None = criteria_met
                 logger.info("Auto-selected soft power: %d", self.soft_power_)
@@ -614,13 +652,16 @@ class WGCNAReducer(BaseModuleReducer):
     # internal helpers
     # ------------------------------------------------------------------
 
-    def _select_soft_power(self, table: pd.DataFrame, legacy_power: Any) -> tuple[int, bool]:
+    def _select_soft_power(
+        self, table: pd.DataFrame, legacy_power: Any, n_samples: int
+    ) -> tuple[int, bool]:
         """Return the selected soft power and whether it meets all criteria.
 
         The lowest candidate power passes when its scale-free R² is above
         ``r_squared_cut``, its mean connectivity is at most ``mean_cut``, and its
         fitted slope is negative. PyWGCNA 2.2.1 does not check the slope and
-        silently returns its best-R² power when no power passes.
+        silently returns its best-R² power (``legacy_power``) when no power
+        passes. ``soft_power_fallback`` chooses the power in that case.
         """
         powers = table["Power"].to_numpy()
         passed = (
@@ -636,14 +677,20 @@ class WGCNAReducer(BaseModuleReducer):
                 f"[{self.power_min}, {self.power_max}] has a scale-free R² above "
                 f"{self.r_squared_cut}, a mean connectivity of at most {self.mean_cut} and a "
                 "negative slope. Set soft_power to an integer, change the cut-offs, or set "
-                "soft_power_fallback='best_r2' for the legacy best-R² power."
+                "soft_power_fallback to 'faq' or 'best_r2'."
             )
+        if self.soft_power_fallback == "best_r2":
+            power = int(legacy_power)
+            choice = f"the best-R² power {power}"
+        else:
+            power = _faq_soft_power(n_samples, self.network_type)
+            choice = f"the WGCNA FAQ power {power} for {n_samples} samples"
         warnings.warn(
-            f"No soft power meets the scale-free criteria; using the best-R² power "
-            f"{int(legacy_power)} (soft_power_fallback='best_r2').",
+            f"No soft power meets the scale-free criteria; using {choice} "
+            f"(soft_power_fallback={self.soft_power_fallback!r}).",
             stacklevel=3,
         )
-        return int(legacy_power), False
+        return power, False
 
     def _signed_merge(self) -> bool:
         """Apply ``merge_policy``: "auto" is signed unless the network is unsigned."""

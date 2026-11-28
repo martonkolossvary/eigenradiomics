@@ -1109,3 +1109,56 @@ def test_signed_manhattan_bar_and_the_fdr_cut():
     assert none_pass.reference is None
     with pytest.raises(ValueError, match="reference must be"):
         res.bar(reference="half")
+
+
+def _module_result():
+    from eigenradiomics.feature_models import FeatureAssociationResult
+
+    names = [f"f{i}" for i in range(7)]
+    table = pd.DataFrame(
+        {
+            "model": "T",
+            "feature": names,
+            "status": ["ok"] * 6 + ["failed"],
+            "coef": [0.3, -0.2, -0.1, 0.4, -0.5, 0.05, 9.0],
+            "p_fdr": [0.01, 0.03, 0.5, 0.2, 0.001, 0.9, 0.0],
+        }
+    )
+    labels = pd.Series(["A", "A", "A", "B", "B", "grey", "A"], index=names)
+    kme = pd.DataFrame(
+        {"A": [0.9, -0.8, 0.5, 0.1, 0.2, 0.1, 0.99], "B": [0.1, 0.2, 0.3, 0.7, 0.95, 0.2, 0.0]},
+        index=names,
+    )
+    return (
+        FeatureAssociationResult(table=table, outcome_type="continuous", tiers=["T"]),
+        labels,
+        kme,
+    )
+
+
+def test_module_summary_aligns_the_effects_by_the_kme_sign():
+    result, labels, kme = _module_result()
+    summary = result.module_summary(labels, kme)
+    assert summary["module"].tolist() == ["A", "B", "grey"]  # the failed f6 is left out
+    a, b, grey = summary.to_dict("records")
+    # A: aligned effects 0.3, 0.2 (f1 flips), -0.1; B: 0.4, -0.5 (a tie gives +1)
+    assert (a["n_features"], a["n_significant"], a["main_sign"], a["n_main_sign"]) == (3, 2, 1, 2)
+    assert a["share_main_sign"] == pytest.approx(2 / 3)
+    assert a["median_aligned_effect"] == pytest.approx(0.2)
+    assert (a["hub_feature"], a["hub_kme"]) == ("f0", 0.9)
+    assert (b["main_sign"], b["n_main_sign"], b["share_main_sign"]) == (1, 1, 0.5)
+    assert b["median_aligned_effect"] == pytest.approx(-0.05)
+    assert (b["hub_feature"], b["n_significant"]) == ("f4", 1)
+    assert grey["n_features"] == 1 and grey["hub_feature"] is None and np.isnan(grey["main_sign"])
+
+
+def test_module_summary_takes_the_own_module_kme_as_a_series():
+    result, labels, kme = _module_result()
+    own = pd.Series(
+        {name: kme.at[name, module] for name, module in labels.items() if module != "grey"}
+    )
+    pd.testing.assert_frame_equal(
+        result.module_summary(labels, own), result.module_summary(labels, kme)
+    )
+    with pytest.raises(ValueError, match="unknown tier"):
+        result.module_summary(labels, kme, tier="X")

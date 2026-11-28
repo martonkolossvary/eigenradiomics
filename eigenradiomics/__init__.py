@@ -2,6 +2,7 @@ from eigenradiomics._version import __version__
 from eigenradiomics.analysis import (
     compute_group_enrichment,
     compute_module_membership,
+    effective_number_of_features,
     identify_hub_features,
 )
 from eigenradiomics.artifacts import PairedReductionResult, ReductionArtifacts
@@ -183,6 +184,7 @@ __all__ = [
     "plot_exposure_curves",
     "LinearityResult",
     "compute_module_membership",
+    "effective_number_of_features",
     "identify_hub_features",
     "compute_group_enrichment",
 ]

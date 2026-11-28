@@ -245,6 +245,95 @@ class FeatureAssociationResult:
             ["n_significant", "min_p_value"], ascending=[False, True], ignore_index=True
         )
 
+    def module_summary(
+        self,
+        cluster_labels: pd.Series,
+        kme: pd.DataFrame | pd.Series,
+        *,
+        tier: str | None = None,
+        alpha: float = 0.05,
+        unassigned_label: Any = "grey",
+    ) -> pd.DataFrame:
+        """Summarize the features of one model tier per module.
+
+        The aligned effect of a feature is ``coef * sign(kME)``: its effect in
+        the direction of its module score (``coef`` is the beta, or the log odds
+        or hazard ratio). Within a module, most aligned effects with one sign
+        mean that the module moves as one.
+
+        Parameters
+        ----------
+        cluster_labels : pandas.Series
+            The module of each feature, indexed by feature name.
+        kme : DataFrame or Series
+            The module membership: the output of
+            :func:`~eigenradiomics.compute_module_membership` (features x modules,
+            with a column for each module), or the kME of each feature with its
+            own module.
+        tier : str, optional
+            The model tier (default: the first).
+        alpha : float, default=0.05
+            FDR threshold for a significant feature.
+        unassigned_label : default="grey"
+            The label of the features in no module; their kME columns are empty.
+
+        Returns
+        -------
+        summary : pandas.DataFrame
+            One row per module, from the largest to the smallest, with the
+            unassigned features last: ``module``, ``n_features`` (rows with the
+            status ``"ok"``), ``n_significant`` (FDR below *alpha*),
+            ``main_sign`` (+1 or -1, the sign of most aligned effects; +1 for a
+            tie), ``n_main_sign``, ``share_main_sign``,
+            ``median_aligned_effect``, ``hub_feature`` (the highest absolute kME)
+            and ``hub_kme``.
+        """
+        from eigenradiomics.plotting import _module_order
+
+        tier = tier if tier is not None else self.tiers[0]
+        if tier not in self.tiers:
+            raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
+        rows = self.table[(self.table["model"] == tier) & (self.table["status"] == "ok")]
+        rows = rows.set_index("feature")
+        labels = pd.Series(cluster_labels).reindex(rows.index).dropna()
+        rows = rows.loc[labels.index]
+        if isinstance(kme, pd.DataFrame):
+            own = pd.Series(
+                [
+                    kme.at[name, module] if name in kme.index and module in kme.columns else np.nan
+                    for name, module in labels.items()
+                ],
+                index=labels.index,
+                dtype=float,
+            )
+        else:
+            own = pd.Series(kme, dtype=float).reindex(labels.index)
+        own[labels == unassigned_label] = np.nan
+        aligned = rows["coef"] * np.sign(own)
+        records = []
+        for module in _module_order(labels, unassigned_label):
+            members = labels.index[labels == module]
+            values = aligned.loc[members].dropna()
+            positive, negative = int((values > 0).sum()), int((values < 0).sum())
+            main = 1 if positive >= negative else -1
+            n_main = positive if main == 1 else negative
+            strength = own.loc[members].abs()
+            hub = strength.idxmax() if strength.notna().any() else None
+            records.append(
+                {
+                    "module": module,
+                    "n_features": len(members),
+                    "n_significant": int((rows.loc[members, "p_fdr"] < alpha).sum()),
+                    "main_sign": main if len(values) else np.nan,
+                    "n_main_sign": n_main if len(values) else 0,
+                    "share_main_sign": n_main / len(values) if len(values) else np.nan,
+                    "median_aligned_effect": float(values.median()) if len(values) else np.nan,
+                    "hub_feature": hub,
+                    "hub_kme": float(own.loc[hub]) if hub is not None else np.nan,
+                }
+            )
+        return pd.DataFrame(records)
+
     def to_excel(
         self,
         path: Any,

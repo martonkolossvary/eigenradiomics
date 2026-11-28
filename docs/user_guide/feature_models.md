@@ -90,6 +90,16 @@ group, for example per `"family"` or per `"feature_name"` (one feature across it
 bin settings). `plot_forest` draws the effect and 95% CI of the top features, with
 filled markers for FDR-significant rows.
 
+`module_summary(cluster_labels, kme)` gives the same view per module of a
+network: the features, the number with an FDR below `alpha`, the share of
+aligned effects (`coef * sign(kME)`) with the main sign, the median aligned
+effect, and the hub feature (the highest absolute kME):
+
+```python
+kme = compute_module_membership(X, reducer=reducer)
+summary = result.module_summary(artifacts.cluster_labels, kme, tier="Adjusted")
+```
+
 To report several adjustment levels, give each its own tier and show them together.
 The forest plot then draws one marker per tier in each row, each tier with its own
 shape:

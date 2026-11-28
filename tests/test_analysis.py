@@ -558,3 +558,44 @@ def test_missing_group_label_is_not_background():
         series_res.sort_values(["cluster", "group"])["p_value"].to_numpy(),
         catalog_res.sort_values(["cluster", "group"])["p_value"].to_numpy(),
     )
+
+
+@pytest.mark.parametrize("method", ["li_ji", "galwey"])
+def test_effective_number_of_features_limits(method):
+    from eigenradiomics import effective_number_of_features
+
+    assert effective_number_of_features(np.eye(6), method) == pytest.approx(6.0)
+    assert effective_number_of_features(np.ones((6, 6)), method) == pytest.approx(1.0)
+    blocks = np.kron(np.eye(3), np.ones((4, 4)))  # 3 blocks of 4 identical features
+    assert effective_number_of_features(pd.DataFrame(blocks), method) == pytest.approx(3.0)
+
+
+def test_effective_number_of_features_formulas():
+    from eigenradiomics import effective_number_of_features
+
+    rng = np.random.default_rng(4)
+    latent = rng.standard_normal((100, 2))
+    X = np.column_stack([latent[:, i % 2] + rng.normal(0, 0.8, 100) for i in range(8)])
+    corr = np.corrcoef(X, rowvar=False)
+    lam = np.clip(np.linalg.eigvalsh(corr), 0, None)
+    li_ji = np.sum((lam >= 1) + lam - np.floor(lam))
+    galwey = np.sqrt(lam).sum() ** 2 / lam.sum()
+    assert effective_number_of_features(corr) == pytest.approx(li_ji)
+    assert effective_number_of_features(corr, "galwey") == pytest.approx(galwey)
+    assert 1.0 < galwey < 8.0
+
+
+@pytest.mark.parametrize(
+    ("corr", "method", "message"),
+    [
+        (np.eye(3), "bonferroni", "method"),
+        (np.ones((2, 3)), "li_ji", "square"),
+        (np.array([[1.0, np.nan], [np.nan, 1.0]]), "li_ji", "missing"),
+        (np.array([[1.0, 0.2], [0.5, 1.0]]), "li_ji", "symmetric"),
+    ],
+)
+def test_effective_number_of_features_errors(corr, method, message):
+    from eigenradiomics import effective_number_of_features
+
+    with pytest.raises(ValueError, match=message):
+        effective_number_of_features(corr, method)

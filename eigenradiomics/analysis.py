@@ -21,6 +21,47 @@ from scipy import stats
 from eigenradiomics._stats import _fdr_correct
 
 
+def effective_number_of_features(corr: pd.DataFrame | NDArray, method: str = "li_ji") -> float:
+    """Return the effective number of independent features of a correlation matrix.
+
+    The eigenvalues of the correlation matrix, clipped at 0, give the number.
+    ``"li_ji"`` (Li and Ji, 2005, Heredity 95:221) sums ``1[lambda >= 1] +
+    (lambda - floor(lambda))`` over the eigenvalues. ``"galwey"`` (Galwey, 2009,
+    Genet Epidemiol 33:559) is ``(sum sqrt(lambda))**2 / sum(lambda)``. The
+    eigenvalues are rounded to 10 decimals first, so that floating-point noise
+    cannot change ``floor(lambda)``. Use it,
+    for example, for a Bonferroni-type threshold over correlated features
+    (``0.05 / M_eff``).
+
+    Parameters
+    ----------
+    corr : DataFrame or ndarray of shape (n_features, n_features)
+        A symmetric correlation matrix without missing values.
+    method : {"li_ji", "galwey"}, default="li_ji"
+        The estimator.
+
+    Returns
+    -------
+    float
+        From 1 (all features perfectly correlated) to ``n_features`` (none
+        correlated).
+    """
+    if method not in {"li_ji", "galwey"}:
+        raise ValueError(f"method must be 'li_ji' or 'galwey', got {method!r}.")
+    values = np.asarray(corr, dtype=float)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError(f"corr must be a square matrix, got shape {values.shape}.")
+    if not np.isfinite(values).all():
+        raise ValueError("corr has missing or infinite values.")
+    if not np.allclose(values, values.T):
+        raise ValueError("corr must be symmetric.")
+    # Round off floating-point noise, so that an eigenvalue of 4 does not fall to 3 in floor().
+    eigenvalues = np.clip(np.round(np.linalg.eigvalsh(values), 10), 0.0, None)
+    if method == "li_ji":
+        return float(np.sum((eigenvalues >= 1) + eigenvalues - np.floor(eigenvalues)))
+    return float(np.sqrt(eigenvalues).sum() ** 2 / eigenvalues.sum())
+
+
 def compute_module_membership(
     X: pd.DataFrame | NDArray,
     eigengenes: pd.DataFrame | NDArray | None = None,

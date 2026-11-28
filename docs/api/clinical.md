@@ -15,3 +15,5 @@ See the [Clustered Heatmap guide](../user_guide/clustered_heatmap.md#right-corre
 ::: eigenradiomics.analysis.compute_group_enrichment
 
 ::: eigenradiomics.analysis.identify_hub_features
+
+::: eigenradiomics.analysis.effective_number_of_features

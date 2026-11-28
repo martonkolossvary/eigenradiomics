@@ -59,6 +59,17 @@ mtr["p_fdr"]   # Benjamini-Hochberg FDR
 `mtr["r"]` (with `mtr["p_fdr"]` for significance) is a compact summary linking the
 reduced space to outcomes.
 
+`effective_number_of_features(corr, method="li_ji")` gives the effective number
+of independent features of a correlation matrix (Li and Ji 2005, or
+`method="galwey"` for Galwey 2009), for example for a Bonferroni-type threshold
+over correlated features (`0.05 / M_eff`):
+
+```python
+from eigenradiomics import effective_number_of_features
+
+m_eff = effective_number_of_features(X.corr(method="spearman"))
+```
+
 `plot_module_trait_heatmap` draws it as the classic WGCNA figure: modules ×
 traits, r printed in each cell, and a black box (with bold text) on each cell
 with an FDR below `alpha`. Modules named by R WGCNA colours get a colour swatch;

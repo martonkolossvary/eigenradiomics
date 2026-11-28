@@ -800,6 +800,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -808,6 +864,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -1168,6 +1252,28 @@
     <span class="md-ellipsis">
       
         Pictologics-Derived Tables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#study-design-roles-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Study Design Roles &amp; Metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#longitudinal-paired-study-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Longitudinal &amp; Paired Study Designs
       
     </span>
   </a>
@@ -1596,6 +1702,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/utils/" class="md-nav__link">
         
   
@@ -1849,6 +2039,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#study-design-roles-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Study Design Roles &amp; Metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#longitudinal-paired-study-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Longitudinal &amp; Paired Study Designs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#output-naming" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1942,12 +2154,88 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">pipe</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">Y_new</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_new</span><span class="p">[</span><span class="n">X_train</span><span class="o">.</span><span class="n">columns</span><span class="p">])</span>
 </code></pre></div>
+<h2 id="study-design-roles-metadata">Study Design Roles &amp; Metadata</h2>
+<p>A key primitive in <code>eigenradiomics</code> is the <code>StudyDesign</code>, which provides semantic annotations mapping clinical and experimental metadata columns to specific analytical roles:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Role</th>
+<th style="text-align: left;">Description</th>
+<th style="text-align: left;">Consuming Subsystems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>group</code></td>
+<td style="text-align: left;">Subject / Patient identifier for grouped cross-validation and cluster bootstrapping</td>
+<td style="text-align: left;"><code>GroupKFold</code>, <code>compute_reproducibility</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>batch</code></td>
+<td style="text-align: left;">Scanner, acquisition center, or manufacturer identifier</td>
+<td style="text-align: left;"><code>compute_batch_effects</code>, ComBat harmonization</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>timepoint</code></td>
+<td style="text-align: left;">Longitudinal scan timing or visit order (e.g., <code>"baseline"</code>, <code>"followup"</code>)</td>
+<td style="text-align: left;"><code>transform_paired</code>, longitudinal trajectory analysis</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>target</code></td>
+<td style="text-align: left;">Supervised continuous or categorical outcome</td>
+<td style="text-align: left;"><code>compute_feature_associations</code>, RWAS models</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>time</code></td>
+<td style="text-align: left;">Survival follow-up time (use it together with <code>event</code>)</td>
+<td style="text-align: left;">Cox proportional hazards models</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>event</code></td>
+<td style="text-align: left;">Survival censoring indicator (1 = event, 0 = censored)</td>
+<td style="text-align: left;">Cox proportional hazards models</td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid"><code>flowchart TD
+    Raw[Raw Table / Multi-modal Scans] --&gt; RD[RadiomicsDataset]
+
+    subgraph StudyDesign Roles
+        RD --&gt;|group: PatientID| G[CV Splitter / Cluster Bootstrapping]
+        RD --&gt;|batch: CenterID| B[Batch QC &amp; ComBat Harmonization]
+        RD --&gt;|timepoint: Visit| T[Longitudinal transform_paired]
+        RD --&gt;|target / event| O[Feature Associations &amp; RWAS]
+    end</code></pre>
+<h2 id="longitudinal-paired-study-designs">Longitudinal &amp; Paired Study Designs</h2>
+<p>In longitudinal studies where patients undergo repeated imaging (e.g., pre-treatment vs post-treatment, or baseline vs surveillance), repeated scans share within-subject correlations that must be accounted for during both quality control and downstream evaluation.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">RadiomicsDataset</span><span class="p">,</span> <span class="n">StudyDesign</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># Specify subject grouping and timepoints</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">design</span> <span class="o">=</span> <span class="n">StudyDesign</span><span class="p">(</span><span class="n">roles</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="s2">&quot;group&quot;</span><span class="p">:</span> <span class="s2">&quot;PatientID&quot;</span><span class="p">,</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="s2">&quot;ScannerID&quot;</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="s2">&quot;timepoint&quot;</span><span class="p">:</span> <span class="s2">&quot;Timepoint&quot;</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="s2">&quot;target&quot;</span><span class="p">:</span> <span class="s2">&quot;TreatmentResponse&quot;</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">})</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">RadiomicsDataset</span><span class="p">(</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="n">table</span><span class="p">,</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    <span class="n">feature_columns</span><span class="o">=</span><span class="n">feature_cols</span><span class="p">,</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>    <span class="n">design</span><span class="o">=</span><span class="n">design</span><span class="p">,</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="p">)</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="c1"># Extract paired scans cleanly</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="n">baseline</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">dataset</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">&quot;Timepoint&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;T0&quot;</span><span class="p">]</span>
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="n">followup</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">dataset</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">&quot;Timepoint&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;T1&quot;</span><span class="p">]</span>
+</code></pre></div>
 <h2 id="output-naming">Output Naming</h2>
 <p>All reducers produce reducer-scoped output names through <code>get_feature_names_out()</code>.</p>
 <p>Examples:</p>
 <ul>
-<li><code>wgcna_0</code>, <code>wgcna_1</code>, <code>wgcna_2</code></li>
-<li>future reducers would follow the same pattern, e.g. <code>pca_0</code>, <code>nmf_3</code></li>
+<li><code>wgcna_blue</code>, <code>wgcna_brown</code>, <code>wgcna_turquoise</code> (module reducers name each score by its module)</li>
+<li><code>pca_0</code>, <code>pca_1</code>, <code>pca_2</code></li>
+<li><code>umap_0</code>, <code>umap_1</code></li>
 </ul>
 
 

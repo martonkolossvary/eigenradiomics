@@ -907,6 +907,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -915,6 +971,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -1585,6 +1669,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/utils/" class="md-nav__link">
         
   
@@ -1889,12 +2057,18 @@ minimal setup.</p>
 <a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="nb">print</span><span class="p">(</span><span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>   <span class="c1"># (n_samples, n_modules)</span>
 </code></pre></div>
 <p>The output <code>Y</code> is an \(n \times k\) matrix with <code>k &lt;&lt; m</code> and reducer-specific
-output names such as <code>wgcna_0</code>, <code>wgcna_1</code>, ... Upstream preprocessing stays in
+output names such as <code>wgcna_blue</code>, <code>wgcna_brown</code>, ... (one per module). Upstream preprocessing stays in
 the same pipeline.</p>
 <div class="admonition tip">
-<p class="admonition-title">Always scale before reducing</p>
-<p>WGCNA (like PCA) is sensitive to feature scale. Keep an imputer and a scaler
-upstream of the reducer — <code>WGCNAReducer</code> does not standardize for you.</p>
+<p class="admonition-title">Feature scale and WGCNA</p>
+<p>WGCNA builds its network from correlations. It also standardizes the features
+of each module before it calculates the eigengene. Thus, a positive rescale
+or shift of a feature (for example, a change of units) does not change the
+WGCNA result. The <code>StandardScaler</code> step is not necessary for WGCNA, but PCA
+and most other reducers need it. Steps that change the shape of a
+distribution, such as winsorizing or Yeo-Johnson in
+<a href="../radiomics_preprocessing/"><code>RadiomicsPrepTransformer</code></a>, do change the
+correlations.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Missing values</p>
@@ -1921,15 +2095,19 @@ the data to an ndarray, validation falls back to feature order. See
 <h2 id="inspect-and-visualize-the-fit">Inspect and visualize the fit</h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">reducer</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">&quot;reduce&quot;</span><span class="p">]</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_get_module_sizes</span><span class="p">()</span>        <span class="c1"># {&#39;turquoise&#39;: 38, &#39;blue&#39;: 35, ...}</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_get_module_assignments</span><span class="p">()</span>  <span class="c1"># module -&gt; list of feature names</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_get_soft_power_table</span><span class="p">()</span>    <span class="c1"># scale-free topology table (soft_power=&quot;auto&quot;)</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_plot_dendrogram</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">&quot;dendrogram.png&quot;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">reducer</span><span class="o">.</span><span class="n">module_names_</span>                   <span class="c1"># module names, e.g. [&#39;blue&#39;, &#39;brown&#39;, &#39;turquoise&#39;, ...]</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">reducer</span><span class="o">.</span><span class="n">get_module_sizes</span><span class="p">()</span>              <span class="c1"># {&#39;blue&#39;: 35, &#39;brown&#39;: 31, &#39;turquoise&#39;: 38, ...}</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">reducer</span><span class="o">.</span><span class="n">get_module_assignments</span><span class="p">()</span>        <span class="c1"># module -&gt; list of feature names</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_get_soft_power_table</span><span class="p">()</span>    <span class="c1"># scale-free topology table (soft_power=&quot;auto&quot;)</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">wgcna_plot_dendrogram</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">&quot;dendrogram.png&quot;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
 </code></pre></div>
 <p>The dendrogram shows how features cluster into modules (the colour bar):</p>
 <p><img alt="WGCNA feature dendrogram with module colour bar" src="../../assets/figures/wgcna_dendrogram.png" /></p>
+<p>The module names are the R WGCNA colours: turquoise is the largest module, then
+blue, brown, yellow and so on. The modules change with the data, so read the
+names from <code>reducer.module_names_</code>. Do not type them in your code.</p>
 <p>These diagnostics make it easier to decide whether to keep the auto-selected
 soft power or refit with an explicit value. See the
 <a href="../../reducers/wgcna/">WGCNA Reducer</a> guide for the full diagnostic set.</p>

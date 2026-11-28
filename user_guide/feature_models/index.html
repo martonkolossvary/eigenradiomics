@@ -805,6 +805,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -813,6 +869,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -964,6 +1048,39 @@
     <span class="md-ellipsis">
       
         Mixed / repeated-measures models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#effects-of-an-exposure-on-each-feature-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effects of an exposure on each feature (trials)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#describe-the-cohort-table-1-and-flow-diagram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Describe the cohort: Table 1 and flow diagram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mediation-and-the-shape-of-a-continuous-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mediation and the shape of a continuous exposure
       
     </span>
   </a>
@@ -1574,6 +1691,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/utils/" class="md-nav__link">
         
   
@@ -1794,6 +1995,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#effects-of-an-exposure-on-each-feature-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effects of an exposure on each feature (trials)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#describe-the-cohort-table-1-and-flow-diagram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Describe the cohort: Table 1 and flow diagram
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mediation-and-the-shape-of-a-continuous-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mediation and the shape of a continuous exposure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#volcano-plots-1-33" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1868,38 +2102,168 @@ with its confidence interval; survival rows also carry the <strong>c-index</stro
 <code>status</code> records non-fits (<code>no_events</code>, <code>constant_feature</code>, <code>fit_failed</code>, …).</p>
 <h2 id="mixed-repeated-measures-models">Mixed / repeated-measures models</h2>
 <p>Pass <code>groups</code> (a cluster identifier — e.g. patient ID for per-lesion data) and the
-engine switches to a mixed/clustered variant: <strong>MixedLM</strong> (continuous), a
+engine switches to a mixed/clustered variant: an exact <strong>REML random-intercept</strong>
+linear model (continuous; it gives the same answer as statsmodels MixedLM when
+MixedLM reaches the REML maximum), a
 random-intercept <strong>GLMM</strong> or cluster-robust <strong>GEE</strong> (binary, via <code>mixed_method=</code>),
 and <strong>cluster-robust Cox</strong> (survival).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">compute_feature_associations</span><span class="p">(</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">mixed_result</span> <span class="o">=</span> <span class="n">compute_feature_associations</span><span class="p">(</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">X</span><span class="p">,</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="s2">&quot;PatientID&quot;</span><span class="p">,</span> <span class="n">covariate_data</span><span class="o">=</span><span class="n">clinical</span><span class="p">,</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">)</span>
 </code></pre></div>
+<p>This call has no <code>model_tiers</code>, so it fits only the <code>"Univariable"</code> tier. The
+examples below use <code>result</code> from the first block, which also has the
+<code>"Adjusted"</code> tier.</p>
 <p>With a <code>RadiomicsDataset</code>, the outcome (<code>StudyDesign</code> time/event/target), <code>groups</code>
 (design group), and catalog are taken from the dataset automatically:
 <code>compute_feature_associations(dataset)</code>.</p>
+<h2 id="effects-of-an-exposure-on-each-feature-trials">Effects of an exposure on each feature (trials)</h2>
+<p>In a trial, the question is reversed: does a treatment change each feature? Then
+each feature is the outcome and the treatment is the predictor.
+<code>compute_exposure_effects</code> fits one model per feature. The default <code>"ancova"</code> model
+is follow-up value ~ exposure + baseline value of the same feature + covariates;
+<code>"change"</code> uses the follow-up minus the baseline value as the outcome:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_exposure_effects</span><span class="p">,</span> <span class="n">plot_forest</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">result</span> <span class="o">=</span> <span class="n">compute_exposure_effects</span><span class="p">(</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">followup</span><span class="p">[</span><span class="n">features</span><span class="p">],</span>           <span class="c1"># one row per patient: the follow-up values</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">clinical</span><span class="p">[</span><span class="s2">&quot;treated&quot;</span><span class="p">],</span>          <span class="c1"># the exposure (1 or 0), aligned by index</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">baseline</span><span class="o">=</span><span class="n">baseline</span><span class="p">[</span><span class="n">features</span><span class="p">],</span>  <span class="c1"># the baseline values of the same features</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">model_tiers</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl_baseline&quot;</span><span class="p">]},</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">covariate_data</span><span class="o">=</span><span class="n">clinical</span><span class="p">,</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">)</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="n">result</span><span class="o">.</span><span class="n">grouped_summary</span><span class="p">(</span><span class="s2">&quot;family&quot;</span><span class="p">)</span>   <span class="c1"># significant features per family</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="n">plot_forest</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">label_by</span><span class="o">=</span><span class="s2">&quot;feature_name&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p>The effect is the difference in the feature between the exposure groups at the
+same baseline value. With <code>groups</code> (for example the patient of each plaque), the
+model has a random intercept for the group. The result is a
+<code>FeatureAssociationResult</code>, so <code>plot_volcano</code>, <code>to_excel</code> and the heatmap tracks
+work as below. <code>grouped_summary(by)</code> counts the features with an FDR below 0.05 per
+group, for example per <code>"family"</code> or per <code>"feature_name"</code> (one feature across its
+bin settings). <code>plot_forest</code> draws the effect and 95% CI of the top features, with
+filled markers for FDR-significant rows.</p>
+<p><code>module_summary(cluster_labels, kme)</code> gives the same view per module of a
+network: the features, the number with an FDR below <code>alpha</code>, the share of
+aligned effects (<code>coef * sign(kME)</code>) with the main sign, the median aligned
+effect, and the hub feature (the highest absolute kME):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">kme</span> <span class="o">=</span> <span class="n">compute_module_membership</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">reducer</span><span class="o">=</span><span class="n">reducer</span><span class="p">)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">summary</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">module_summary</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">kme</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p>To report several adjustment levels, give each its own tier and show them together.
+The forest plot then draws one marker per tier in each row, each tier with its own
+shape:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">models</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="s2">&quot;Model 1: baseline value&quot;</span><span class="p">:</span> <span class="p">[],</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="s2">&quot;Model 2: + clinical factors&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl_baseline&quot;</span><span class="p">],</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="s2">&quot;Model 3: + plaque volume&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl_baseline&quot;</span><span class="p">,</span> <span class="s2">&quot;log_plaque_volume&quot;</span><span class="p">],</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">}</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">result</span> <span class="o">=</span> <span class="n">compute_exposure_effects</span><span class="p">(</span><span class="n">followup</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">clinical</span><span class="p">[</span><span class="s2">&quot;treated&quot;</span><span class="p">],</span> <span class="n">baseline</span><span class="o">=</span><span class="n">baseline</span><span class="p">[</span><span class="n">features</span><span class="p">],</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>                                  <span class="n">model_tiers</span><span class="o">=</span><span class="n">models</span><span class="p">,</span> <span class="n">covariate_data</span><span class="o">=</span><span class="n">clinical</span><span class="p">,</span> <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">)</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="n">plot_forest</span><span class="p">(</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">result</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Model 3: + plaque volume&quot;</span><span class="p">,</span>  <span class="c1"># chooses and orders the rows</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>    <span class="n">tiers</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">models</span><span class="p">),</span>               <span class="c1"># drawn in each row</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">one_per</span><span class="o">=</span><span class="s2">&quot;feature_name&quot;</span><span class="p">,</span>           <span class="c1"># the best bin setting of each base feature</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="n">group_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">,</span>          <span class="c1"># a bold section per large IBSI group</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>    <span class="n">label_by</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;feature_name&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;family&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="p">)</span>
+</code></pre></div>
+<p>Each tier has its own Benjamini-Hochberg correction. Use the same patients in all
+tiers (complete cases for the largest model), so that the tiers differ only in
+their adjustment.</p>
+<h2 id="describe-the-cohort-table-1-and-flow-diagram">Describe the cohort: Table 1 and flow diagram</h2>
+<p><code>baseline_table</code> gives one row per baseline variable: the median (interquartile
+range) or the number (percent) in each group, and a p-value (Mann-Whitney U,
+Fisher exact or chi-square test). <code>plot_flow_diagram</code> draws a CONSORT-style
+diagram; a step is a box text, or a pair of the box text and the text of the side
+box for the patients left out:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">table_1</span> <span class="o">=</span> <span class="n">baseline_table</span><span class="p">(</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">patients</span><span class="p">,</span> <span class="s2">&quot;treated&quot;</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="p">{</span><span class="s2">&quot;age&quot;</span><span class="p">:</span> <span class="s2">&quot;Age, years&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">:</span> <span class="s2">&quot;Female sex&quot;</span><span class="p">,</span> <span class="s2">&quot;center&quot;</span><span class="p">:</span> <span class="s2">&quot;Center&quot;</span><span class="p">},</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">group_labels</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="s2">&quot;Statin&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">:</span> <span class="s2">&quot;No statin&quot;</span><span class="p">},</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="n">categorical</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;center&quot;</span><span class="p">],</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">)</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="n">plot_flow_diagram</span><span class="p">(</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="p">[(</span><span class="s2">&quot;355 patients&quot;</span><span class="p">,</span> <span class="s2">&quot;2 left out: duplicate images&quot;</span><span class="p">),</span> <span class="s2">&quot;353 patients&quot;</span><span class="p">],</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="p">{</span><span class="s2">&quot;Statin&quot;</span><span class="p">:</span> <span class="p">[(</span><span class="s2">&quot;157 patients&quot;</span><span class="p">,</span> <span class="s2">&quot;1 left out: missing covariate&quot;</span><span class="p">),</span> <span class="s2">&quot;156 analysed&quot;</span><span class="p">],</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>     <span class="s2">&quot;No statin&quot;</span><span class="p">:</span> <span class="p">[(</span><span class="s2">&quot;171 patients&quot;</span><span class="p">,</span> <span class="s2">&quot;2 left out: missing covariate&quot;</span><span class="p">),</span> <span class="s2">&quot;169 analysed&quot;</span><span class="p">]},</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;flow_diagram.png&quot;</span><span class="p">,</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="p">)</span>
+</code></pre></div>
+<h2 id="mediation-and-the-shape-of-a-continuous-exposure">Mediation and the shape of a continuous exposure</h2>
+<p><code>compute_mediation_effects</code> splits the effect of an exposure on each feature into
+a part through a mediator (indirect) and the rest (direct), with the
+product-of-coefficients method and bootstrap confidence intervals. With
+<code>baseline</code>, the models have the ANCOVA form. The result has the tiers
+<code>"Total effect"</code>, <code>"Direct effect"</code> and <code>"Indirect effect"</code>, so <code>plot_forest</code>
+can show all three in each row:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">plot_forest</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">compute_mediation_effects</span><span class="p">(</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">followup</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">clinical</span><span class="p">[</span><span class="s2">&quot;statin&quot;</span><span class="p">],</span> <span class="n">clinical</span><span class="p">[</span><span class="s2">&quot;ldl_reduction&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="n">baseline</span><span class="o">=</span><span class="n">baseline</span><span class="p">[</span><span class="n">features</span><span class="p">],</span> <span class="n">adjust_for</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl_baseline&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="n">covariate_data</span><span class="o">=</span><span class="n">clinical</span><span class="p">,</span> <span class="n">n_boot</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">)</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">plot_forest</span><span class="p">(</span><span class="n">paths</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Total effect&quot;</span><span class="p">,</span> <span class="n">tiers</span><span class="o">=</span><span class="n">paths</span><span class="o">.</span><span class="n">tiers</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+</code></pre></div>
+<p>The split assumes no unmeasured confounding of the exposure, the mediator and the
+feature, and no exposure-mediator interaction.</p>
+<p><code>compute_exposure_linearity</code> adds a restricted cubic spline of a continuous
+exposure (3 knots by default) to the ANCOVA and tests the spline terms;
+<code>plot_exposure_curves</code> draws the spline (solid, with a grey 95% CI band) next to
+the straight line (dashed), one panel per feature:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">shape</span> <span class="o">=</span> <span class="n">compute_exposure_linearity</span><span class="p">(</span><span class="n">followup</span><span class="p">[</span><span class="n">top</span><span class="p">],</span> <span class="n">clinical</span><span class="p">[</span><span class="s2">&quot;ldl_reduction&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>                                   <span class="n">baseline</span><span class="o">=</span><span class="n">baseline</span><span class="p">[</span><span class="n">top</span><span class="p">],</span> <span class="n">adjust_for</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>                                   <span class="n">covariate_data</span><span class="o">=</span><span class="n">clinical</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">plot_exposure_curves</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">x_label</span><span class="o">=</span><span class="s2">&quot;LDL-C reduction, mmol/L&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p>Three knots find a bend (for example a plateau); four or five knots also find an
+S shape.</p>
 <h2 id="volcano-plots-1-33">Volcano plots (1 → 3×3)</h2>
 <p><code>plot_volcano</code> draws one panel per model tier; the grid is chosen from the panel
 count (1→1×1, 2→1×2, 3→1×3, 4→2×2, 5–9→3×3) or set with <code>layout=(rows, cols)</code>.
-FDR-significant points are coloured (Okabe-Ito) by a catalog column; an
-outlier-aware x-axis keeps one extreme effect from flattening a panel.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_volcano</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_volcano</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">color_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">,</span> <span class="n">marker_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">)</span>
+FDR-significant points are filled and coloured by a catalog column; the other
+points are open grey markers, so significance does not depend on colour. The IBSI
+groups (<code>family_group</code>) get fixed colours that differ in lightness; other
+categories use the package's eight-colour <code>EIGEN_VIBRANT</code> palette (<code>tab20</code> for more
+than eight), or a <code>palette</code> you give. Two lines carry direct labels: the FDR cut
+(dashed) and the nominal p = 0.05 (dotted). An outlier-aware x-axis keeps one
+extreme effect from flattening a panel.</p>
+<p>With <code>marker_by="family"</code>, each IBSI family gets its own marker shape, and the
+legend lists the families under a heading for their large group (Intensity,
+Texture, Morphology). <code>IBSI_FAMILY_GROUPS</code> holds this structure with a plain name
+for each family; <code>category_labels</code> replaces the names.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_volcano</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_volcano</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">color_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">,</span> <span class="n">marker_by</span><span class="o">=</span><span class="s2">&quot;family&quot;</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>                   <span class="n">x_label</span><span class="o">=</span><span class="s2">&quot;Difference at follow-up (SD)&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
 </code></pre></div>
 <p><img alt="Volcano plot" src="../../assets/figures/volcano.png" /></p>
 <h2 id="feed-the-heatmap-export">Feed the heatmap &amp; export</h2>
 <p>The per-feature statistics that drive the volcano also annotate the
 <a href="../clustered_heatmap/">cornerstone heatmap</a> and export to Excel:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># a -log10(p) bottom track for the clustered heatmap</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">bar</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;neg_log10_p&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=-</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="mf">0.05</span><span class="p">))</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">bar</span><span class="p">])</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="c1"># a feature × tier effect matrix for the right correlation panel</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">matrix</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;log2_effect&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c1"># a styled workbook (all results + a top-hits sheet)</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="s2">&quot;feature_models.xlsx&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_clustered_heatmap</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># a -log10(p) bottom track for the clustered heatmap</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">bar</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;neg_log10_p&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=-</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="mf">0.05</span><span class="p">))</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">bar</span><span class="p">])</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="c1"># a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="n">signed</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;signed_neg_log10_p&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="s2">&quot;fdr&quot;</span><span class="p">,</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="c1"># a feature × tier effect matrix for the right correlation panel</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">matrix</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;log2_effect&quot;</span><span class="p">)</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="c1"># a styled workbook (all results + a top-hits sheet)</span>
+<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="s2">&quot;feature_models.xlsx&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>See the <a href="../../api/feature_models/">API reference</a> for the full signatures.</p>
 

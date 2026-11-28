@@ -800,6 +800,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -808,6 +864,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user_guide/embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -1541,6 +1625,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../utils/" class="md-nav__link">
         
   
@@ -1784,12 +1952,12 @@ docstrings live on the per-area API pages linked in each row.</p>
 <tbody>
 <tr>
 <td>Ingestion &amp; datasets</td>
-<td><code>FeatureCatalog</code>, <code>RadiomicsDataset</code>, <code>StudyDesign</code>, <code>MergeResult</code>, <code>normalize_id_column</code>, <code>resolve_duplicates</code>, <code>merge_tables</code>, <code>split_observer_tables</code></td>
+<td><code>FeatureCatalog</code>, <code>IBSI_FAMILY_GROUPS</code>, <code>IBSI_FAMILY_LABELS</code>, <code>RadiomicsDataset</code>, <code>StudyDesign</code>, <code>MergeResult</code>, <code>normalize_id_column</code>, <code>resolve_duplicates</code>, <code>merge_tables</code>, <code>find_identical_rows</code>, <code>pair_observations</code>, <code>PairResult</code>, <code>split_observer_tables</code></td>
 <td><a href="../ingestion/">Ingestion &amp; Datasets</a></td>
 </tr>
 <tr>
 <td>Preprocessing &amp; selection</td>
-<td><code>RadiomicsPrepTransformer</code>, <code>RadiomicsFeatureRemover</code>, <code>FeatureScoreSelector</code>, <code>ComBatHarmonizer</code></td>
+<td><code>RadiomicsPrepTransformer</code>, <code>RadiomicsFeatureRemover</code>, <code>FeatureScoreSelector</code>, <code>RedundantFeatureRemover</code>, <code>SizeAdjuster</code>, <code>ComBatHarmonizer</code></td>
 <td><a href="../preprocessing/">Preprocessing</a></td>
 </tr>
 <tr>
@@ -1804,23 +1972,38 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Dimensionality reduction</td>
-<td><code>BaseReducer</code>, <code>WGCNAReducer</code>, <code>ReductionArtifacts</code></td>
+<td><code>BaseReducer</code>, <code>BaseModuleReducer</code>, <code>WGCNAReducer</code>, <code>HierarchicalModuleReducer</code>, <code>MedoidModuleReducer</code>, <code>PCAReducer</code>, <code>SparsePCAReducer</code>, <code>ReductionArtifacts</code>, <code>PairedReductionResult</code></td>
 <td><a href="../reducers/">Reducers</a></td>
 </tr>
 <tr>
 <td>Visualization</td>
-<td><code>plot_clustered_heatmap</code>, <code>Strip</code>, <code>Bar</code>, <code>CorrPanel</code></td>
+<td><code>plot_clustered_heatmap</code>, <code>Strip</code>, <code>Bar</code>, <code>CorrPanel</code>, <code>plot_module_composition</code>, <code>plot_module_trait_heatmap</code></td>
 <td><a href="../plotting/">Plotting</a></td>
 </tr>
 <tr>
 <td>Downstream stats</td>
-<td><code>compute_clinical_correlations</code>, <code>compute_module_trait_associations</code>, <code>encode_clinical_series</code></td>
+<td><code>compute_clinical_correlations</code>, <code>compute_module_trait_associations</code>, <code>compute_group_enrichment</code>, <code>identify_hub_features</code>, <code>effective_number_of_features</code>, <code>encode_clinical_series</code></td>
 <td><a href="../clinical/">Clinical &amp; Module-Trait</a></td>
 </tr>
 <tr>
 <td>Feature models</td>
-<td><code>compute_feature_associations</code>, <code>FeatureAssociationResult</code>, <code>plot_volcano</code></td>
+<td><code>compute_feature_associations</code>, <code>compute_exposure_effects</code>, <code>FeatureAssociationResult</code>, <code>plot_volcano</code>, <code>plot_forest</code></td>
 <td><a href="../feature_models/">Feature Models</a></td>
+</tr>
+<tr>
+<td>Result comparison</td>
+<td><code>significance_overlap</code>, <code>plot_volcano_grid</code>, <code>plot_significance_upset</code>, <code>plot_effect_agreement</code></td>
+<td><a href="../comparison/">Comparison</a></td>
+</tr>
+<tr>
+<td>Cohort description</td>
+<td><code>baseline_table</code>, <code>plot_flow_diagram</code></td>
+<td><a href="../cohort/">Cohort Description</a></td>
+</tr>
+<tr>
+<td>Mediation &amp; linearity</td>
+<td><code>compute_mediation_effects</code>, <code>MediationResult</code>, <code>describe_mediator_overlap</code>, <code>plot_mediation_example</code>, <code>plot_mediation_summary</code>, <code>plot_mediation_groups</code>, <code>plot_mediation_qq</code>, <code>compute_exposure_linearity</code>, <code>LinearityResult</code>, <code>plot_exposure_curves</code></td>
+<td><a href="../mediation_linearity/">Mediation &amp; Linearity</a></td>
 </tr>
 <tr>
 <td>Version</td>
@@ -1834,18 +2017,29 @@ docstrings live on the per-area API pages linked in each row.</p>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">FeatureCatalog</span><span class="p">,</span> <span class="n">RadiomicsDataset</span><span class="p">,</span> <span class="n">StudyDesign</span><span class="p">,</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">normalize_id_column</span><span class="p">,</span> <span class="n">resolve_duplicates</span><span class="p">,</span> <span class="n">merge_tables</span><span class="p">,</span> <span class="n">split_observer_tables</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="c1"># preprocessing &amp; selection</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">,</span> <span class="n">ComBatHarmonizer</span><span class="p">,</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="c1"># pre-analysis QC</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">compute_reproducibility</span><span class="p">,</span> <span class="n">compute_batch_effects</span><span class="p">,</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="c1"># dimensionality reduction</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">WGCNAReducer</span><span class="p">,</span> <span class="n">ReductionArtifacts</span><span class="p">,</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="c1"># visualization</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span><span class="p">,</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="c1"># downstream statistical analysis</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">compute_clinical_correlations</span><span class="p">,</span> <span class="n">compute_module_trait_associations</span><span class="p">,</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="c1"># feature-outcome models + volcano</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">compute_feature_associations</span><span class="p">,</span> <span class="n">plot_volcano</span><span class="p">,</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">,</span> <span class="n">RedundantFeatureRemover</span><span class="p">,</span> <span class="n">SizeAdjuster</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">ComBatHarmonizer</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="c1"># pre-analysis QC</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">compute_reproducibility</span><span class="p">,</span> <span class="n">compute_batch_effects</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="c1"># dimensionality reduction</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">WGCNAReducer</span><span class="p">,</span> <span class="n">PCAReducer</span><span class="p">,</span> <span class="n">SparsePCAReducer</span><span class="p">,</span> <span class="n">ReductionArtifacts</span><span class="p">,</span> <span class="n">PairedReductionResult</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="c1"># visualization</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span><span class="p">,</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span> <span class="n">plot_module_composition</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">plot_module_trait_heatmap</span><span class="p">,</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="c1"># downstream statistical analysis</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">compute_clinical_correlations</span><span class="p">,</span> <span class="n">compute_module_trait_associations</span><span class="p">,</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="n">compute_group_enrichment</span><span class="p">,</span> <span class="n">identify_hub_features</span><span class="p">,</span> <span class="n">effective_number_of_features</span><span class="p">,</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="c1"># feature-outcome models + volcano</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="n">compute_feature_associations</span><span class="p">,</span> <span class="n">compute_exposure_effects</span><span class="p">,</span> <span class="n">plot_volcano</span><span class="p">,</span> <span class="n">plot_forest</span><span class="p">,</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="c1"># several exposures side by side</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="n">significance_overlap</span><span class="p">,</span> <span class="n">plot_volcano_grid</span><span class="p">,</span> <span class="n">plot_significance_upset</span><span class="p">,</span> <span class="n">plot_effect_agreement</span><span class="p">,</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="c1"># cohort description</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span><span class="p">,</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="c1"># mediation and the shape of a continuous exposure</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">MediationResult</span><span class="p">,</span> <span class="n">describe_mediator_overlap</span><span class="p">,</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="n">plot_mediation_example</span><span class="p">,</span> <span class="n">plot_mediation_summary</span><span class="p">,</span> <span class="n">plot_mediation_groups</span><span class="p">,</span> <span class="n">plot_mediation_qq</span><span class="p">,</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span><span class="p">,</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="p">)</span>
 </code></pre></div>
 <p><code>RadiomicsDataset.from_pictologics(...)</code> loads a Pictologics export directly — see
 <a href="../../user_guide/data_ingestion/#loading-a-pictologics-export">Load &amp; align data</a>.</p>

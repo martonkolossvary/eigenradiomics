@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://martonkolossvary.github.io/eigenradiomics/user_guide/clustered_heatmap/">
       
       
-        <link rel="prev" href="../../reducers/pca/">
+        <link rel="prev" href="../embeddings/">
       
       
         <link rel="next" href="../downstream_analysis/">
@@ -805,6 +805,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -813,6 +869,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -915,10 +999,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#signed-correlation-matrices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Signed correlation matrices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#top-annotation-strips" class="md-nav__link">
     <span class="md-ellipsis">
       
         Top annotation strips
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-composition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module composition
       
     </span>
   </a>
@@ -952,6 +1058,28 @@
     <span class="md-ellipsis">
       
         Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-edges-and-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module edges and names
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#final-size-for-a-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Final size for a journal
       
     </span>
   </a>
@@ -1607,6 +1735,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/utils/" class="md-nav__link">
         
   
@@ -1827,10 +2039,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#signed-correlation-matrices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Signed correlation matrices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#top-annotation-strips" class="md-nav__link">
     <span class="md-ellipsis">
       
         Top annotation strips
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-composition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module composition
       
     </span>
   </a>
@@ -1864,6 +2098,28 @@
     <span class="md-ellipsis">
       
         Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#module-edges-and-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module edges and names
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#final-size-for-a-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Final size for a journal
       
     </span>
   </a>
@@ -1951,24 +2207,61 @@ per-feature cluster assignment, a SciPy linkage, and/or an explicit order:</p>
 </code></pre></div>
 <p>If you omit <code>linkage</code>, rows are ordered by <code>cluster_labels</code> (or left as given);
 omit <code>cluster_labels</code> and the colour strip is dropped.</p>
+<h2 id="signed-correlation-matrices">Signed correlation matrices</h2>
+<p>A signed matrix (for example Spearman r with <code>cmap="RdBu_r", vmin=-1, vmax=1</code>)
+has two display options:</p>
+<ul>
+<li><code>lower=</code> draws a second square matrix of the same features below the
+  diagonal, for example the correlations of the change, with the main matrix
+  above it. <code>upper_label</code> and <code>lower_label</code> name the two halves.</li>
+<li><code>flip=</code> takes a sign (+1 or -1) for each feature, for example the sign of its
+  kME. It multiplies the rows and the columns by these signs, so each module
+  block shows one sign. A black mark in a thin column left of the heatmap marks
+  each flipped feature. NaN and 0 keep the sign. The right panel and the bottom
+  bars keep their own signs.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">corr_baseline</span><span class="p">,</span>                       <span class="c1"># above the diagonal</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">lower</span><span class="o">=</span><span class="n">corr_change</span><span class="p">,</span>                   <span class="c1"># below the diagonal</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">upper_label</span><span class="o">=</span><span class="s2">&quot;Baseline&quot;</span><span class="p">,</span> <span class="n">lower_label</span><span class="o">=</span><span class="s2">&quot;Change&quot;</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">flip</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">kme_own_module</span><span class="p">),</span>        <span class="c1"># one sign in each module block</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span> <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">cmap</span><span class="o">=</span><span class="s2">&quot;RdBu_r&quot;</span><span class="p">,</span> <span class="n">vmin</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">)</span>
+</code></pre></div>
 <h2 id="top-annotation-strips">Top annotation strips</h2>
 <p>Pass up to a few categorical strips via <code>top</code>. Each is a per-feature <code>pandas</code>
 Series (its name becomes the strip title), or a <code>Strip</code> for explicit control of
-the title and colours. Each strip gets a colourblind-safe <strong>Okabe-Ito</strong> palette
-(override with <code>colors=</code>) and a titled block in the stacked right-edge legend:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">top</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>        <span class="n">family</span><span class="p">,</span>                                   <span class="c1"># a named Series -&gt; auto Strip</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>        <span class="n">Strip</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Region&quot;</span><span class="p">,</span>            <span class="c1"># explicit control</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>              <span class="n">colors</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;total&quot;</span><span class="p">:</span> <span class="s2">&quot;#0072B2&quot;</span><span class="p">,</span> <span class="s2">&quot;calcium&quot;</span><span class="p">:</span> <span class="s2">&quot;#D55E00&quot;</span><span class="p">}),</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="p">],</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">)</span>
+the title and colours. Each strip gets the package's eight-colour
+<strong><code>EIGEN_VIBRANT</code></strong> palette (override with <code>colors=</code>) and a titled block in the
+stacked right-edge legend:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">top</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>        <span class="n">family</span><span class="p">,</span>                                   <span class="c1"># a named Series -&gt; auto Strip</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="n">Strip</span><span class="p">(</span><span class="n">region</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Region&quot;</span><span class="p">,</span>            <span class="c1"># explicit control</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>              <span class="n">colors</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;total&quot;</span><span class="p">:</span> <span class="s2">&quot;#0072B2&quot;</span><span class="p">,</span> <span class="s2">&quot;calcium&quot;</span><span class="p">:</span> <span class="s2">&quot;#D55E00&quot;</span><span class="p">}),</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="p">],</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
 </code></pre></div>
 <p>The cluster (module) strip on the left also gets a "Module" legend. Set
 <code>show_legend=False</code> to drop the legend column.</p>
+<h2 id="module-composition">Module composition</h2>
+<p>A per-feature family strip is hard to read when there are many features. The
+module composition panel shows the same information per module: one stacked bar
+for each module (the largest at the top, the unassigned features last) with the
+share of each family, and the number of features at the end of the bar. Its
+default colours are the colour-blind-safe Okabe-Ito colours:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_module_composition</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">artifacts</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">()</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">families</span> <span class="o">=</span> <span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family&quot;</span><span class="p">]</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_composition</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">families</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">&quot;Family&quot;</span><span class="p">))</span>
+</code></pre></div>
+<p>Pass <code>ax=</code> to draw the panel into an axes of your own figure, <code>shares=False</code> for
+numbers of features, and <code>show_unassigned=False</code> to leave out the unassigned bar.</p>
 <h2 id="bottom-annotation-bars">Bottom annotation bars</h2>
 <p>Pass numeric per-feature tracks via <code>bottom</code> — a <code>pandas</code> Series (its name
 becomes the track title) or a <code>Bar</code> for explicit control. Each bar is aligned to
@@ -1976,21 +2269,30 @@ the heatmap columns; by default bars are <strong>coloured by module</strong> (ma
 left cluster strip), and you can draw a dashed <code>reference</code> line (e.g. the
 significance threshold −log10(0.05)). The shared feature tick labels move to the
 bottom-most bar:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Bar</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="n">neglog_p</span><span class="p">,</span>                                       <span class="c1"># a named Series -&gt; auto Bar</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="n">Bar</span><span class="p">(</span><span class="n">effect_size</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Effect&quot;</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.3&quot;</span><span class="p">),</span> <span class="c1"># explicit title / fixed colour</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>        <span class="n">Bar</span><span class="p">(</span><span class="n">neglog_p</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;-log10 p&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>            <span class="n">reference</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="mf">0.05</span><span class="p">))),</span>          <span class="c1"># dashed significance line</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="p">],</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Bar</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>        <span class="n">neglog_p</span><span class="p">,</span>                                       <span class="c1"># a named Series -&gt; auto Bar</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>        <span class="n">Bar</span><span class="p">(</span><span class="n">effect_size</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Effect&quot;</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.3&quot;</span><span class="p">),</span> <span class="c1"># explicit title / fixed colour</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>        <span class="n">Bar</span><span class="p">(</span><span class="n">neglog_p</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;-log10 p&quot;</span><span class="p">,</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>            <span class="n">reference</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="mf">0.05</span><span class="p">))),</span>          <span class="c1"># dashed significance line</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="p">],</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">)</span>
 </code></pre></div>
 <p>Set <code>color="by_module"</code> (the default) to tint each bar by its feature's module,
 or pass any Matplotlib colour to use a single fixed colour for the whole track.</p>
+<p><code>Bar(..., symmetric=True)</code> draws a signed track: the y axis is symmetric about a
+zero line, and the <code>reference</code> line is drawn on both sides. A signed Manhattan
+track shows <code>sign(effect) * -log10 p</code> with the FDR cut; a
+<code>FeatureAssociationResult</code> makes it in one call:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">signed</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;signed_neg_log10_p&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="s2">&quot;fdr&quot;</span><span class="p">,</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">signed</span><span class="p">])</span>
+</code></pre></div>
+<p><code>reference="fdr"</code> is the <code>-log10</code> of the largest p-value with an FDR below
+<code>alpha</code> (default 0.05); with no such feature, there is no line.</p>
 <h2 id="right-correlation-panel">Right correlation panel</h2>
 <p>Pass a features × variables correlation matrix via <code>right</code> to add a panel on the
 right — typically <em>features vs clinical variables</em> — with its own <strong>diverging</strong>
@@ -2000,31 +2302,43 @@ the columns are the variables.</p>
 are mixed types, so each is numerically encoded (<code>encode_clinical_series</code>:
 numeric → binary/ordinal tokens → alphabetical ordinal) and then correlated by
 rank (Spearman by default):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_clinical_correlations</span><span class="p">,</span> <span class="n">plot_clustered_heatmap</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">corr</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">X</span><span class="p">,</span>                                  <span class="c1"># samples × features (or a RadiomicsDataset)</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">clinical</span><span class="p">,</span>                           <span class="c1"># samples × variables (str/binary/continuous)</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">min_pairs</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>                       <span class="c1"># drop variables with too few / no-variance values</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span> <span class="n">right</span><span class="o">=</span><span class="n">corr</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_clinical_correlations</span><span class="p">,</span> <span class="n">plot_clustered_heatmap</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">corr</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">X</span><span class="p">,</span>                                  <span class="c1"># samples × features (or a RadiomicsDataset)</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">clinical</span><span class="p">,</span>                           <span class="c1"># samples × variables (str/binary/continuous)</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">min_pairs</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>                       <span class="c1"># drop variables with too few / no-variance values</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">)</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">(),</span> <span class="n">right</span><span class="o">=</span><span class="n">corr</span><span class="p">)</span>
 </code></pre></div>
 <p>With a <code>RadiomicsDataset</code>, name the metadata columns to pull directly from it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">corr</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;stage&quot;</span><span class="p">])</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">corr</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;stage&quot;</span><span class="p">])</span>
 </code></pre></div>
 <p>For explicit control of the colourmap, limits, or colourbar label, wrap it in a
 <code>CorrPanel</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrPanel</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">artifacts</span><span class="p">,</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="n">right</span><span class="o">=</span><span class="n">CorrPanel</span><span class="p">(</span><span class="n">corr</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s2">&quot;RdBu_r&quot;</span><span class="p">,</span> <span class="n">vmin</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Spearman r&quot;</span><span class="p">),</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrPanel</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">artifacts</span><span class="p">,</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">right</span><span class="o">=</span><span class="n">CorrPanel</span><span class="p">(</span><span class="n">corr</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s2">&quot;RdBu_r&quot;</span><span class="p">,</span> <span class="n">vmin</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Spearman r&quot;</span><span class="p">),</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="p">)</span>
+</code></pre></div>
+<p>To group the columns and mark the significant cells, get the p-values and the
+Benjamini-Hochberg FDR (over the whole table) with <code>return_p=True</code>. Each group
+gets a gap and a title, and a dot marks each cell with an FDR below <code>alpha</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">result</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">clinical</span><span class="p">,</span> <span class="n">min_pairs</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">return_p</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">CorrPanel</span><span class="p">(</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">result</span><span class="p">[</span><span class="s2">&quot;r&quot;</span><span class="p">],</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Clinical&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">],</span> <span class="s2">&quot;Volumes&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;plaque_volume&quot;</span><span class="p">]},</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">fdr</span><span class="o">=</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;p_fdr&quot;</span><span class="p">],</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">)</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">right</span><span class="o">=</span><span class="n">panel</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="accessibility">Accessibility</h2>
-<p>The defaults are chosen to stay legible for colourblind readers and in greyscale,
-and were verified under a deuteranopia simulation:</p>
+<p>The continuous colour maps are chosen to stay legible for colourblind readers
+and in greyscale:</p>
 <ul>
 <li><strong>Similarity (<code>magma</code>)</strong> — a perceptually-uniform sequential map whose
   luminance increases monotonically, so magnitude reads correctly even in
@@ -2032,18 +2346,44 @@ and were verified under a deuteranopia simulation:</p>
 <li><strong>Correlation (<code>RdBu_r</code>)</strong> — a diverging map centred on a near-neutral grey at
   zero, using red↔blue (not red↔green); the two ends remain clearly separable
   under deuteranopia, so the <em>sign</em> of a correlation is never lost.</li>
-<li><strong>Categories (modules / strips)</strong> — the colourblind-safe <strong>Okabe-Ito</strong> palette
-  for up to eight categories; all eight stay mutually distinct under
-  deuteranopia.</li>
+<li><strong>Categories (modules / strips)</strong> — the package's eight-colour
+  <strong><code>EIGEN_VIBRANT</code></strong> palette (indigo, rose, teal, amber, emerald, sky blue,
+  violet, slate). This palette is not a published colourblind-safe set. For a
+  colourblind-safe set, pass explicit <code>colors=</code> / <code>cluster_colors=</code>, for example
+  the Okabe-Ito colours.</li>
+<li><strong>WGCNA modules</strong> — module labels that are all R WGCNA colours (the
+  <code>WGCNAReducer</code> modules, such as turquoise and blue) get these colours, so each
+  name matches its colour. These colours are not colourblind-safe either; pass
+  <code>cluster_colors=</code> for another set.</li>
 </ul>
 <p>Two compact colourbars sit in the bottom corners (similarity bottom-left,
 correlation bottom-right) to keep the central matrix uncluttered.</p>
 <div class="admonition warning">
 <p class="admonition-title">Beyond eight categories</p>
 <p>With more than eight categories a strip falls back to Matplotlib's <code>tab20</code>,
-which is <strong>not</strong> colourblind-safe. Prefer ≤ 8 categories, or pass explicit
-<code>colors=</code> / <code>cluster_colors=</code>.</p>
+which is <strong>not</strong> colourblind-safe, and a warning says so. Prefer ≤ 8
+categories, or pass explicit <code>colors=</code> / <code>cluster_colors=</code>, for example from
+<code>eigenradiomics.plotting.OKABE_ITO</code>.</p>
 </div>
+<h2 id="module-edges-and-names">Module edges and names</h2>
+<p><code>show_module_edges=True</code> draws thin lines at the module edges across the
+heatmap, the strips, the bottom tracks and the right panel, so a reader can
+follow a module from one panel to the next. <code>show_module_names=True</code> writes
+each module name at the centre of its longest run on the module strip (in white
+or black, for contrast), when the name fits there; the unassigned label gets no
+name.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">show_module_edges</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">show_module_names</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="final-size-for-a-journal">Final size for a journal</h2>
+<p><code>width_mm=</code> draws the figure at its final width, for example 180 mm for a
+full-width figure. The heatmap is square, all text is 7 pt or more, the
+dendrogram lines are thin enough for many features, and a saved file has exactly
+this width (it is not cropped), so the text sizes stay true in print:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">artifacts</span><span class="p">,</span> <span class="n">right</span><span class="o">=</span><span class="n">panel</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">signed</span><span class="p">],</span> <span class="n">width_mm</span><span class="o">=</span><span class="mi">180</span><span class="p">,</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>                             <span class="n">path</span><span class="o">=</span><span class="s2">&quot;figure_2.pdf&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p>In every mode, the grid starts right below the title, and the colourbars are
+compact.</p>
 <h2 id="key-options">Key options</h2>
 <table>
 <thead>
@@ -2071,7 +2411,11 @@ which is <strong>not</strong> colourblind-safe. Prefer ≤ 8 categories, or pass
 </tr>
 <tr>
 <td><code>cluster_colors</code></td>
-<td><code>{label: colour}</code> (otherwise a colourblind-safe palette)</td>
+<td><code>{label: colour}</code> (otherwise the R colours of WGCNA module names, else the <code>EIGEN_VIBRANT</code> palette)</td>
+</tr>
+<tr>
+<td><code>unassigned_label</code></td>
+<td>the label of the features in no module (default <code>"grey"</code>); the Module legend lists the modules from the largest to the smallest, and this label last</td>
 </tr>
 <tr>
 <td><code>top</code></td>
@@ -2084,6 +2428,10 @@ which is <strong>not</strong> colourblind-safe. Prefer ≤ 8 categories, or pass
 <tr>
 <td><code>right</code></td>
 <td>feature × variable correlation panel (DataFrame or <code>CorrPanel</code>)</td>
+</tr>
+<tr>
+<td><code>width_mm</code></td>
+<td>final width in mm: square heatmap, text of 7 pt or more, no cropping on save</td>
 </tr>
 <tr>
 <td><code>cmap</code>, <code>vmin</code>, <code>vmax</code>, <code>below_cutoff_color</code></td>

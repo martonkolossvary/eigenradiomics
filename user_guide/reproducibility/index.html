@@ -725,6 +725,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#how-the-pieces-fit-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the pieces fit together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-icc21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -769,10 +780,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#feature-selector-filtering" class="md-nav__link">
+  <a href="#feature-selection" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Feature Selector Filtering
+        Feature Selection
       
     </span>
   </a>
@@ -795,6 +806,17 @@
     <span class="md-ellipsis">
       
         Accessible Histograms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unified-analysis-and-combined-visualization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unified Analysis and Combined Visualization
       
     </span>
   </a>
@@ -940,6 +962,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/hierarchical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with hierarchical modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/medoid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with medoid modules (PAM)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -948,6 +1026,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embeddings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-linear embeddings
   
 
     
@@ -1618,6 +1724,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cohort/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cohort Description
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mediation_linearity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mediation & Linearity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/utils/" class="md-nav__link">
         
   
@@ -1816,6 +2006,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#how-the-pieces-fit-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the pieces fit together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-icc21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1860,10 +2061,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#feature-selector-filtering" class="md-nav__link">
+  <a href="#feature-selection" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Feature Selector Filtering
+        Feature Selection
       
     </span>
   </a>
@@ -1886,6 +2087,17 @@
     <span class="md-ellipsis">
       
         Accessible Histograms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unified-analysis-and-combined-visualization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unified Analysis and Combined Visualization
       
     </span>
   </a>
@@ -1927,6 +2139,52 @@
 <p>Evaluating the robustness and reproducibility of machine learning features across different observers, readers, or software settings is a fundamental step in high-dimensional radiomics pipelines. Non-reproducible features can introduce substantial noise and bias, and should be excluded early in the modeling process.</p>
 <p><code>eigenradiomics</code> provides a reproducibility framework with quality control (QC), multiple-rater statistics (ICC(2,1) and Spearman/Pearson), formatted Excel reports, and accessible figures.</p>
 <hr />
+<h2 id="how-the-pieces-fit-together">How the pieces fit together</h2>
+<p>One compute step produces a results dictionary that every plotter and the Excel
+exporter consume. The functions work <strong>standalone or together</strong>, on Pictologics
+data or plain DataFrames/ndarrays.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>datasets: [Reader 1, Reader 2, ...]        (DataFrames or ndarrays; min 2)
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>        │
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>        │  resolve feature columns  (all numeric by default, or a features= list /
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>        │                            Pictologics catalog selector)
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        │  per feature → (N subjects × K observers) matrix,
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        │  drop rows with any NaN or ±inf   (per-feature complete-case)
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        ▼
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>┌───────────────────────────┐
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│  compute_reproducibility   │
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>└───────────────────────────┘
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        │
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>   dict { &quot;Spearman&quot;, &quot;Pearson&quot;, &quot;ICC&quot; }
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>     ├─ ICC : icc_2_1, ci95_low/high, p_value, p_fdr, ms_*, n_valid, n_clusters,
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>     │        status, ci_method, ci_status, n_boot_valid, precision_limited,
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>     │        primary_icc_pass
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>     │        └ _icc_2_1_weighted: one kernel for the point estimate and the bootstrap
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>     ├─ K=2 : estimate, ci95_low/high, p_value, p_fdr        (Spearman/Pearson, _fisher_ci)
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>     └─ K≥3 : mean, median, sd, q25, q75, min, max           (pairwise; mean pooled
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>              in Fisher z-space via _fisher_mean — no p-value: pairs aren&#39;t independent)
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>        │
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  ┌─────┴───────────────────────┬─────────────────────────────────┐
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>  ▼                             ▼                                 ▼
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>plot_reproducibility_histograms  plot_reproducibility_synteny   plot_reproducibility
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  (Spearman/Pearson/ICC            (per-feature metric ribbon       (wrapper: compute_kws →
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>   distributions)                   between two observer axes)        compute, synteny_kws →
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>                                                                      synteny; both layouts)
+</code></pre></div>
+<p>The cluster-robust ICC bootstrap (<code>groups=</code>) engages automatically on a
+MultiIndex (e.g. repeated measures such as Pictologics per-mask rows, clustered
+by patient) or with an explicit <code>groups=</code> column/level/Series/array. A Series
+aligns by row key; a column named in <code>groups=</code> is not analysed as a feature;
+missing labels raise. Each draw resamples whole clusters with replacement and
+keeps all rows of each drawn cluster. A feature with fewer than two contributing
+clusters gets no interval (<code>ci_status="insufficient_clusters"</code>), and few clusters
+give an approximate interval. The interval is conditional on the observed
+readers. In clustered mode the independent-row inference (ICC <code>p_value</code>/<code>p_fdr</code>
+and the two-reader Pearson/Spearman p-values and Fisher intervals) is NaN.
+Named reader tables must have unique row and feature keys. The ICC <code>p_value</code>
+tests whether subjects are distinguishable (an F-test) — <strong>not</strong> whether the ICC
+clears a threshold — so judge reliability from the ICC estimate and its CI versus
+<code>primary_threshold</code>. The ICC is the principled inferential statistic for K ≥ 3.</p>
+<hr />
 <h2 id="why-icc21">Why ICC(2,1)?</h2>
 <p>The framework implements the <strong>two-way random-effects, absolute-agreement, single-measure Intraclass Correlation Coefficient (ICC(2,1))</strong> (McGraw &amp; Wong, 1996; Shrout &amp; Fleiss, 1979). </p>
 <ul>
@@ -1950,54 +2208,67 @@
 <h2 id="2-observer-studies-k-2">2-Observer Studies (<span class="arithmatex">\(K = 2\)</span>)</h2>
 <p>For studies comparing exactly two readers, the framework reports detailed correlation metrics for every analyzed feature:
 * <strong>Spearman's <span class="arithmatex">\(\rho\)</span> and Pearson's <span class="arithmatex">\(r\)</span></strong>: Correlation estimates.
-* <strong>95% Confidence Intervals</strong>: Fisher-transformed confidence intervals for both metrics.
+* <strong>95% Confidence Intervals</strong>: Fisher-transformed confidence intervals — Pearson uses <span class="arithmatex">\(1/\sqrt{n-3}\)</span>; Spearman uses the Bonett-Wright (2000) variance <span class="arithmatex">\(\sqrt{(1 + \rho^2/2)/(n-3)}\)</span>.
 * <strong>Multiple Testing Correction</strong>: Raw <span class="arithmatex">\(p\)</span>-values and FDR-corrected <span class="arithmatex">\(p\)</span>-values (Benjamini-Hochberg procedure).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_reproducibility</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Reader 1 and Reader 2 feature DataFrames</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">df_reader1</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;reader1_features.csv&quot;</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="s2">&quot;PatientID&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">df_reader2</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;reader2_features.csv&quot;</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="s2">&quot;PatientID&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># Calculate reproducibility</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">bootstrap_iterations</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">primary_threshold</span><span class="o">=</span><span class="mf">0.80</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">)</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c1"># results is a dictionary containing Spearman, Pearson, and ICC DataFrames</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;Spearman&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_reproducibility</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Reader 1 and Reader 2 feature DataFrames</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">df_reader1</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;reader1_features.csv&quot;</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="s2">&quot;PatientID&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">df_reader2</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;reader2_features.csv&quot;</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="s2">&quot;PatientID&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1"># Calculate reproducibility</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="n">bootstrap_iterations</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="n">primary_threshold</span><span class="o">=</span><span class="mf">0.80</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">)</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="c1"># results is a dictionary containing Spearman, Pearson, and ICC DataFrames</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;Spearman&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </code></pre></div>
 <hr />
 <h2 id="multi-observer-studies-k-2">Multi-Observer Studies (<span class="arithmatex">\(K &gt; 2\)</span>)</h2>
 <p>When comparing three or more observers/settings, reporting a single correlation between two readers is insufficient. For <span class="arithmatex">\(K &gt; 2\)</span>, the framework computes all <span class="arithmatex">\(\binom{K}{2}\)</span> pairwise combinations and compiles aggregate statistics for the Spearman and Pearson sheets:
-* <strong>mean</strong>: Arithmetic mean of pairwise correlations.
+* <strong>mean</strong>: Pooled mean of the pairwise correlations. The code changes each correlation to Fisher z (<code>arctanh</code>), takes the mean, and changes the result back (<code>tanh</code>). This removes the downward bias of a plain mean of correlations.
 * <strong>median</strong>: Median of pairwise correlations.
 * <strong>sd</strong>: Standard deviation of pairwise correlations (capturing observer consensus).
 * <strong>q25, q75</strong>: 25th and 75th percentiles.
 * <strong>min, max</strong>: Minimum and maximum pairwise correlations.</p>
 <p>The ICC sheet computes the unified <span class="arithmatex">\(n \times K\)</span> table Intraclass Correlation Coefficient.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># 3 different readers</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">,</span> <span class="n">df_reader3</span><span class="p">],</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">bootstrap_iterations</span><span class="o">=</span><span class="mi">1000</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">)</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># View Spearman aggregate metrics across the rater pairs</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;Spearman&quot;</span><span class="p">][[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="s2">&quot;sd&quot;</span><span class="p">,</span> <span class="s2">&quot;min&quot;</span><span class="p">,</span> <span class="s2">&quot;max&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># 3 different readers</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">,</span> <span class="n">df_reader3</span><span class="p">],</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">bootstrap_iterations</span><span class="o">=</span><span class="mi">1000</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">)</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1"># View Spearman aggregate metrics across the rater pairs</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">&quot;Spearman&quot;</span><span class="p">][[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="s2">&quot;sd&quot;</span><span class="p">,</span> <span class="s2">&quot;min&quot;</span><span class="p">,</span> <span class="s2">&quot;max&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </code></pre></div>
 <hr />
-<h2 id="feature-selector-filtering">Feature Selector Filtering</h2>
-<p>You can calculate reproducibility over a subset of target features using standard Pictologics-style selectors (<code>features</code>, <code>configs</code>, <code>families</code>, <code>family_groups</code>, and <code>catalog</code>). This behaves exactly like <code>RadiomicsFeatureRemover</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Evaluate only first-order features belonging to the &quot;original&quot; config</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;*Energy&quot;</span><span class="p">,</span> <span class="s2">&quot;*Entropy&quot;</span><span class="p">],</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">configs</span><span class="o">=</span><span class="s2">&quot;original&quot;</span><span class="p">,</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">)</span>
+<h2 id="feature-selection">Feature Selection</h2>
+<p>Restrict the analysis to a subset of features in two ways.</p>
+<p><strong>Explicit column list — works on any DataFrame.</strong> Pass <code>features=</code> a list of
+column names that exist in your data. The names are used directly, so generic
+(non-Pictologics) DataFrames can be subset without any catalog:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;shape_volume&quot;</span><span class="p">,</span> <span class="s2">&quot;firstorder_energy&quot;</span><span class="p">,</span> <span class="s2">&quot;glcm_contrast&quot;</span><span class="p">],</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">)</span>
 </code></pre></div>
+<p><strong>Pictologics catalog selectors.</strong> <code>configs</code>, <code>families</code>, <code>family_groups</code> (and
+name <em>patterns</em> passed to <code>features</code>) resolve through <code>RadiomicsFeatureRemover</code>
+and therefore require Pictologics-style column names / a <code>FeatureCatalog</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Only GLCM/GLRLM families from the &quot;original&quot; config</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">(</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">families</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;GLCM&quot;</span><span class="p">,</span> <span class="s2">&quot;GLRLM&quot;</span><span class="p">],</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">configs</span><span class="o">=</span><span class="s2">&quot;original&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">)</span>
+</code></pre></div>
+<p>With no selector, every <strong>numeric</strong> column is analysed.</p>
 <hr />
 <h2 id="excel-reports">Excel Reports</h2>
 <p>Export the results dictionary to a formatted Excel workbook, which applies:
@@ -2005,20 +2276,20 @@
 * <strong>Auto-fit column widths</strong> with padding to prevent cropped values.
 * <strong>Styled header rows</strong>.
 * <strong>Decimal formatting</strong> (3 d.p. for coefficients, 4 d.p./scientific notation for <span class="arithmatex">\(p\)</span>-values).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_reproducibility_excel</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">write_reproducibility_excel</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="s2">&quot;reproducibility_report.xlsx&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_reproducibility_excel</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">write_reproducibility_excel</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="s2">&quot;reproducibility_report.xlsx&quot;</span><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="accessible-histograms">Accessible Histograms</h2>
 <p>Visualize metric distributions with accessible styling (high-contrast colours, dark bar outlines, direct labelling, sans-serif type):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_reproducibility_histograms</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_reproducibility_histograms</span><span class="p">(</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">results</span><span class="p">,</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;reproducibility_distributions.png&quot;</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">primary_threshold</span><span class="o">=</span><span class="mf">0.80</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_reproducibility_histograms</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_reproducibility_histograms</span><span class="p">(</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">results</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;reproducibility_distributions.png&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="n">primary_threshold</span><span class="o">=</span><span class="mf">0.80</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">)</span>
 </code></pre></div>
 <p>The figure shows the Spearman, Pearson, and ICC(2,1) distributions across
 features, each with summary statistics and the retention threshold:</p>
@@ -2026,9 +2297,10 @@ features, each with summary statistics and the retention threshold:</p>
 <div class="admonition tip">
 <p class="admonition-title">Choosing a threshold</p>
 <p>A common convention treats ICC ≥ 0.75 as <em>good</em> and ≥ 0.90 as <em>excellent</em>
-reliability. The <code>primary_threshold</code> is what populates the <code>retained_*</code>
-flags — pick it to match your study's tolerance, then drop the features that
-fall below it before modeling (see the pipeline example below).</p>
+reliability. The <code>primary_threshold</code> is what populates the <code>primary_icc_pass</code>
+flag (<code>ICC(2,1) &gt;= threshold</code>) on the ICC sheet — pick it to match your
+study's tolerance, then drop the features that fall below it before modeling
+(see the pipeline example below).</p>
 </div>
 <p><strong>Accessibility and Design features</strong>:
 * <strong>Color Independence</strong>: High-contrast, colorblind-friendly colors (Steel Blue, Indian Red, Muted Teal) assigned to each metric.
@@ -2036,31 +2308,54 @@ fall below it before modeling (see the pipeline example below).</p>
 * <strong>Direct Labeling</strong>: The 0.80 cutoff threshold line is directly labeled with a contrasting bounding box, avoiding convoluted legends.
 * <strong>Sans-serif Typography</strong>: Uses clear sans-serif typography (Arial/Helvetica) sized between 10 pt and 12 pt for reading accessibility.</p>
 <hr />
+<h2 id="unified-analysis-and-combined-visualization">Unified Analysis and Combined Visualization</h2>
+<p>Instead of calling the calculation, excel export, and individual plotting functions separately, <code>eigenradiomics</code> provides a unified wrapper function <code>plot_reproducibility</code>.</p>
+<p>This function:
+1. Performs the statistical calculations (<code>compute_reproducibility</code>).
+2. Optionally exports results to an Excel workbook (<code>excel_path</code>) and CSV files (<code>csv_dir</code>).
+3. Generates a publication-ready multi-panel figure containing the metric histograms on top and the landscape synteny plot on the bottom.
+4. Auto-labels the subfigures as <strong>A</strong>, <strong>B</strong>, <strong>C</strong>, <strong>D</strong>... dynamically based on the calculated sheets.
+5. Saves the combined figure in multiple formats (PNG, PDF, TIFF) with customizable DPI resolution.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_reproducibility</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">results</span><span class="p">,</span> <span class="n">fig</span> <span class="o">=</span> <span class="n">plot_reproducibility</span><span class="p">(</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">datasets</span><span class="o">=</span><span class="p">[</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">],</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;combined_reproducibility.png&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">excel_path</span><span class="o">=</span><span class="s2">&quot;reproducibility_report.xlsx&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">primary_threshold</span><span class="o">=</span><span class="mf">0.80</span><span class="p">,</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">synteny_kws</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;observer_labels&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;Diastolic&quot;</span><span class="p">,</span> <span class="s2">&quot;Systolic&quot;</span><span class="p">]},</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">save_pdf</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="n">save_tiff</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">dpi</span><span class="o">=</span><span class="mi">400</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="p">)</span>
+</code></pre></div>
+<hr />
 <h2 id="end-to-end-scikit-learn-pipeline-integration">End-to-End scikit-learn Pipeline Integration</h2>
 <p>A standard workflow consists of running a reproducibility analysis, identifying features that fail to meet a reliability threshold (e.g. <span class="arithmatex">\(ICC &lt; 0.80\)</span>), and excluding them before downstream training:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">StandardScaler</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">,</span> <span class="n">compute_reproducibility</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># 1. Run reproducibility analysis</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">([</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">])</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">icc_df</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="c1"># 2. Identify non-reproducible features. Features whose ICC could not be</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="c1">#    estimated (NaN, e.g. too few paired samples) are treated as</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="c1">#    non-reproducible here via fillna(0.0); drop the fillna to keep them.</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="n">icc_values</span> <span class="o">=</span> <span class="n">icc_df</span><span class="p">[</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="n">non_reproducible</span> <span class="o">=</span> <span class="n">icc_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">icc_values</span> <span class="o">&lt;</span> <span class="mf">0.80</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="c1"># 3. Feed non-reproducible features to RadiomicsFeatureRemover in a pipeline</span>
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
-<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>    <span class="p">(</span><span class="s2">&quot;exclude_non_reproducible&quot;</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">non_reproducible</span><span class="p">)),</span>
-<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>    <span class="p">(</span><span class="s2">&quot;scale&quot;</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">()),</span>
-<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>    <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">30</span><span class="p">))</span>
-<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="p">])</span>
-<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a>
-<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="c1"># Fit and transform training data safely</span>
-<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="n">X_train_clean</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">df_reader1</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">StandardScaler</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">,</span> <span class="n">compute_reproducibility</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1"># 1. Run reproducibility analysis</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">results</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">([</span><span class="n">df_reader1</span><span class="p">,</span> <span class="n">df_reader2</span><span class="p">])</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">icc_df</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="c1"># 2. Identify non-reproducible features. Features whose ICC could not be</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="c1">#    estimated (NaN, e.g. too few paired samples) are treated as</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="c1">#    non-reproducible here via fillna(0.0); drop the fillna to keep them.</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="n">icc_values</span> <span class="o">=</span> <span class="n">icc_df</span><span class="p">[</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="n">non_reproducible</span> <span class="o">=</span> <span class="n">icc_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">icc_values</span> <span class="o">&lt;</span> <span class="mf">0.80</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="c1"># 3. Feed non-reproducible features to RadiomicsFeatureRemover in a pipeline</span>
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
+<a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a>    <span class="p">(</span><span class="s2">&quot;exclude_non_reproducible&quot;</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">non_reproducible</span><span class="p">)),</span>
+<a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a>    <span class="p">(</span><span class="s2">&quot;scale&quot;</span><span class="p">,</span> <span class="n">StandardScaler</span><span class="p">()),</span>
+<a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a>    <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">30</span><span class="p">))</span>
+<a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="p">])</span>
+<a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a>
+<a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a><span class="c1"># Fit and transform training data safely</span>
+<a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="n">X_train_clean</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">df_reader1</span><span class="p">)</span>
 </code></pre></div>
 
 

@@ -1111,6 +1111,17 @@ def test_signed_manhattan_bar_and_the_fdr_cut():
         res.bar(reference="half")
 
 
+def test_bar_draws_the_fdr_cut_by_default_and_passes_align():
+    X, meta = _data()
+    res = compute_feature_associations(X, meta["y"], adjust_for=["age"], covariate_data=meta)
+    assert res.bar("Adjusted").reference == res.bar("Adjusted", reference="fdr").reference
+    assert res.bar("Adjusted").reference is not None
+    assert res.bar(value="coef").reference is None
+    assert res.bar(value="neg_log10_fdr").reference == pytest.approx(-np.log10(0.05))
+    kme = pd.Series(1.0, index=X.columns)
+    assert res.bar(value="coef", align=kme).align is kme
+
+
 def _module_result():
     from eigenradiomics.feature_models import FeatureAssociationResult
 

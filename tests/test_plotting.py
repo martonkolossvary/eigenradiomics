@@ -260,6 +260,41 @@ def test_corr_panel_groups_get_gaps_and_titles_but_no_dots():
     plt.close(fig)
 
 
+def test_align_turns_rows_and_bars_to_the_module_direction():
+    df, z, lab = _blocks()
+    lab = lab.replace({"block2": "grey"})
+    names = list(df.index)
+    order = [names[i] for i in leaves_list(z)]
+    rng = np.random.default_rng(1)
+    kme = pd.DataFrame(rng.uniform(-1, 1, (30, 2)), index=names, columns=["block0", "block1"])
+    corr = pd.DataFrame(rng.uniform(-1, 1, (30, 2)), index=names, columns=["a", "b"])
+    effect = pd.Series(rng.normal(size=30), index=names)
+    own = pd.Series([kme.at[f, m] if m in kme else np.nan for f, m in lab.items()], index=names)
+    sign = np.where(own.reindex(order) < 0, -1.0, 1.0)  # grey features keep their direction
+    for align in (kme, own):
+        fig = plot_clustered_heatmap(
+            df, linkage=z, cluster_labels=lab, right=CorrPanel(corr, align=align),
+            bottom=[Bar(effect, title="Aligned effect", align=align)],
+        )  # fmt: skip
+        shown = np.asarray(_corr_axes(fig, 30).images[0].get_array())
+        np.testing.assert_allclose(shown, corr.reindex(order).to_numpy() * sign[:, None])
+        heights = [patch.get_height() for patch in _track_axes(fig)[0].patches]
+        np.testing.assert_allclose(heights, effect.reindex(order).to_numpy() * sign)
+        assert "Aligned correlation" in _legend_titles(fig)
+        plt.close(fig)
+    assert (sign < 0).any() and (sign > 0).any()
+    fig = plot_clustered_heatmap(
+        df,
+        linkage=z,
+        cluster_labels=lab,
+        right=CorrPanel(corr, align=kme, label="Aligned Spearman r"),
+    )
+    assert "Aligned Spearman r" in _legend_titles(fig)
+    plt.close(fig)
+    with pytest.raises(ValueError, match="needs cluster_labels"):
+        plot_clustered_heatmap(df, linkage=z, right=CorrPanel(corr, align=kme))
+
+
 @pytest.mark.parametrize(
     ("groups", "message"),
     [({"G": ["a", "zz"]}, "unknown columns"), ({"G": ["a"], "H": ["a"]}, "more than once")],

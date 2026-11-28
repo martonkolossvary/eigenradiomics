@@ -136,10 +136,11 @@ class FeatureAssociationResult:
         *,
         value: str = "neg_log10_p",
         title: str | None = None,
-        reference: float | str | None = None,
+        reference: float | str | None = "auto",
         color: str = "by_module",
         symmetric: bool = False,
         alpha: float = 0.05,
+        align: pd.DataFrame | pd.Series | None = None,
     ) -> Bar:
         """Return a heatmap :class:`~eigenradiomics.Bar` of a per-feature statistic.
 
@@ -149,8 +150,14 @@ class FeatureAssociationResult:
         (indexed by feature) drops straight into ``plot_clustered_heatmap(...,
         bottom=[bar])``. ``reference="fdr"`` draws the FDR cut of the tier: the
         ``-log10`` of the largest p-value with an FDR below *alpha* (no line when
-        no feature passes). ``symmetric=True`` draws a signed track with the
-        reference line on both sides.
+        no feature passes). ``reference="auto"`` (the default) draws this cut for
+        ``"neg_log10_p"`` and ``"signed_neg_log10_p"``, ``-log10(alpha)`` for
+        ``"neg_log10_fdr"``, and no line for the other values.
+        ``symmetric=True`` draws a signed track with the reference line on both
+        sides. ``align`` turns each bar to its module's direction (see
+        :class:`~eigenradiomics.Bar`): ``value="coef"`` with the module
+        membership gives the aligned effect, which shows the direction, so the
+        unsigned ``-log10 p`` track next to it does not need a sign.
         A row whose status is not ``"ok"`` (e.g. ``"not_converged"``) gives NaN.
         ``"log2_effect"`` is log2 of the odds or hazard ratio; it is NaN for a
         linear (continuous-outcome) beta. A p-value of 0 is clipped to the smallest
@@ -160,19 +167,27 @@ class FeatureAssociationResult:
 
         series = self._tier_value(tier, value)
         label = title if title is not None else value
+        if reference == "auto":
+            p_values = ("neg_log10_p", "signed_neg_log10_p")
+            reference = "fdr" if value in p_values else None
+            if value == "neg_log10_fdr":
+                reference = float(-np.log10(alpha))
         if reference == "fdr":
             table = self.table
             rows = table[table["model"].eq(tier or self.tiers[0]) & table["status"].eq("ok")]
             passed = rows.loc[rows["p_fdr"] < alpha, "p_value"]
             reference = float(-np.log10(passed.max())) if len(passed) else None
         elif isinstance(reference, str):
-            raise ValueError(f"reference must be a number, None or 'fdr', got {reference!r}.")
+            raise ValueError(
+                f"reference must be a number, None, 'fdr' or 'auto', got {reference!r}."
+            )
         return Bar(
             series.rename(label),
             title=label,
             reference=reference,
             color=color,
             symmetric=symmetric,
+            align=align,
         )
 
     def matrix(self, *, value: str = "coef", tiers: Sequence[str] | None = None) -> pd.DataFrame:
@@ -288,7 +303,7 @@ class FeatureAssociationResult:
             ``median_aligned_effect``, ``hub_feature`` (the highest absolute kME)
             and ``hub_kme``.
         """
-        from eigenradiomics.plotting import _module_order
+        from eigenradiomics.plotting import _module_order, _own_module_kme
 
         tier = tier if tier is not None else self.tiers[0]
         if tier not in self.tiers:
@@ -297,18 +312,7 @@ class FeatureAssociationResult:
         rows = rows.set_index("feature")
         labels = pd.Series(cluster_labels).reindex(rows.index).dropna()
         rows = rows.loc[labels.index]
-        if isinstance(kme, pd.DataFrame):
-            own = pd.Series(
-                [
-                    kme.at[name, module] if name in kme.index and module in kme.columns else np.nan
-                    for name, module in labels.items()
-                ],
-                index=labels.index,
-                dtype=float,
-            )
-        else:
-            own = pd.Series(kme, dtype=float).reindex(labels.index)
-        own[labels == unassigned_label] = np.nan
+        own = _own_module_kme(kme, labels, unassigned_label)
         aligned = rows["coef"] * np.sign(own)
         records = []
         for module in _module_order(labels, unassigned_label):

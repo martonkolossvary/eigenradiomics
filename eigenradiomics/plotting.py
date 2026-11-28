@@ -108,6 +108,12 @@ class Bar:
         a signed Manhattan track, ``sign(effect) * -log10 p``, with the FDR cut
         (for example ``FeatureAssociationResult.bar("signed_neg_log10_p",
         reference="fdr", symmetric=True)``).
+    align : DataFrame or Series, optional
+        Turn each bar to its module's direction: the value times the sign of the
+        feature's kME with its own module. Pass the module membership (the output
+        of :func:`~eigenradiomics.compute_module_membership`, one column per
+        module) or the own kME of each feature. Features in no module keep their
+        own direction. With ``value="coef"`` this gives the aligned effect.
     """
 
     data: pd.Series
@@ -115,6 +121,7 @@ class Bar:
     color: str = "by_module"
     reference: float | None = None
     symmetric: bool = False
+    align: pd.DataFrame | pd.Series | None = None
 
 
 @dataclass
@@ -140,6 +147,14 @@ class CorrPanel:
         example ``{"Clinical": [...], "Volumes": [...], "Change": [...]}``). A
         title of any length wraps or moves, so that titles never overlap. Without
         it, all columns in order and no titles.
+    align : DataFrame or Series, optional
+        Turn each row to its module's direction: r times the sign of the
+        feature's kME with its own module, as the aligned effect does. Pass the
+        module membership (the output of
+        :func:`~eigenradiomics.compute_module_membership`, one column per module)
+        or the own kME of each feature. Features in no module keep their own
+        direction. With the default label, the scale is "Aligned correlation";
+        name the method in *label*, for example ``"Aligned Spearman r"``.
     """
 
     data: pd.DataFrame
@@ -148,6 +163,7 @@ class CorrPanel:
     vmax: float = 1.0
     label: str = "Correlation"
     groups: Mapping[str, Sequence[Any]] | None = None
+    align: pd.DataFrame | pd.Series | None = None
 
     def layout(self) -> tuple[list[Any], list[tuple[str, int, int]]]:
         """Return the columns (None for a gap) and each group's title, first and last column."""
@@ -225,6 +241,48 @@ def _module_order(labels: pd.Series, unassigned: Any) -> list[Any]:
     sizes = present.value_counts()
     first_seen = list(dict.fromkeys(present))
     return sorted(first_seen, key=lambda module: (module == unassigned, -int(sizes[module])))
+
+
+def _own_module_kme(
+    kme: pd.DataFrame | pd.Series, labels: pd.Series, unassigned: Any
+) -> pd.Series:
+    """Return the kME of each feature with its own module (NaN in no module).
+
+    *kme* is the module membership (features x modules, one column per module)
+    or the own kME of each feature.
+    """
+    if isinstance(kme, pd.DataFrame):
+        own = pd.Series(
+            [
+                kme.at[name, module] if name in kme.index and module in kme.columns else np.nan
+                for name, module in labels.items()
+            ],
+            index=labels.index,
+            dtype=float,
+        )
+    else:
+        own = pd.Series(kme, dtype=float).reindex(labels.index)
+    own[labels == unassigned] = np.nan
+    return own
+
+
+def _align_signs(
+    align: pd.DataFrame | pd.Series,
+    labels: pd.Series | None,
+    order_names: list[Any],
+    unassigned: Any,
+) -> NDArray:
+    """Return +1 or -1 for each feature in the display order: the sign of its own kME.
+
+    A feature in no module, or without a kME, keeps its direction (+1).
+    """
+    if labels is None:
+        if isinstance(align, pd.DataFrame):
+            raise ValueError("align= with a kME table needs cluster_labels.")
+        labels = pd.Series(np.nan, index=order_names, dtype=object)
+    own = _own_module_kme(align, labels.reindex(order_names), unassigned)
+    signs: NDArray = np.where(own.to_numpy() < 0, -1.0, 1.0)
+    return signs
 
 
 def _lower_values(
@@ -723,15 +781,22 @@ def plot_clustered_heatmap(
         panel_values[:, positions] = corr_panel.data.reindex(
             index=order_names, columns=[columns[i] for i in positions]
         ).to_numpy(dtype=float)
+        if corr_panel.align is not None:
+            signs = _align_signs(corr_panel.align, labels_series, order_names, unassigned_label)
+            panel_values *= signs[:, None]
         panel_cmap = plt.get_cmap(corr_panel.cmap).copy()
         panel_cmap.set_bad(NO_VALUE_COLOR)
     group_titles = hl.place_titles(group_spans, cell, -(hl.PANEL_GAP - 0.5))
     panel_names = [str(name) for name in columns if name is not None]
+    heights = []
+    for bar in bars:
+        track = bar.data.reindex(order_names).to_numpy(dtype=float)
+        if bar.align is not None:
+            track = track * _align_signs(bar.align, labels_series, order_names, unassigned_label)
+        heights.append(track)
     scales = [
-        hl.track_scale(
-            bar.data.reindex(order_names).to_numpy(dtype=float), bar.symmetric, bar.reference
-        )
-        for bar in bars
+        hl.track_scale(track, bar.symmetric, bar.reference)
+        for bar, track in zip(bars, heights, strict=True)
     ]
     track_titles = [bar.title or f"bar {index + 1}" for index, bar in enumerate(bars)]
     strip_titles = [strip.title or f"strip {index + 1}" for index, strip in enumerate(strips)]
@@ -761,9 +826,10 @@ def plot_clustered_heatmap(
                     panel_values[:, [i for i, c in enumerate(columns) if c is not None]]
                 ).any()
             )
+            aligned = corr_panel.align is not None and corr_panel.label == "Correlation"
             blocks.append(
                 hl.colorbar_block(
-                    corr_panel.label,
+                    "Aligned correlation" if aligned else corr_panel.label,
                     panel_cmap,
                     corr_panel.vmin,
                     corr_panel.vmax,
@@ -901,14 +967,15 @@ def plot_clustered_heatmap(
 
     # 8. The bottom tracks: tick text left of the track, titles on the title line.
     bar_axes: list[Axes] = []
-    for index, (bar, (limits, ticks, tick_text)) in enumerate(zip(bars, scales, strict=True)):
+    for index, (bar, track, (limits, ticks, tick_text)) in enumerate(
+        zip(bars, heights, scales, strict=True)
+    ):
         ax = axes(f"track{index}")
-        heights = bar.data.reindex(order_names).to_numpy(dtype=float)
         if bar.color == "by_module" and module_map is not None and ordered_labels is not None:
             bar_color: Any = [module_map.get(label, "lightgrey") for label in ordered_labels]
         else:
             bar_color = bar.color if bar.color != "by_module" else _DEFAULT_BAR_COLOR
-        ax.bar(np.arange(n), heights, width=1.0, color=bar_color, linewidth=0)
+        ax.bar(np.arange(n), track, width=1.0, color=bar_color, linewidth=0)
         ax.set_xlim(-0.5, n - 0.5)
         ax.set_ylim(*limits)
         references = [] if bar.reference is None else [bar.reference]

@@ -1,115 +1,110 @@
 # Clustered Heatmap
 
-`plot_clustered_heatmap` renders a feature-by-feature **similarity heatmap**
-ordered by hierarchical clustering, with an aligned left dendrogram, a
-per-feature cluster colour strip, optional **categorical annotation strips**
-above it, optional **numeric annotation bars** below it, and an optional
-**correlation panel** to its right. It is deliberately generic — bring your own
-similarity matrix and, optionally, a cluster assignment, linkage, ordering, and
-annotation tracks — so it works for a WGCNA TOM or any other symmetric
-similarity.
+`plot_clustered_heatmap` draws a feature-by-feature **similarity heatmap** in the
+order of a hierarchical clustering, with the tree and a module strip on the left,
+optional **categorical strips** above, optional **numeric tracks** below, and an
+optional **correlation panel** on the right. It is generic: bring any symmetric
+matrix and, optionally, a module assignment, a linkage, an order and the
+annotation tracks.
 
-The figure has a memorable, fixed grammar — **each side answers a question**:
-the **left** is *who?* (dendrogram + module strip), the **top** is *what kind?*
-(categorical strips), the **bottom** is *how much?* (numeric bars), the
-**right** is *related to what?* (feature × clinical correlations), and the
-**centre** is the similarity itself.
+Each side answers a question: the **left** is *who?* (tree and module strip), the
+**top** is *what kind?* (categorical strips), the **bottom** is *how much?*
+(numeric tracks), the **right** is *related to what?* (correlations with clinical
+variables), and the **centre** is the similarity itself.
+
+![Clustered heatmap of 200 synthetic features](../assets/figures/clustered_heatmap.png)
+
+## What the heatmap shows
+
+Show the sign only when the method uses it:
+
+- The method ignores the sign (an unsigned WGCNA network, or a module reducer
+  with `similarity="absolute"`): show `|r|`. A matrix without negative values gets
+  the sequential "lime glow" scale from 0 to 1.
+- The method uses the sign (a signed or signed hybrid network, or
+  `similarity="signed"` or `"positive"`): show `r`. A matrix with a negative value
+  gets the diverging scale from -1 to 1 (azure to hot pink, with a black middle).
+
+The scale follows the matrix, so a matrix that you bring works the same way.
+Values beyond the limits widen them; `cmap`, `vmin` and `vmax` set them yourself.
+A missing value (for example a pair without enough samples) gets the "No value"
+colour, white, not the colour of 0. The topological overlap (TOM) and the
+adjacency of WGCNA are expert displays: their values have no plain meaning.
 
 ## From a fitted reducer
 
-Any reducer that produces [reduction artifacts](../reducers/index.md#reduction-artifacts)
-feeds the heatmap directly:
+The reducer supplies the tree, the modules and the order; the data supply the
+correlation between the features:
 
 ```python
-from eigenradiomics import WGCNAReducer, plot_clustered_heatmap
+from eigenradiomics import HierarchicalModuleReducer, plot_clustered_heatmap
 
-reducer = WGCNAReducer(soft_power="auto", min_module_size=20, store_tom=True).fit(X)
+reducer = HierarchicalModuleReducer(cut="dynamic", similarity="absolute").fit(X)
+artifacts = reducer.get_reduction_artifacts()
+names = list(artifacts.feature_names)
+
 fig = plot_clustered_heatmap(
-    reducer.get_reduction_artifacts(),   # similarity (TOM), linkage, cluster labels, order
-    cmap="magma",
-    vmin=0.0,
-    vmax=1.0,
-    below_cutoff_color="#050505",
-    colorbar_label="Topological overlap",
+    X[names].corr(method="spearman").abs(),   # |r|: the method ignores the sign
+    linkage=artifacts.linkage,
+    cluster_labels=artifacts.cluster_labels,
+    colorbar_label="|Spearman r| between features",
+    path="figure_2.pdf",
 )
-fig.savefig("wgcna_tom.png", dpi=150)
 ```
 
-![WGCNA TOM heatmap with dendrogram and module colour strip](../assets/figures/clustered_heatmap.png)
-
-`store_tom=True` is required so the TOM similarity is available in the artifacts.
+A `ReductionArtifacts` with a similarity matrix (`WGCNAReducer(store_tom=True)`
+or `store_similarity=True`) can go in directly: `plot_clustered_heatmap(artifacts)`.
 
 ## Bring your own inputs
 
-You don't need a reducer — pass any symmetric matrix and, optionally, a
-per-feature cluster assignment, a SciPy linkage, and/or an explicit order:
+Pass any symmetric matrix and, optionally, the module of each feature, a SciPy
+linkage, or an order:
 
 ```python
 from scipy.cluster.hierarchy import linkage
 from scipy.spatial.distance import squareform
-from eigenradiomics import plot_clustered_heatmap
 
-# `sim` is an (n, n) DataFrame of |correlation|, TOM, kernel similarity, ...
 z = linkage(squareform(1 - sim.to_numpy(), checks=False), method="average")
-
-fig = plot_clustered_heatmap(
-    sim,
-    linkage=z,                # left dendrogram + leaf ordering
-    cluster_labels=labels,    # per-feature module/cluster -> left colour strip
-)
+fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels)
 ```
 
-If you omit `linkage`, rows are ordered by `cluster_labels` (or left as given);
-omit `cluster_labels` and the colour strip is dropped.
+Without `linkage`, the rows follow `cluster_labels` (or the given order); without
+`cluster_labels`, there is no module strip, and the tree is grey.
 
-## Signed correlation matrices
+## Two matrices in one heatmap
 
-A signed matrix (for example Spearman r with `cmap="RdBu_r", vmin=-1, vmax=1`)
-has two display options:
-
-- `lower=` draws a second square matrix of the same features below the
-  diagonal, for example the correlations of the change, with the main matrix
-  above it. `upper_label` and `lower_label` name the two halves.
-- `flip=` takes a sign (+1 or -1) for each feature, for example the sign of its
-  kME. It multiplies the rows and the columns by these signs, so each module
-  block shows one sign. A black mark in a thin column left of the heatmap marks
-  each flipped feature. NaN and 0 keep the sign. The right panel and the bottom
-  bars keep their own signs.
+`lower=` draws a second matrix of the same features below the diagonal, for
+example the correlations at follow-up; the first matrix fills the diagonal and the
+part above it. The heatmap has no text: a "Heatmap halves" block in the legend
+names the two halves.
 
 ```python
 fig = plot_clustered_heatmap(
-    corr_baseline,                       # above the diagonal
-    lower=corr_change,                   # below the diagonal
-    upper_label="Baseline", lower_label="Change",
-    flip=np.sign(kme_own_module),        # one sign in each module block
+    corr_baseline.abs(),
+    lower=corr_follow_up.abs(),
+    upper_label="Baseline", lower_label="Follow-up",
     linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
-    cmap="RdBu_r", vmin=-1, vmax=1,
 )
 ```
 
-## Top annotation strips
+## Top strips
 
-Pass up to a few categorical strips via `top`. Each is a per-feature `pandas`
-Series (its name becomes the strip title), or a `Strip` for explicit control of
-the title and colours. Each strip gets the package's eight-colour
-**`EIGEN_VIBRANT`** palette (override with `colors=`) and a titled block in the
-stacked right-edge legend:
+Pass categorical strips with `top`: a pandas Series (its name is the title) or a
+`Strip` for an explicit title and colours. IBSI family groups get their family
+colours (Intensity orchid, Shape or Morphology chartreuse, Texture mint). Up to
+three other categories get the same three light colours; more categories get
+further light colours that stay apart from the module colours. Above five
+categories, a warning says that colour alone no longer separates them.
 
 ```python
-from eigenradiomics import plot_clustered_heatmap, Strip
+from eigenradiomics import Strip
 
 fig = plot_clustered_heatmap(
-    reducer.get_reduction_artifacts(),
-    top=[
-        family,                                   # a named Series -> auto Strip
-        Strip(region, title="Region",            # explicit control
-              colors={"total": "#0072B2", "calcium": "#D55E00"}),
-    ],
+    sim, linkage=z, cluster_labels=labels,
+    top=[family_group,                                   # a named Series
+         Strip(region, title="Region", colors={"total": "#0072B2", "calcium": "#D55E00"})],
 )
 ```
-
-The cluster (module) strip on the left also gets a "Module" legend. Set
-`show_legend=False` to drop the legend column.
 
 ## Module composition
 
@@ -122,7 +117,6 @@ default colours are the colour-blind-safe Okabe-Ito colours:
 ```python
 from eigenradiomics import plot_module_composition
 
-artifacts = reducer.get_reduction_artifacts()
 families = catalog.frame.set_index("feature")["family"]
 fig = plot_module_composition(artifacts.cluster_labels, families.rename("Family"))
 ```
@@ -130,177 +124,137 @@ fig = plot_module_composition(artifacts.cluster_labels, families.rename("Family"
 Pass `ax=` to draw the panel into an axes of your own figure, `shares=False` for
 numbers of features, and `show_unassigned=False` to leave out the unassigned bar.
 
-## Bottom annotation bars
+## Bottom tracks
 
-Pass numeric per-feature tracks via `bottom` — a `pandas` Series (its name
-becomes the track title) or a `Bar` for explicit control. Each bar is aligned to
-the heatmap columns; by default bars are **coloured by module** (matching the
-left cluster strip), and you can draw a dashed `reference` line (e.g. the
-significance threshold −log10(0.05)). The shared feature tick labels move to the
-bottom-most bar:
+Pass numeric tracks with `bottom`: a pandas Series or a `Bar`. By default, each
+bar has the colour of its feature's module, and `reference` draws a dashed line.
+The tick numbers are measured, so a track of any value range fits, and a title can
+have more than one line.
+
+A `FeatureAssociationResult` makes the two recommended tracks: the unsigned
+`-log10 p` with the FDR cut, next to the aligned effect. The aligned effect is
+`coef * sign(kME)`, the effect in the direction of the feature's module, so it
+shows the direction; a signed `-log10 p` would mix the directions inside a module.
 
 ```python
-import numpy as np
-from eigenradiomics import plot_clustered_heatmap, Bar
+from eigenradiomics import compute_module_membership
 
+kme = compute_module_membership(X[names], reducer=reducer)
 fig = plot_clustered_heatmap(
-    reducer.get_reduction_artifacts(),
+    X[names].corr(method="spearman").abs(),
+    linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
     bottom=[
-        neglog_p,                                       # a named Series -> auto Bar
-        Bar(effect_size, title="Effect", color="0.3"), # explicit title / fixed colour
-        Bar(neglog_p, title="-log10 p",
-            reference=float(-np.log10(0.05))),          # dashed significance line
+        result.bar("Adjusted", title="−log10 p"),                      # with the FDR cut
+        result.bar("Adjusted", value="coef", align=kme, title="Aligned\neffect (SD)"),
     ],
 )
 ```
 
-Set `color="by_module"` (the default) to tint each bar by its feature's module,
-or pass any Matplotlib colour to use a single fixed colour for the whole track.
-
-`Bar(..., symmetric=True)` draws a signed track: the y axis is symmetric about a
-zero line, and the `reference` line is drawn on both sides. A signed Manhattan
-track shows `sign(effect) * -log10 p` with the FDR cut; a
-`FeatureAssociationResult` makes it in one call:
-
-```python
-signed = result.bar("Adjusted", value="signed_neg_log10_p", reference="fdr", symmetric=True)
-fig = plot_clustered_heatmap(artifacts, bottom=[signed])
-```
-
-`reference="fdr"` is the `-log10` of the largest p-value with an FDR below
-`alpha` (default 0.05); with no such feature, there is no line.
+`Bar(..., symmetric=True)` draws a signed track: a y axis symmetric about a zero
+line, and the reference line on both sides.
 
 ## Right correlation panel
 
-Pass a features × variables correlation matrix via `right` to add a panel on the
-right — typically *features vs clinical variables* — with its own **diverging**
-colourbar (`RdBu_r`, centred at 0). Each row aligns with the heatmap's features;
-the columns are the variables.
-
-`compute_clinical_correlations` sources this matrix for you. Clinical variables
-are mixed types, so each is numerically encoded (`encode_clinical_series`:
-numeric → binary/ordinal tokens → alphabetical ordinal) and then correlated by
-rank (Spearman by default):
+Pass a features x variables matrix with `right`, typically the correlations of the
+features with clinical variables from `compute_clinical_correlations`. Clinical
+variables are mixed types, so each one is encoded as a number and then correlated
+by rank (Spearman by default):
 
 ```python
-from eigenradiomics import compute_clinical_correlations, plot_clustered_heatmap
+from eigenradiomics import CorrPanel, compute_clinical_correlations
 
-corr = compute_clinical_correlations(
-    X,                                  # samples × features (or a RadiomicsDataset)
-    clinical,                           # samples × variables (str/binary/continuous)
-    method="spearman",
-    min_pairs=20,                       # drop variables with too few / no-variance values
-)
-fig = plot_clustered_heatmap(reducer.get_reduction_artifacts(), right=corr)
-```
-
-With a `RadiomicsDataset`, name the metadata columns to pull directly from it:
-
-```python
-corr = compute_clinical_correlations(dataset, ["age", "ldl", "sex", "stage"])
-```
-
-For explicit control of the colourmap, limits, or colourbar label, wrap it in a
-`CorrPanel`:
-
-```python
-from eigenradiomics import CorrPanel
-
-fig = plot_clustered_heatmap(
-    artifacts,
-    right=CorrPanel(corr, cmap="RdBu_r", vmin=-1, vmax=1, label="Spearman r"),
-)
-```
-
-To group the columns and mark the significant cells, get the p-values and the
-Benjamini-Hochberg FDR (over the whole table) with `return_p=True`. Each group
-gets a gap and a title, and a dot marks each cell with an FDR below `alpha`:
-
-```python
-result = compute_clinical_correlations(X, clinical, min_pairs=20, return_p=True)
+corr = compute_clinical_correlations(X, clinical, min_pairs=20)
 panel = CorrPanel(
-    result["r"],
-    groups={"Clinical": ["age", "ldl", "sex"], "Volumes": ["plaque_volume"]},
-    fdr=result["p_fdr"],
-    alpha=0.05,
+    corr,
+    groups={"Clinical": ["age", "sex", "ldl"], "Volumes": ["plaque_volume"]},
+    align=kme,                       # each row in its module's direction
+    label="Aligned Spearman r",
 )
-fig = plot_clustered_heatmap(artifacts, right=panel)
+fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels, right=panel)
 ```
 
-## Accessibility
+- `groups` puts the columns in titled groups with an empty column between them.
+  Any number of groups works, also none or groups of one variable. A long title
+  wraps or moves, so that titles never overlap or leave the figure.
+- `align` turns each row to its module's direction: r times the sign of the
+  feature's kME with its own module. Features in no module keep their own
+  direction. In an unsigned network, a module then shows one main colour.
+- Each variable takes 3 mm. When the panel would take more than 35% of the page,
+  the columns get narrower (down to 2.4 mm), and a warning says when that is not
+  enough.
 
-The continuous colour maps are chosen to stay legible for colourblind readers
-and in greyscale:
+## The page and the legend band
 
-- **Similarity (`magma`)** — a perceptually-uniform sequential map whose
-  luminance increases monotonically, so magnitude reads correctly even in
-  greyscale.
-- **Correlation (`RdBu_r`)** — a diverging map centred on a near-neutral grey at
-  zero, using red↔blue (not red↔green); the two ends remain clearly separable
-  under deuteranopia, so the *sign* of a correlation is never lost.
-- **Categories (modules / strips)** — the package's eight-colour
-  **`EIGEN_VIBRANT`** palette (indigo, rose, teal, amber, emerald, sky blue,
-  violet, slate). This palette is not a published colourblind-safe set. For a
-  colourblind-safe set, pass explicit `colors=` / `cluster_colors=`, for example
-  the Okabe-Ito colours.
-- **WGCNA modules** — module labels that are all R WGCNA colours (the
-  `WGCNAReducer` modules, such as turquoise and blue) get these colours, so each
-  name matches its colour. These colours are not colourblind-safe either; pass
-  `cluster_colors=` for another set.
+Every part has a fixed place in millimetres, and all text is 7 pt (the title 8 pt)
+on every page. The heatmap is square; the tree takes 14% of its side, a bottom
+track 11% (10 to 16 mm). All row titles end on one vertical line. Feature names
+(up to 40 features, when the rows are at least 7 pt high) stand right of the
+heatmap and under the last track.
 
-Two compact colourbars sit in the bottom corners (similarity bottom-left,
-correlation bottom-right) to keep the central matrix uncluttered.
+`page=` sets the page:
 
-!!! warning "Beyond eight categories"
-    With more than eight categories a strip falls back to Matplotlib's `tab20`,
-    which is **not** colourblind-safe, and a warning says so. Prefer ≤ 8
-    categories, or pass explicit `colors=` / `cluster_colors=`, for example from
-    `eigenradiomics.plotting.OKABE_ITO`.
+| `page` | Width | Height |
+|--------|-------|--------|
+| `"full"` (default) | 180 mm | at most 170 mm |
+| `"a4-text"` | 160 mm | at most 240 mm |
+| `"one-and-half"` | 120 mm | at most 170 mm |
+| `"a5-landscape"` | 210 mm | 148 mm (a fixed page) |
+| a number | that width | no limit |
+| `(width, height)` | that width | that height (a fixed page) |
+
+Above the height limit, the heatmap gets smaller and the parts are centred across
+the width. A saved file has exactly the page size, so the text sizes stay true in
+print. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
+190 mm, Radiology 178 mm).
+
+All legends sit in one band at the bottom, from the left edge of the tree to the
+right edge of the plots: the heatmap scale, the heatmap halves, the modules, each
+top strip and the panel scale. The blocks of a row spread over the full width and
+wrap to a new row on a narrow page; a lone panel scale stands under the panel. The
+Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
+in R order) with the unassigned label last, and more than 12 entries end with
+"+ k more".
+
+## Colours
+
+- **Modules**: without `cluster_colors`, the modules get `module_palette` colours,
+  from the largest module: the brand purple and magenta first, then colours that
+  stay apart for normal vision and the three colour-vision deficiencies, and away
+  from the heatmap colours. Above 12 modules, a warning says that colour alone no
+  longer separates them. Module names that are all R WGCNA colours (the
+  `WGCNAReducer` modules) keep their R colours, so that each name matches its
+  colour. The unassigned features are light grey.
+- **Tree**: a branch whose features are all in one module takes a darker line
+  version of the module colour; branches that join modules are grey, and branches
+  of unassigned features light grey.
+- **Scales**: `SEQUENTIAL_CMAP` and `DIVERGING_CMAP` (also as colour lists,
+  `SEQUENTIAL_COLORS` and `DIVERGING_COLORS`) are public in
+  `eigenradiomics.plotting`, for other figures in the same style.
 
 ## Module edges and names
 
-`show_module_edges=True` draws thin lines at the module edges across the
-heatmap, the strips, the bottom tracks and the right panel, so a reader can
-follow a module from one panel to the next. `show_module_names=True` writes
-each module name at the centre of its longest run on the module strip (in white
-or black, for contrast), when the name fits there; the unassigned label gets no
-name.
-
-```python
-fig = plot_clustered_heatmap(artifacts, show_module_edges=True, show_module_names=True)
-```
-
-## Final size for a journal
-
-`width_mm=` draws the figure at its final width, for example 180 mm for a
-full-width figure. The heatmap is square, all text is 7 pt or more, the
-dendrogram lines are thin enough for many features, and a saved file has exactly
-this width (it is not cropped), so the text sizes stay true in print:
-
-```python
-fig = plot_clustered_heatmap(artifacts, right=panel, bottom=[signed], width_mm=180,
-                             path="figure_2.pdf")
-```
-
-In every mode, the grid starts right below the title, and the colourbars are
-compact.
+`show_module_edges=True` draws thin lines at the module edges across the heatmap,
+the strips, the tracks and the panel (up to 12 modules), so that a reader can
+follow a module from one part to the next. On dark cells the lines are white.
+`show_module_names=True` writes each module name at the centre of its longest run
+on the module strip, when the name fits there.
 
 ## Key options
 
 | Argument | Purpose |
 |----------|---------|
-| `similarity` | symmetric matrix / DataFrame, or a `ReductionArtifacts` |
-| `cluster_labels` | per-feature label → colour strip and default ordering |
-| `linkage` | SciPy linkage → dendrogram and leaf ordering |
-| `order` | explicit feature ordering (overrides the linkage leaves) |
-| `cluster_colors` | `{label: colour}` (otherwise the R colours of WGCNA module names, else the `EIGEN_VIBRANT` palette) |
-| `unassigned_label` | the label of the features in no module (default `"grey"`); the Module legend lists the modules from the largest to the smallest, and this label last |
-| `top` | categorical strips above the heatmap (Series or `Strip`) |
-| `bottom` | numeric bars below the heatmap (Series or `Bar`) |
-| `right` | feature × variable correlation panel (DataFrame or `CorrPanel`) |
-| `width_mm` | final width in mm: square heatmap, text of 7 pt or more, no cropping on save |
-| `cmap`, `vmin`, `vmax`, `below_cutoff_color` | similarity colour scaling |
-| `show_dendrogram`, `show_cluster_strip`, `show_legend` | toggle the side panels / legend |
-| `labels` | `"auto"`, an explicit list, or `None` |
+| `similarity` | symmetric matrix or DataFrame, or a `ReductionArtifacts` |
+| `cluster_labels` | the module of each feature: module strip, tree colours and order |
+| `linkage` | SciPy linkage: the tree and the leaf order |
+| `order` | an explicit feature order (instead of the linkage leaves) |
+| `cluster_colors` | `{module: colour}` (otherwise R colours for R names, else `module_palette`) |
+| `unassigned_label` | the label of the features in no module (default `"grey"`) |
+| `top`, `bottom`, `right` | categorical strips, numeric tracks, correlation panel |
+| `lower`, `upper_label`, `lower_label` | a second matrix below the diagonal, and the names of the halves |
+| `cmap`, `vmin`, `vmax`, `below_cutoff_color` | the heatmap scale (by default from the sign of the matrix) |
+| `page` | the page size (default `"full"`, 180 mm wide) |
+| `show_dendrogram`, `show_cluster_strip`, `show_legend` | draw the tree, the module strip and the legend band |
+| `show_module_edges`, `show_module_names` | module edge lines and names on the strip |
+| `labels` | `"auto"`, a list of names, or `None` |
 
 See the [API reference](../api/plotting.md) for the full signature.

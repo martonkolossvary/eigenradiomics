@@ -51,7 +51,7 @@ flowchart LR
 
 ## Figures
 
-- The continuous maps are **colourblind-safe and greyscale-legible** (`magma` for similarity, `RdBu_r` for correlation). Categorical strips, module strips, and volcano points use the package's eight-colour `EIGEN_VIBRANT` palette. This palette is not a published colourblind-safe set. For a colourblind-safe set, pass explicit colours (for example, the Okabe-Ito colours). Beyond **eight** categorical levels the palette changes to `tab20`, which is **not** safe. See the [Clustered Heatmap](clustered_heatmap.md#accessibility) guide.
+- In the clustered heatmap, the sequential scale (`|r|`) rises in lightness in even steps, and the two arms of the diverging scale (`r`) have the same lightness at each step. The module colours come from `module_palette`, which keeps them apart for normal vision and the three colour-vision deficiencies; above 12 modules, colour alone no longer separates them, and the tree and the module strip carry the identity. Volcano points use the package's eight-colour `EIGEN_VIBRANT` palette, which is not a published colourblind-safe set; beyond **eight** levels it changes to `tab20`, which is **not** safe. Pass explicit colours (for example, the Okabe-Ito colours) when that matters. See the [Clustered Heatmap](clustered_heatmap.md#colours) guide.
 
 ## Performance
 

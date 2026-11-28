@@ -134,10 +134,10 @@ corr = compute_clinical_correlations(
 
 ## 7. The cornerstone heatmap
 
-Everything converges here. The reducer's artifacts supply the similarity,
-dendrogram, modules, and ordering; the catalog supplies the family strip; QC
-supplies the reproducibility bar; and the clinical correlations supply the right
-panel.
+Everything converges here. The reducer's artifacts supply the tree, the modules
+and the order; the data supply the correlation between the features; the catalog
+supplies the family strip; QC supplies the reproducibility bar; and the clinical
+correlations supply the right panel.
 
 ```python
 from eigenradiomics import Bar, plot_clustered_heatmap
@@ -147,12 +147,13 @@ families = catalog.frame.set_index("feature")["family_group"].reindex(names)
 families.name = "Family"
 
 fig = plot_clustered_heatmap(
-    artifacts,                                              # similarity · linkage · modules
+    X[names].corr(),                                        # r: the network uses the sign
+    linkage=artifacts.linkage,                              # tree and order
+    cluster_labels=artifacts.cluster_labels,                # modules
     top=[families],                                         # catalog family-group strip
     bottom=[Bar(icc.reindex(names), title="ICC", reference=0.80)],  # reproducibility
     right=corr,                                             # feature × clinical correlations
-    cmap="magma", vmin=0.0, vmax=1.0, below_cutoff_color="#050505",
-    colorbar_label="Topological overlap",
+    colorbar_label="Pearson r between features",
 )
 ```
 

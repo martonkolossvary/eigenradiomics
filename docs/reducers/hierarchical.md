@@ -72,7 +72,10 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 - `compute_module_membership(X, reducer=reducer)` gives the correlation of each
   feature with each module score (k_ME).
 - With `store_similarity=True`, `plot_clustered_heatmap(reducer.get_reduction_artifacts())`
-  draws the similarity heatmap with the tree.
+  draws the similarity heatmap with the tree. With `similarity="absolute"` this is `|r|`;
+  for `"signed"` or `"positive"`, pass the correlation `r` with the linkage and the
+  labels of the artifacts, so that the heatmap shows the sign (see
+  [What the heatmap shows](../user_guide/clustered_heatmap.md#what-the-heatmap-shows)).
 
 ---
 

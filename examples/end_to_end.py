@@ -188,15 +188,16 @@ def main() -> None:
     families = catalog.frame.set_index("feature")["family_group"].reindex(names)
     families.name = "Family"
     fig = plot_clustered_heatmap(
-        artifacts,                                   # TOM similarity, linkage, modules, order
+        X[names].corr(),                             # r: the signed hybrid network uses the sign
+        linkage=artifacts.linkage,                   # tree and order of the modules
+        cluster_labels=artifacts.cluster_labels,
         top=[families],                              # catalog family-group strip
         bottom=[Bar(icc.reindex(names), title="ICC", reference=0.80)],  # reproducibility
         right=corr,                                  # feature x clinical correlations
-        cmap="magma", vmin=0.0, vmax=1.0, below_cutoff_color="#050505",
-        colorbar_label="Topological overlap",
+        colorbar_label="Pearson r between features",
         title="End-to-end: WGCNA modules, reproducibility & clinical links",
     )
-    fig.savefig(OUT / "03_cornerstone_heatmap.png", dpi=150, bbox_inches="tight")
+    fig.savefig(OUT / "03_cornerstone_heatmap.png", dpi=150)  # the page size: 180 mm wide
     print(f"7. visualize: cornerstone heatmap written to {OUT / '03_cornerstone_heatmap.png'}")
 
     # ----------------------------------------------------------------------

@@ -224,15 +224,20 @@ The per-feature statistics that drive the volcano also annotate the
 [cornerstone heatmap](clustered_heatmap.md) and export to Excel:
 
 ```python
-import numpy as np
-from eigenradiomics import plot_clustered_heatmap
+from eigenradiomics import compute_module_membership, plot_clustered_heatmap
 
-# a -log10(p) bottom track for the clustered heatmap
-bar = result.bar(tier="Adjusted", value="neg_log10_p", reference=-np.log10(0.05))
-plot_clustered_heatmap(artifacts, bottom=[bar])
+# -log10 p with the FDR cut (reference="auto", the default), and the aligned effect:
+# coef * sign(kME), the effect in the direction of the feature's module
+kme = compute_module_membership(X[names], reducer=reducer)
+tracks = [
+    result.bar("Adjusted", title="−log10 p"),
+    result.bar("Adjusted", value="coef", align=kme, title="Aligned\neffect (SD)"),
+]
+plot_clustered_heatmap(X[names].corr(method="spearman").abs(), linkage=artifacts.linkage,
+                       cluster_labels=artifacts.cluster_labels, bottom=tracks)
 
 # a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides
-signed = result.bar("Adjusted", value="signed_neg_log10_p", reference="fdr", symmetric=True)
+signed = result.bar("Adjusted", value="signed_neg_log10_p", symmetric=True)
 
 # a feature × tier effect matrix for the right correlation panel
 panel = result.matrix(value="log2_effect")
@@ -240,5 +245,9 @@ panel = result.matrix(value="log2_effect")
 # a styled workbook (all results + a top-hits sheet)
 result.to_excel("feature_models.xlsx")
 ```
+
+The unsigned `-log10 p` next to the aligned effect is the recommended pair: the
+aligned effect shows the direction, and a signed `-log10 p` mixes the directions
+inside a module.
 
 See the [API reference](../api/feature_models.md) for the full signatures.

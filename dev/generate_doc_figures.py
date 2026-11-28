@@ -22,13 +22,16 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from eigenradiomics import (  # noqa: E402
-    Bar,
+    CorrPanel,
     FeatureCatalog,
+    HierarchicalModuleReducer,
     RadiomicsPrepTransformer,
+    Strip,
     WGCNAReducer,
     compute_batch_effects,
     compute_clinical_correlations,
     compute_feature_associations,
+    compute_module_membership,
     compute_reproducibility,
     plot_batch_effects,
     plot_clustered_heatmap,
@@ -140,47 +143,60 @@ def preprocessing_figure() -> None:
 
 
 def clustered_heatmap_figure() -> None:
-    """Cornerstone heatmap: WGCNA TOM + top family strip, bottom bar, and clinical panel."""
+    """The heatmap figure: |r| modules, two halves, two tracks and an aligned panel."""
     matrix = _wgcna_matrix()
+    signs = RNG.choice([-1.0, 1.0], matrix.shape[1])  # a module holds features of both signs
     cols = [f"original__feat_{i}" for i in range(matrix.shape[1])]
     samples = [f"S{i}" for i in range(matrix.shape[0])]
-    X = pd.DataFrame(matrix, columns=cols, index=samples)
+    X = pd.DataFrame(matrix * signs, columns=cols, index=samples)
+    follow_up = X + RNG.normal(0.0, 0.6, X.shape)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        reducer = WGCNAReducer(soft_power="auto", min_module_size=20, store_tom=True, verbose=0)
-        reducer.fit(X)
+        warnings.simplefilter("ignore")  # the noise features are grey
+        reducer = HierarchicalModuleReducer(
+            cut="dynamic", correlation_method="pearson", similarity="absolute", min_module_size=20
+        ).fit(X)
     artifacts = reducer.get_reduction_artifacts()
     names = list(artifacts.feature_names)
+    kme = compute_module_membership(X[names], reducer=reducer, method="pearson")
     families = ["Intensity", "Texture", "Morphology"]
-    family = pd.Series([families[i % 3] for i in range(len(names))], index=names, name="Family")
-    # A synthetic per-feature -log10 p-value, larger inside the real signal blocks.
-    signal = np.r_[np.abs(RNG.normal(2.5, 0.8, 190)), np.abs(RNG.normal(0.4, 0.3, 10))]
-    neglogp = pd.Series(signal[: len(names)], index=names, name="-log10 p")
-    # Clinical variables tied to specific correlated blocks (+ a categorical, a stage).
+    family = pd.Series([families[i % 3] for i in range(len(names))], index=names)
+    signal = matrix[:, :38].mean(axis=1) + RNG.normal(0, 0.8, len(samples))
+    outcome = pd.Series(signal, index=samples)
+    result = compute_feature_associations(X[names], outcome)
     clinical = pd.DataFrame(
         {
-            "Biomarker A": matrix[:, :38].mean(axis=1) + RNG.normal(0, 0.4, matrix.shape[0]),
-            "Biomarker B": matrix[:, 38:76].mean(axis=1) + RNG.normal(0, 0.4, matrix.shape[0]),
-            "Outcome": matrix[:, 76:114].mean(axis=1) + RNG.normal(0, 0.6, matrix.shape[0]),
-            "Sex": RNG.choice(["male", "female"], matrix.shape[0]),
-            "Stage": RNG.choice(["I", "II", "III", "IV"], matrix.shape[0]),
+            "Biomarker A": matrix[:, :38].mean(axis=1) + RNG.normal(0, 0.4, len(samples)),
+            "Biomarker B": matrix[:, 38:76].mean(axis=1) + RNG.normal(0, 0.4, len(samples)),
+            "Age": RNG.normal(60, 9, len(samples)),
+            "Sex": RNG.choice(["male", "female"], len(samples)),
+            "Score change": matrix[:, 76:114].mean(axis=1) + RNG.normal(0, 0.6, len(samples)),
         },
         index=samples,
     )
-    corr = compute_clinical_correlations(X, clinical, method="spearman", min_pairs=20)
+    corr = compute_clinical_correlations(X[names], clinical, min_pairs=20)
+    groups = {"Biomarkers": ["Biomarker A", "Biomarker B"], "Clinical": ["Age", "Sex"],
+              "Change": ["Score change"]}  # fmt: skip
     fig = plot_clustered_heatmap(
-        artifacts,
-        top=[family],
-        bottom=[Bar(neglogp, title="-log10 p", reference=float(-np.log10(0.05)))],
-        right=corr,
-        cmap="magma",
-        vmin=0.0,
-        vmax=1.0,
-        below_cutoff_color="#050505",
-        colorbar_label="Topological overlap",
-        title="WGCNA TOM heatmap",
+        X[names].corr().abs(),  # |r|: similarity="absolute" ignores the sign
+        linkage=artifacts.linkage,
+        cluster_labels=artifacts.cluster_labels,
+        lower=follow_up[names].corr().abs(),
+        upper_label="Baseline",
+        lower_label="Follow-up",
+        top=[Strip(family, title="Family group")],
+        bottom=[
+            result.bar(title="\u2212log10 p"),  # with the FDR cut
+            result.bar(value="coef", align=kme, title="Aligned\neffect (SD)"),
+        ],
+        right=CorrPanel(corr, groups=groups, align=kme, label="Aligned Spearman r"),
+        colorbar_label="|Pearson r| between features",
+        show_module_edges=True,
+        title="200 synthetic features, modules of |r|",
     )
-    _save(fig, "clustered_heatmap.png")
+    path = FIG_DIR / "clustered_heatmap.png"
+    fig.savefig(path, dpi=150)  # the page size: no cropping
+    plt.close(fig)
+    print(f"wrote {path.relative_to(FIG_DIR.parent.parent.parent)}")
 
 
 def volcano_figure() -> None:

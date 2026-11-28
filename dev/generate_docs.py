@@ -123,6 +123,15 @@ def summarize_build() -> tuple[bool, str, str]:
     return result.returncode == 0, summary, output
 
 
+def without_local_paths(text: str) -> str:
+    """Replace the project path with "." and the home folder with "~".
+
+    The tool outputs (for example the ruff JSON) name files by absolute path, and
+    the page is public, so it must not show the local folders.
+    """
+    return text.replace(str(PROJECT_ROOT), ".").replace(str(Path.home()), "~")
+
+
 def format_status(ok: bool, detail: str) -> str:
     icon = "✅" if ok else "❌"
     word = "Pass" if ok else "Fail"
@@ -189,7 +198,7 @@ def render_quality_page() -> tuple[str, bool]:
     if not build_ok:
         parts.extend(["", "```text", build_output.strip(), "```"])
 
-    page = "\n".join(parts) + "\n"
+    page = without_local_paths("\n".join(parts) + "\n")
     ok = pytest_ok and coverage_ok and mypy_ok and ruff_ok and estimator_ok and build_ok
     return page, ok
 

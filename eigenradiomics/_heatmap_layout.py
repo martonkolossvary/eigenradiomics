@@ -254,10 +254,10 @@ def place_titles(
     """Place the group titles of the panel so that they never overlap.
 
     Each title is ``(text, first column, last column)``. A title wider than its
-    columns and the gap columns next to them (at least 15 mm) wraps at spaces.
-    Titles that still overlap move apart as little as possible (a cluster of
-    titles centres on the mean of their wanted centres), and no title starts
-    left of *left_bound*.
+    columns and the gap columns next to them (at least 20 mm) wraps at spaces,
+    into lines of about equal length. Titles that still overlap move apart as
+    little as possible (a cluster of titles centres on the mean of their wanted
+    centres), and no title starts left of *left_bound*.
 
     Returns
     -------
@@ -266,8 +266,16 @@ def place_titles(
     """
     placed: list[tuple[list[str], float, float]] = []
     for text, first, last in titles:
-        room = max((last - first + 3) * cell - TITLE_GAP, 15.0)
+        room = max((last - first + 3) * cell - TITLE_GAP, 20.0)
         lines = wrap(text, room)
+        if len(lines) > 1:  # balance: the narrowest width with the same number of lines
+            low = text_width(str(text).split())
+            for _ in range(12):
+                middle = (low + room) / 2
+                low, room = (
+                    (low, middle) if len(wrap(text, middle)) <= len(lines) else (middle, room)
+                )
+            lines = wrap(text, room)
         placed.append((lines, text_width(lines), (first + last + 1) / 2 * cell))
     widths = [width for _, width, _ in placed]
     wanted = [centre for _, _, centre in placed]

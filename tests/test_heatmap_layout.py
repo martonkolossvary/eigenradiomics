@@ -109,6 +109,8 @@ def _figure(
     page: object = "full",
     lower: bool = True,
     signed: bool = False,
+    strips: bool = True,
+    long_titles: bool = False,
     seed: int = 0,
     **kwargs: object,
 ) -> plt.Figure:
@@ -121,6 +123,13 @@ def _figure(
         corr = pd.DataFrame(rng.uniform(-0.6, 0.6, (n, n_vars)), index=names, columns=variables)
         cuts = np.array_split(np.arange(n_vars), n_groups) if n_groups else []
         titles = ["Clinical", "Volumes", "Change", "Other"]
+        if long_titles:
+            titles = [
+                "Clinical risk factors at the baseline visit",
+                "Plaque volumes",
+                "Change over one year of treatment",
+                "Other",
+            ]
         groups = (
             {titles[k]: [variables[i] for i in cut] for k, cut in enumerate(cuts) if len(cut)}
             if n_groups
@@ -134,6 +143,7 @@ def _figure(
         Bar(effect, title="Aligned\neffect (SD)", symmetric=True),
     ][:n_tracks]
     top = [Strip(pd.Series(rng.choice(families, n), index=names), title="Family group")]
+    top = top if strips else []
     low = sim * 0.8 if lower else None
     return plot_clustered_heatmap(
         sim if signed else sim.abs(),
@@ -170,6 +180,25 @@ CASES = {
     "one-and-half page, 13 variables": {"page": "one-and-half", "n_vars": 13, "n_groups": 3},
     "a5-landscape page": {"page": "a5-landscape", "n_vars": 13, "n_groups": 3},
     "120 mm wide, no height limit": {"page": 120, "n_vars": 6},
+    "one module, groups without a top strip": {
+        "n": 80,
+        "n_modules": 1,
+        "n_vars": 6,
+        "n_groups": 3,
+        "strips": False,
+    },
+    "long group titles on a narrow page": {
+        "page": "one-and-half",
+        "n_vars": 5,
+        "n_groups": 3,
+        "long_titles": True,
+    },
+    "long group titles, no top strip": {
+        "n_vars": 4,
+        "n_groups": 3,
+        "long_titles": True,
+        "strips": False,
+    },
 }
 
 

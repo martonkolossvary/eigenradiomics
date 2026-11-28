@@ -248,6 +248,50 @@ def _lower_values(
     return values
 
 
+def _text_width(labels: Sequence[Any], points: float) -> float:
+    """Return the width in inches of the widest line of *labels* at *points* (default font)."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    lines = [line for label in labels for line in str(label).split("\n") if line]
+    if not lines:
+        return 0.0
+    measure, font = TextToPath(), FontProperties(size=points)
+    widths = [measure.get_text_width_height_descent(line, font, ismath=False)[0] for line in lines]
+    return max(widths) / 72.0
+
+
+def _final_figsize(
+    width_mm: float,
+    width_ratios: list[float],
+    height_ratios: list[float],
+    spacing: tuple[float, float],
+    heat_cell: tuple[int, int],
+    margins: dict[str, float],
+    label_width: float,
+) -> tuple[tuple[float, float], dict[str, float], float]:
+    """Return the figure size in inches at which the heatmap is square, the margins and its side.
+
+    The left margin grows when the track titles left of the heatmap are wider
+    than the columns there (the dendrogram and the module strip).
+    """
+    width = width_mm / 25.4
+    wspace, hspace = spacing
+    heat_row, heat_col = heat_cell
+    ncols, nrows = len(width_ratios), len(height_ratios)
+    margins = dict(margins)
+    for _ in range(3):
+        cell_w = (width - margins["left"] - margins["right"]) / (ncols + wspace * (ncols - 1))
+        norm_w = cell_w * ncols / sum(width_ratios)
+        left_columns = sum(width_ratios[:heat_col]) * norm_w + wspace * cell_w * heat_col
+        margins["left"] = 0.04 + max(0.0, label_width - left_columns)
+    cell_w = (width - margins["left"] - margins["right"]) / (ncols + wspace * (ncols - 1))
+    heat_w = width_ratios[heat_col] * cell_w * ncols / sum(width_ratios)
+    cell_h = heat_w * sum(height_ratios) / (height_ratios[heat_row] * nrows)
+    grid_h = cell_h * (nrows + hspace * (nrows - 1))
+    return (width, grid_h + margins["top"] + margins["bottom"]), margins, heat_w
+
+
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
     """Put a pandas *obj* in the row order of *index*, by index label.
 
@@ -324,6 +368,7 @@ def plot_clustered_heatmap(
     labels: Any = "auto",
     colorbar_label: str = "Similarity",
     figsize: tuple[float, float] | None = None,
+    width_mm: float | None = None,
     title: str | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -391,6 +436,11 @@ def plot_clustered_heatmap(
         Label for the similarity colourbar.
     figsize : tuple, optional
         Figure size; auto-sized from the feature count otherwise.
+    width_mm : float, optional
+        Draw the figure at this final width in mm (for example 180 for a
+        full-width journal figure); it overrides ``figsize``. The heatmap is
+        square, all text is 7 pt or more at this size, and a saved file has
+        exactly this width (it is not cropped).
     title : str, optional
         Figure title.
     path : str or Path, optional
@@ -540,18 +590,6 @@ def plot_clustered_heatmap(
     corr_ratio = (
         float(np.clip(0.5 * len(panel_columns), 1.4, 4.5)) if corr_panel is not None else 0.0
     )
-    if figsize is None:
-        side = float(np.clip(n / 12.0, 6.0, 14.0))
-        width = (
-            side
-            + 2.0
-            + (2.6 if has_legend else 0.0)
-            + (0.1 * side * corr_ratio + 0.6 if corr_panel is not None else 0.0)
-        )
-        height = side + 1.0 + 0.4 * n_top + 0.6 * n_bottom
-        figsize = (width, height)
-    fig = plt.figure(figsize=figsize)
-
     width_ratios: list[float] = []
     col: dict[str, int] = {}
     if draw_dendro:
@@ -573,17 +611,68 @@ def plot_clustered_heatmap(
         col["legend"] = len(width_ratios)
         width_ratios.append(2.6)
 
-    height_ratios = [0.32] * n_top + [10.0] + [1.1] * n_bottom + [1.0]
+    height_ratios = [0.32] * n_top + [10.0] + [1.1] * n_bottom + [0.45]
     heat_row = n_top
     cbar_row = n_top + 1 + n_bottom
+    spacing = (0.02, 0.08)
 
+    # Final size: 7 pt text, exact margins (in inches) and a square heatmap.
+    final = width_mm is not None
+    label_pt = 7.0 if final else 6.0
+    title_pt = 8.0 if final else 12.0
+    margins = {"left": 0.04, "right": 0.04, "bottom": 0.4, "top": 0.06}
+    if title is not None:
+        margins["top"] += title_pt * 1.4 / 72.0
+    if panel_titles and n_top == 0:  # the group titles stand above the heatmap row
+        margins["top"] += 7.0 * 1.6 / 72.0
+    if final:
+        assert width_mm is not None
+        label_width = max(
+            _text_width([bar.title or "" for bar in bars], 7.0) + 0.3 if bars else 0.0,
+            _text_width([strip.title or "" for strip in strips], 7.0) + 0.1 if strips else 0.0,
+        )
+        layout = (width_mm, width_ratios, height_ratios, spacing, (heat_row, col["heat"]))
+        figsize, final_margins, heat_in = _final_figsize(*layout, margins, label_width)
+        if corr_panel is not None:
+            # The rotated column names of the right panel hang below it: keep
+            # them above its colourbar with a spacer row.
+            names = [name for name in panel_columns if name is not None]
+            gap = spacing[1] * heat_in * sum(height_ratios) / (10.0 * len(height_ratios))
+            room = 0.11 * n_bottom * heat_in + (n_bottom + 1) * gap
+            spare = _text_width(names, 7.0) + 0.12 - room
+            if spare > 0:
+                height_ratios.insert(cbar_row, 10.0 * spare / heat_in)
+                cbar_row += 1
+                figsize, final_margins, heat_in = _final_figsize(*layout, margins, label_width)
+        margins = final_margins
+    elif figsize is None:
+        side = float(np.clip(n / 12.0, 6.0, 14.0))
+        width = (
+            side
+            + 2.0
+            + (2.6 if has_legend else 0.0)
+            + (0.1 * side * corr_ratio + 0.6 if corr_panel is not None else 0.0)
+        )
+        height = side + 1.0 + 0.4 * n_top + 0.6 * n_bottom
+        figsize = (width, height)
+    fig = plt.figure(figsize=figsize)
+    fig_w, fig_h = fig.get_size_inches()
+    # The grid starts right below the title, so no empty band stands above the heatmap.
+    edges = {"top": 1.0 - margins["top"] / fig_h}
+    if final:
+        edges.update(
+            left=margins["left"] / fig_w,
+            right=1.0 - margins["right"] / fig_w,
+            bottom=margins["bottom"] / fig_h,
+        )
     grid = fig.add_gridspec(
         len(height_ratios),
         len(width_ratios),
         width_ratios=width_ratios,
         height_ratios=height_ratios,
-        wspace=0.02,
-        hspace=0.08,
+        wspace=spacing[0],
+        hspace=spacing[1],
+        **edges,
     )
 
     # 5. Main heatmap (+ colorbar at the bottom).
@@ -601,17 +690,17 @@ def plot_clustered_heatmap(
     )
     if tick_labels is not None:
         ax_heat.set_yticks(range(n))
-        ax_heat.set_yticklabels(tick_labels, fontsize=6)
+        ax_heat.set_yticklabels(tick_labels, fontsize=label_pt)
         if n_bottom == 0:  # x labels move to the bottom-most bar when bars exist
             ax_heat.set_xticks(range(n))
-            ax_heat.set_xticklabels(tick_labels, rotation=90, fontsize=6)
+            ax_heat.set_xticklabels(tick_labels, rotation=90, fontsize=label_pt)
         else:
             ax_heat.set_xticks([])
     else:
         ax_heat.set_xticks([])
         ax_heat.set_yticks([])
     if title is not None:
-        fig.suptitle(title, weight="bold")
+        fig.suptitle(title, weight="bold", fontsize=title_pt, y=1.0 - 0.04 / fig_h, va="top")
     box = {"facecolor": "white", "edgecolor": "none", "pad": 1.5}
     for corner_label, x, y, ha, va in (
         (upper_label, 0.99, 0.99, "right", "top"),
@@ -638,9 +727,14 @@ def plot_clustered_heatmap(
             spine.set_visible(False)
 
     # Compact colourbar tucked into the bottom-left corner under the heatmap.
-    cbar_host = grid[cbar_row, col["heat"]].subgridspec(1, 2, width_ratios=[0.5, 0.5], wspace=0.0)
+    cbar_host = grid[cbar_row, col["heat"]].subgridspec(
+        1, 2, width_ratios=[0.35, 0.65], wspace=0.0
+    )
     ax_cbar = fig.add_subplot(cbar_host[0, 0])
-    fig.colorbar(image, cax=ax_cbar, orientation="horizontal", label=colorbar_label)
+    colorbar = fig.colorbar(image, cax=ax_cbar, orientation="horizontal")
+    colorbar.set_label(colorbar_label, fontsize=7.0 if final else None)
+    if final:
+        ax_cbar.tick_params(labelsize=7.0)
 
     # 6. Top categorical strips (aligned with the heatmap columns).
     _draw_top_strips(fig, grid, strips, strip_color_maps, order_names, col["heat"])
@@ -656,6 +750,7 @@ def plot_clustered_heatmap(
         order_names,
         col["heat"],
         tick_labels,
+        label_pt,
     )
 
     # 7b. Right correlation panel (shares the heatmap row order; own colourbar).
@@ -704,9 +799,10 @@ def plot_clustered_heatmap(
             1, 2, width_ratios=[0.2, 0.8], wspace=0.0
         )
         ax_corr_cbar = fig.add_subplot(corr_cbar_host[0, 1])
-        fig.colorbar(
-            corr_image, cax=ax_corr_cbar, orientation="horizontal", label=corr_panel.label
-        )
+        corr_colorbar = fig.colorbar(corr_image, cax=ax_corr_cbar, orientation="horizontal")
+        corr_colorbar.set_label(corr_panel.label, fontsize=7.0 if final else None)
+        if final:
+            ax_corr_cbar.tick_params(labelsize=7.0)
 
     # 8. Left dendrogram, aligned row-for-row with the heatmap.
     if draw_dendro:
@@ -720,6 +816,10 @@ def plot_clustered_heatmap(
             above_threshold_color="#555555",
         )
         ax_dendro.set_ylim(10.0 * n, 0.0)
+        if final:  # thin lines, so that close leaves stay apart at the final size
+            leaf_pt = ax_dendro.get_position().height * fig_h * 72.0 / n
+            for collection in ax_dendro.collections:
+                collection.set_linewidth(float(np.clip(0.5 * leaf_pt, 0.1, 0.8)))
         ax_dendro.set_xticks([])
         ax_dendro.set_yticks([])
         for spine in ax_dendro.spines.values():
@@ -761,7 +861,7 @@ def plot_clustered_heatmap(
             )
             ax_legend.axis("off")
 
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None if final else "tight")
     return fig
 
 
@@ -1386,6 +1486,7 @@ def _draw_bottom_bars(
     order_names: Sequence[Any],
     col_idx: int,
     tick_labels: Sequence[str] | None = None,
+    label_pt: float = 6.0,
 ) -> None:
     """Draw bottom numeric bars aligned with the columns of the main plot."""
     n = len(order_names)
@@ -1421,7 +1522,7 @@ def _draw_bottom_bars(
         ax_bar.tick_params(labelsize=7)
         if index == n_bottom - 1 and tick_labels is not None:
             ax_bar.set_xticks(range(n))
-            ax_bar.set_xticklabels(tick_labels, rotation=90, fontsize=6)
+            ax_bar.set_xticklabels(tick_labels, rotation=90, fontsize=label_pt)
         else:
             ax_bar.set_xticks([])
 

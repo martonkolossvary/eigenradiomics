@@ -257,6 +257,21 @@ correlation bottom-right) to keep the central matrix uncluttered.
     categories, or pass explicit `colors=` / `cluster_colors=`, for example from
     `eigenradiomics.plotting.OKABE_ITO`.
 
+## Final size for a journal
+
+`width_mm=` draws the figure at its final width, for example 180 mm for a
+full-width figure. The heatmap is square, all text is 7 pt or more, the
+dendrogram lines are thin enough for many features, and a saved file has exactly
+this width (it is not cropped), so the text sizes stay true in print:
+
+```python
+fig = plot_clustered_heatmap(artifacts, right=panel, bottom=[signed], width_mm=180,
+                             path="figure_2.pdf")
+```
+
+In every mode, the grid starts right below the title, and the colourbars are
+compact.
+
 ## Key options
 
 | Argument | Purpose |
@@ -270,6 +285,7 @@ correlation bottom-right) to keep the central matrix uncluttered.
 | `top` | categorical strips above the heatmap (Series or `Strip`) |
 | `bottom` | numeric bars below the heatmap (Series or `Bar`) |
 | `right` | feature × variable correlation panel (DataFrame or `CorrPanel`) |
+| `width_mm` | final width in mm: square heatmap, text of 7 pt or more, no cropping on save |
 | `cmap`, `vmin`, `vmax`, `below_cutoff_color` | similarity colour scaling |
 | `show_dendrogram`, `show_cluster_strip`, `show_legend` | toggle the side panels / legend |
 | `labels` | `"auto"`, an explicit list, or `None` |

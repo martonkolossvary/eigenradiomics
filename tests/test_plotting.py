@@ -302,6 +302,65 @@ def test_symmetric_bar_draws_the_cut_on_both_sides():
     plt.close(fig)
 
 
+def _final_case():
+    df, z, lab = _blocks()
+    rng = np.random.default_rng(1)
+    panel = pd.DataFrame(
+        rng.uniform(-1, 1, (30, 3)),
+        index=df.index,
+        columns=["Age", "LDL-C", "Change: plaque volume"],
+    )
+    kwargs = {
+        "linkage": z,
+        "cluster_labels": lab,
+        "top": [Strip(lab.rename("Family group"))],
+        "bottom": [Bar(pd.Series(_values(30), index=df.index), title="-log10 p\n(Model 3)")],
+        "right": CorrPanel(
+            panel, groups={"Clinical": ["Age", "LDL-C"], "Change": [panel.columns[2]]}
+        ),
+        "title": "A title",
+    }
+    return df, kwargs
+
+
+def test_width_mm_gives_the_final_size_with_7_pt_text(tmp_path):
+    from matplotlib.text import Text
+    from PIL import Image
+
+    df, kwargs = _final_case()
+    fig = plot_clustered_heatmap(df, width_mm=180, path=tmp_path / "f.png", dpi=100, **kwargs)
+    width, height = fig.get_size_inches()
+    assert width == pytest.approx(180 / 25.4)
+    heat = fig.axes[0].get_position()
+    assert heat.width * width == pytest.approx(heat.height * height, rel=1e-6)  # square
+    fig.canvas.draw()
+    renderer, box = fig.canvas.get_renderer(), fig.bbox
+    texts = [t for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
+    assert min(t.get_fontsize() for t in texts) >= 7
+    for t in texts:  # nothing is cut off at the edges of the saved file
+        extent = t.get_window_extent(renderer)
+        assert extent.x0 >= box.x0 - 1 and extent.x1 <= box.x1 + 1, t.get_text()
+        assert extent.y0 >= box.y0 - 1 and extent.y1 <= box.y1 + 1, t.get_text()
+    corr_axes = _corr_axes(fig, 30)
+    lowest = min(t.get_window_extent(renderer).y0 for t in corr_axes.get_xticklabels())
+    corr_cbar = [ax for ax in fig.axes if ax.get_xlabel() == "Correlation"][0]
+    assert lowest > corr_cbar.get_window_extent(renderer).y1  # the names clear the colourbar
+    assert abs(Image.open(tmp_path / "f.png").size[0] - 180 / 25.4 * 100) < 1  # not cropped
+    plt.close(fig)
+
+
+def test_title_sits_right_above_the_grid_and_the_colourbar_is_small():
+    df, kwargs = _final_case()
+    fig = plot_clustered_heatmap(df, **kwargs)
+    height = fig.get_size_inches()[1]
+    first_strip = max(ax.get_position().y1 for ax in fig.axes)
+    assert (1.0 - first_strip) * height < 0.45  # the title band, in inches
+    heat = fig.axes[0].get_position()
+    cbar = [ax for ax in fig.axes if ax.get_xlabel() == "Similarity"][0].get_position()
+    assert cbar.width == pytest.approx(0.35 * heat.width, rel=0.02)
+    plt.close(fig)
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

@@ -1,0 +1,1 @@
+`plot_clustered_heatmap(..., width_mm=180)` draws the figure at its final width: the heatmap is square, all text is 7 pt or more, the dendrogram lines are thin, and a saved file has exactly this width. In every mode, the grid now starts right below the title (no empty band above the heatmap), and the colourbars are smaller.

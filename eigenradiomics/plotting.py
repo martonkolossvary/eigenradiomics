@@ -21,6 +21,14 @@ from matplotlib.ticker import MaxNLocator
 from numpy.typing import NDArray
 from scipy.cluster.hierarchy import dendrogram, leaves_list
 
+from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
+    DIVERGING_CMAP,
+    DIVERGING_COLORS,
+    FAMILY_GROUP_COLORS,
+    SEQUENTIAL_CMAP,
+    SEQUENTIAL_COLORS,
+    module_palette,
+)
 from eigenradiomics._plotting import OKABE_ITO
 from eigenradiomics._r_colors import color_hex
 from eigenradiomics._utils import _format_family_name, _save_figure

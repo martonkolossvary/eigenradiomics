@@ -12,7 +12,7 @@ docstrings live on the per-area API pages linked in each row.
 | Reproducibility QC | `compute_reproducibility`, `plot_reproducibility_histograms`, `write_reproducibility_excel` | [Reproducibility](reproducibility.md) |
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
 | Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
-| Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap` | [Plotting](plotting.md) |
+| Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `module_palette` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series` | [Clinical & Module-Trait](clinical.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
 | Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement` | [Comparison](comparison.md) |
@@ -34,7 +34,7 @@ from eigenradiomics import (
     WGCNAReducer, PCAReducer, SparsePCAReducer, ReductionArtifacts, PairedReductionResult,
     # visualization
     plot_clustered_heatmap, Strip, Bar, CorrPanel, plot_module_composition,
-    plot_module_trait_heatmap,
+    plot_module_trait_heatmap, module_palette,
     # downstream statistical analysis
     compute_clinical_correlations, compute_module_trait_associations,
     compute_group_enrichment, identify_hub_features, effective_number_of_features,

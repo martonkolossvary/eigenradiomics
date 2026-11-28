@@ -11,7 +11,7 @@ docstrings live on the per-area API pages linked in each row.
 | Preprocessing & selection | `RadiomicsPrepTransformer`, `RadiomicsFeatureRemover`, `FeatureScoreSelector`, `RedundantFeatureRemover`, `SizeAdjuster`, `ComBatHarmonizer` | [Preprocessing](preprocessing.md) |
 | Reproducibility QC | `compute_reproducibility`, `plot_reproducibility_histograms`, `write_reproducibility_excel` | [Reproducibility](reproducibility.md) |
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
-| Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
+| Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `encode_clinical_series` | [Clinical & Module-Trait](clinical.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |

@@ -8,6 +8,7 @@ from sklearn.utils.estimator_checks import check_estimator
 from eigenradiomics.preprocessing import RadiomicsFeatureRemover, RadiomicsPrepTransformer
 from eigenradiomics.reducers import (
     HierarchicalModuleReducer,
+    MedoidModuleReducer,
     PCAReducer,
     SparsePCAReducer,
     WGCNAReducer,
@@ -21,6 +22,7 @@ def run_estimator_checks() -> tuple[bool, list[tuple[str, bool, str]]]:
         WGCNAReducer(soft_power=6, min_module_size=2, verbose=0),
         # Two modules on any data, so that the checks see scores.
         HierarchicalModuleReducer(cut="n_modules", n_modules=2, min_module_size=1),
+        MedoidModuleReducer(n_modules=2, min_module_size=1),
         PCAReducer(n_components=2),
         SparsePCAReducer(n_components=2, random_state=42),
     ]

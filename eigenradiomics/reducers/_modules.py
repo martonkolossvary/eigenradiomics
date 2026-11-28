@@ -12,7 +12,7 @@ import logging
 import numbers
 import warnings
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -774,11 +774,17 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         X_filled: NDArray[np.float64],
         S: NDArray[np.float64],
         D: NDArray[np.float64],
-    ) -> None:
+        centers: Mapping[int, int] | None = None,
+    ) -> dict[str, str]:
         """Turn the groups of the network features into scored modules.
 
         ``clusters`` holds a group number for each network feature. A group
-        smaller than ``min_module_size`` is grey.
+        smaller than ``min_module_size`` is grey. ``centers`` maps a group to the
+        network position of the centre that the method chose (for example, a
+        PAM medoid). A module takes the centre of the group with the most of its
+        members; for equal counts, the group whose first member comes first.
+
+        Returns the centre feature of each module (empty without ``centers``).
         """
         name = type(self).__name__
         n_features = len(self.feature_names_in_)
@@ -799,13 +805,30 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         modules = sorted({label for label in labels if label != GREY}, key=lambda m: int(m[1:]))
         self._store_modules(labels, X_filled, names=modules + [GREY] * (GREY in labels))
 
+        module_centers: dict[str, str] = {}
+        if centers is not None:
+            pairs = zip(self.network_features_, clusters, strict=True)
+            group_of = {int(position): int(group) for position, group in pairs}
+            for module in modules:
+                count: dict[int, int] = {}
+                first: dict[int, int] = {}
+                for pos in self.module_assignments_[module]:
+                    group = group_of[int(pos)]
+                    count[group] = count.get(group, 0) + 1
+                    first.setdefault(group, int(pos))
+                group = min(count, key=lambda g: (-count[g], first[g]))
+                center = self.network_features_[centers[group]]
+                module_centers[module] = str(self.feature_names_in_[center])
+
         network_pos = {int(pos): i for i, pos in enumerate(self.network_features_)}
         allowed = self._candidate_positions()
         without: list[str] = []  # the modules without a representative candidate
         self.representatives_: dict[str, str] = {}
         self.module_summary_ = pd.DataFrame(
             [
-                self._summarise_module(module, X_filled, S, D, network_pos, allowed, without)
+                self._summarise_module(
+                    module, X_filled, S, D, network_pos, allowed, without, module_centers
+                )
                 for module in self.module_names_
             ],
             columns=[
@@ -829,7 +852,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
                 f"gives {self.n_components_} score(s).",
                 stacklevel=3,
             )
-            return
+            return module_centers
         grey = [i for i in self.network_features_ if labels[i] == GREY]
         if grey:
             names = ", ".join(str(self.feature_names_in_[i]) for i in grey[:5])
@@ -839,6 +862,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
                 f"min_module_size ({self.min_module_size}). They are grey: {names}{suffix}.",
                 stacklevel=3,
             )
+        return module_centers
 
     def _candidate_positions(self) -> set[int] | None:
         """Return the input positions of the representative candidates (None: all features)."""
@@ -864,6 +888,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         network_pos: dict[int, int],
         allowed: set[int] | None,
         without: list[str],
+        module_centers: dict[str, str],
     ) -> dict[str, Any]:
         """Find the representative of a module, orient its loadings, and describe it.
 
@@ -917,7 +942,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
             "representative": representative,
             "variance_explained": float(singular[0] ** 2 / total) if total > 0 else np.nan,
             "mean_similarity": mean_similarity,
-            "center": None,
+            "center": module_centers.get(module),
         }
 
     def inverse_transform(self, Y: NDArray) -> NDArray:
@@ -935,3 +960,19 @@ class _SimilarityModuleReducer(BaseModuleReducer):
             return None
         names = self.feature_names_in_[self.network_features_]
         return pd.DataFrame(self.similarity_, index=names, columns=names)
+
+    def _artifact_feature_order(self) -> NDArray | None:
+        """The network features: modules by size, members by absolute loading, grey last."""
+        order: list[int] = []
+        for module in self.module_names_:
+            if module == GREY:
+                continue
+            members = self.module_assignments_[module]
+            loadings = self.module_loadings_[module]
+            first = np.abs(loadings[:, 0] if loadings.ndim == 2 else loadings)
+            # A stable sort keeps the input order for equal loadings.
+            order.extend(int(members[k]) for k in np.argsort(-first, kind="stable"))
+        placed = set(order)
+        order.extend(int(i) for i in self.network_features_ if int(i) not in placed)
+        ordered: NDArray = np.asarray(self.feature_names_in_)[order]
+        return ordered

@@ -32,8 +32,13 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 3. It builds the tree with `linkage_method` and cuts it:
     - `cut="height"`: groups join while their linkage similarity is at least
       `min_similarity`;
-    - `cut="n_modules"`: the tree gives `n_modules` groups.
-4. A group smaller than `min_module_size` is unassigned ("grey").
+    - `cut="n_modules"`: the tree gives `n_modules` groups;
+    - `cut="dynamic"`: the hybrid dynamic tree cut of R `cutreeHybrid`, as in
+      WGCNA. It needs no height: it splits the branches by their shape, with
+      `min_module_size` as the minimum module size and `deep_split` as the
+      sensitivity.
+4. A group smaller than `min_module_size` is unassigned ("grey"). With
+   `cut="dynamic"`, a feature that the tree cut leaves out is also grey.
 5. With `me_diss_threshold`, modules with close eigengenes merge.
 6. The modules get the names M1, M2, ... by decreasing size.
 
@@ -43,7 +48,10 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 
 | Parameter | Default | Guidance |
 |-----------|---------|----------|
-| `min_similarity` | `0.7` | A higher value gives smaller and tighter modules. |
+| `cut` | `"height"` | `"height"` gives a rule that is easy to explain. `"dynamic"` adapts to the tree, so it needs no height. |
+| `min_similarity` | `0.7` | For `cut="height"`. A higher value gives smaller and tighter modules. |
+| `deep_split` | `2` | For `cut="dynamic"`: 0 to 4. A higher value gives more and smaller modules. |
+| `pam_stage` | `True` | For `cut="dynamic"`: put each feature that the tree cut leaves out into the nearest module, if it is near enough (as R). Set it to False to keep these features grey. |
 | `linkage_method` | `"average"` | `"average"` is a good default. `"complete"` gives tight modules. `"single"` can chain features into one large module. |
 | `similarity` | `"absolute"` | `"absolute"` keeps anti-correlated features in one module, because the sign of a radiomics feature is often arbitrary. `"signed"` and `"positive"` split them. |
 | `min_module_size` | `2` | Raise it to keep only larger modules. |
@@ -71,5 +79,6 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 
 The tests compare the tree heights and the partitions with R `hclust` and
 `cutree` (average, complete, single and McQuitty linkage) on stored reference
-data. The partitions are equal. The reducer has no dynamic tree cut, because
-the PyWGCNA `cutreeHybrid` did not give the R partitions on the same data.
+data. The partitions are equal. With `cut="dynamic"`, the modules and the grey
+features equal those of R dynamicTreeCut `cutreeHybrid` (average linkage,
+`deepSplit` 0 to 4, with and without the PAM stage, `pamRespectsDendro = FALSE`).

@@ -36,6 +36,7 @@ from tests.module_cases import fit_quietly, module_data, partition  # noqa: E402
 
 REDUCERS: dict[str, Callable[..., BaseModuleReducer]] = {
     "hierarchical": lambda **kw: HierarchicalModuleReducer(**{"min_similarity": 0.5, **kw}),
+    "hierarchical_dynamic": lambda **kw: HierarchicalModuleReducer(**{"cut": "dynamic", **kw}),
     "medoid": lambda **kw: MedoidModuleReducer(**{"n_modules": 3, **kw}),
 }
 
@@ -213,8 +214,9 @@ def test_constant_features_are_grey(make: Callable[..., BaseModuleReducer]) -> N
 
 
 def test_three_samples_by_three_features(make: Callable[..., BaseModuleReducer]) -> None:
+    """The smallest input fits. The ranks are equal, so the dynamic cut (as R) finds no module."""
     X = np.array([[1.0, 2.0, 1.5], [2.0, 4.1, 2.9], [3.0, 5.9, 4.6]])
-    reducer = fit_quietly(make(min_module_size=1), X)
+    reducer = fit_quietly(make(min_module_size=1, include_grey=True), X)
     assert reducer.n_components_ >= 1
     assert reducer.transform(X).shape == (3, reducer.n_components_)
 

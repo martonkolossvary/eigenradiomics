@@ -778,8 +778,9 @@ class _SimilarityModuleReducer(BaseModuleReducer):
     ) -> dict[str, str]:
         """Turn the groups of the network features into scored modules.
 
-        ``clusters`` holds a group number for each network feature. A group
-        smaller than ``min_module_size`` is grey. ``centers`` maps a group to the
+        ``clusters`` holds a group number for each network feature. A negative
+        number marks a feature that the method left out, and a group smaller
+        than ``min_module_size`` is grey. ``centers`` maps a group to the
         network position of the centre that the method chose (for example, a
         PAM medoid). A module takes the centre of the group with the most of its
         members; for equal counts, the group whose first member comes first.
@@ -789,7 +790,11 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         name = type(self).__name__
         n_features = len(self.feature_names_in_)
         groups, sizes = np.unique(clusters, return_counts=True)
-        kept = {int(g) for g, n in zip(groups, sizes, strict=True) if n >= self.min_module_size}
+        kept = {
+            int(g)
+            for g, n in zip(groups, sizes, strict=True)
+            if g >= 0 and n >= self.min_module_size
+        }
         labels = [GREY] * n_features
         for pos, group in zip(self.network_features_, clusters, strict=True):
             if int(group) in kept:
@@ -857,9 +862,12 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         if grey:
             names = ", ".join(str(self.feature_names_in_[i]) for i in grey[:5])
             suffix = " ..." if len(grey) > 5 else ""
+            reason = f"their group is smaller than min_module_size ({self.min_module_size})"
+            if np.any(clusters < 0):
+                reason = f"the method left them out, or {reason}"
             warnings.warn(
-                f"{len(grey)} feature(s) are in no module, because their group is smaller than "
-                f"min_module_size ({self.min_module_size}). They are grey: {names}{suffix}.",
+                f"{len(grey)} feature(s) are in no module, because {reason}. "
+                f"They are grey: {names}{suffix}.",
                 stacklevel=3,
             )
         return module_centers

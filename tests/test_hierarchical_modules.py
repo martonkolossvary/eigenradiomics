@@ -1,7 +1,8 @@
 """Tests of HierarchicalModuleReducer and of the shared parts of the module reducers.
 
-The parity tests compare with R 4.5.2: ``hclust``, ``cutree`` and ``cor`` on the
-stored inputs in ``tests/data/reference`` (see ``dev/reference/r_reference.R``).
+The parity tests compare with R 4.5.2: ``hclust``, ``cutree``, ``cor`` and
+dynamicTreeCut ``cutreeHybrid`` on the stored inputs in ``tests/data/reference``
+(see ``dev/reference/r_reference.R``).
 The tests that every module reducer passes are in ``test_module_contracts.py``.
 """
 
@@ -36,9 +37,8 @@ R_LINKAGE = {
 
 def _r_settings(**params: object) -> HierarchicalModuleReducer:
     """The settings of the R reference: 1 - abs(Pearson r), and every cluster is a module."""
-    return HierarchicalModuleReducer(
-        correlation_method="pearson", similarity="absolute", min_module_size=1, **params
-    )
+    settings = {"correlation_method": "pearson", "similarity": "absolute", "min_module_size": 1}
+    return HierarchicalModuleReducer(**{**settings, **params})
 
 
 def _fit(X: pd.DataFrame, **params: object) -> HierarchicalModuleReducer:
@@ -83,6 +83,59 @@ def test_n_modules_cut_equals_r_cutree_by_k(name: str, r_method: str, k: int) ->
     expected = R_REFERENCE["features"][name]["hclust"][r_method]["cutree_k"][str(k)]["labels"]
     assert same_partition(reducer.module_labels_, expected)
     assert len(reducer.module_names_) == k
+
+
+@pytest.mark.parametrize("name", FEATURE_SETS)
+@pytest.mark.parametrize("deep_split", range(5))
+@pytest.mark.parametrize("pam_stage", [True, False])
+def test_dynamic_cut_equals_r_cutree_hybrid(name: str, deep_split: int, pam_stage: bool) -> None:
+    """cut="dynamic" gives the modules and the grey features of R cutreeHybrid.
+
+    R used average linkage, minClusterSize = 4, pamRespectsDendro = FALSE and
+    respectSmallClusters = FALSE. Without the PAM stage, R leaves 4 to 7 features
+    out, and they must be grey.
+    """
+    entry = R_REFERENCE["features"][name]["dynamic"]
+    expected = entry["labels"][f"deep_split_{deep_split}_pam_stage_{str(pam_stage).lower()}"]
+    reducer = _r_settings(
+        cut="dynamic",
+        deep_split=deep_split,
+        pam_stage=pam_stage,
+        min_module_size=entry["min_cluster_size"],
+    )
+    fit_quietly(reducer, reference_features(name))
+    assert same_partition(reducer.module_labels_, expected)
+    assert [label == "grey" for label in reducer.module_labels_] == [e == 0 for e in expected]
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"), [("spearman", ["grey"] * 3), ("pearson", ["M1", "M1", "grey"])]
+)
+def test_dynamic_cut_of_three_features_equals_r(method: str, expected: list[str]) -> None:
+    """R cutreeHybrid(minClusterSize = 1, deepSplit = 2) gives 0 0 0 and 1 1 0.
+
+    With Spearman, all distances are 0, so no branch has a gap above its core.
+    """
+    X = np.array([[1.0, 2.0, 1.5], [2.0, 4.1, 2.9], [3.0, 5.9, 4.6]])
+    reducer = fit_quietly(_r_settings(cut="dynamic", correlation_method=method), X)
+    assert reducer.module_labels_ == expected
+
+
+@pytest.mark.parametrize("name", FEATURE_SETS)
+def test_dynamic_cut_height_is_the_r_default(name: str) -> None:
+    """cut_height_ is the R default cutHeight of the R hclust heights."""
+    heights = np.asarray(R_REFERENCE["features"][name]["hclust"]["average"]["heights"])
+    reference = heights[max(round(heights.size * 0.05), 1) - 1]
+    reducer = fit_quietly(_r_settings(cut="dynamic", min_module_size=4), reference_features(name))
+    expected = 0.99 * (heights.max() - reference) + reference
+    assert reducer.cut_height_ == pytest.approx(expected, rel=1e-12)
+
+
+def test_features_that_the_dynamic_cut_leaves_out_are_grey_with_a_warning() -> None:
+    reducer = _r_settings(cut="dynamic", pam_stage=False, min_module_size=4)
+    with pytest.warns(UserWarning, match=r"7 feature\(s\) are in no module, because the method"):
+        reducer.fit(reference_features("features_b"))
+    assert reducer.module_labels_.count("grey") == 7
 
 
 @pytest.mark.parametrize("name", FEATURE_SETS)
@@ -350,10 +403,13 @@ def test_n_modules_above_the_number_of_network_features_raises() -> None:
     ("params", "name"),
     [
         ({"linkage_method": "ward"}, "linkage_method"),
-        ({"cut": "dynamic"}, "cut"),
+        ({"cut": "dendrogram"}, "cut"),
         ({"min_similarity": 1.5}, "min_similarity"),
         ({"cut": "n_modules"}, "n_modules"),
         ({"cut": "n_modules", "n_modules": 0}, "n_modules"),
+        ({"cut": "dynamic", "deep_split": 5}, "deep_split"),
+        ({"deep_split": 1.5}, "deep_split"),
+        ({"pam_stage": "yes"}, "pam_stage"),
     ],
 )
 def test_invalid_parameters_raise_with_their_name(params: dict, name: str) -> None:

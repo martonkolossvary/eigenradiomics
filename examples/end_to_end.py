@@ -164,9 +164,10 @@ def main() -> None:
     # ----------------------------------------------------------------------
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        reducer = WGCNAReducer(
-            soft_power="auto", min_module_size=10, store_tom=True, verbose=0
-        )
+        # No power meets the scale-free criteria on these synthetic blocks, so
+        # soft_power="auto" falls back to power 27, and two blocks turn grey.
+        # Power 6 is the WGCNA FAQ choice for more than 40 samples.
+        reducer = WGCNAReducer(soft_power=6, min_module_size=10, store_tom=True, verbose=0)
         eigengenes = reducer.fit_transform(X)
     artifacts = reducer.get_reduction_artifacts()
     names = list(artifacts.feature_names)

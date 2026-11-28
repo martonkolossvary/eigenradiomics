@@ -10,6 +10,7 @@ from numpy.typing import NDArray
 from scipy.cluster.hierarchy import cut_tree, fcluster, leaves_list, linkage
 from scipy.spatial.distance import squareform
 
+from eigenradiomics.reducers._dynamic_tree_cut import _reference_heights, cutree_hybrid
 from eigenradiomics.reducers._modules import (
     _check_option,
     _is_integer,
@@ -34,15 +35,24 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         How the distance between two groups follows from the feature distances
         D = 1 - S. "weighted" is WPGMA (R "mcquitty"). Ward, centroid and median
         linkage need Euclidean data, so they are not allowed.
-    cut : {"height", "n_modules"}, default="height"
+    cut : {"height", "n_modules", "dynamic"}, default="height"
         "height" cuts the tree at the height 1 - ``min_similarity``.
-        "n_modules" cuts it into ``n_modules`` groups.
+        "n_modules" cuts it into ``n_modules`` groups. "dynamic" is the hybrid
+        dynamic tree cut of R ``cutreeHybrid`` (as in WGCNA), with
+        ``min_module_size`` as the minimum cluster size.
     min_similarity : float, default=0.7
         For ``cut="height"``: groups join while their linkage similarity is at
         least this value.
     n_modules : int, optional
         For ``cut="n_modules"``: the number of groups, at most the number of
         non-constant features.
+    deep_split : int, default=2
+        For ``cut="dynamic"``: 0 to 4. A higher value gives more and smaller
+        modules.
+    pam_stage : bool, default=True
+        For ``cut="dynamic"``: put each feature that the tree cut leaves out
+        into the nearest module, if it is near enough (R ``pamStage``). With
+        False, these features are grey.
     correlation_method : {"spearman", "pearson"}, default="spearman"
         The correlation behind the similarity.
     similarity : {"absolute", "signed", "positive"}, default="absolute"
@@ -86,7 +96,9 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         The SciPy linkage matrix of the network (non-constant) features.
     cut_height_ : float
         The tree height of the cut. For ``cut="n_modules"``, the height of the
-        last merge that the cut keeps.
+        last merge that the cut keeps. For ``cut="dynamic"``, the R default
+        maximum height: 99% of the way from the merge at the 5% point to the
+        top merge.
     similarity_ : ndarray
         The similarity of the network features (with ``store_similarity=True``).
     representatives_ : dict of str to str
@@ -116,6 +128,8 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         cut: str = "height",
         min_similarity: float = 0.7,
         n_modules: int | None = None,
+        deep_split: int = 2,
+        pam_stage: bool = True,
         correlation_method: str = "spearman",
         similarity: str = "absolute",
         min_module_size: int = 2,
@@ -133,6 +147,8 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         self.cut = cut
         self.min_similarity = min_similarity
         self.n_modules = n_modules
+        self.deep_split = deep_split
+        self.pam_stage = pam_stage
         self.correlation_method = correlation_method
         self.similarity = similarity
         self.min_module_size = min_module_size
@@ -154,7 +170,7 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
                 f"linkage_method must be one of {list(_LINKAGES)}, got {self.linkage_method!r}. "
                 "Ward, centroid and median linkage need Euclidean data."
             )
-        _check_option("cut", self.cut, ("height", "n_modules"))
+        _check_option("cut", self.cut, ("height", "n_modules", "dynamic"))
         value = self.min_similarity
         if not _is_real(value) or not 0 <= value <= 1:
             raise ValueError(f"min_similarity must be a number in [0, 1], got {value!r}.")
@@ -166,6 +182,12 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
                 "n_modules must be a positive integer when cut='n_modules', "
                 f"got {self.n_modules!r}."
             )
+        if not _is_integer(self.deep_split) or not 0 <= self.deep_split <= 4:
+            raise ValueError(
+                f"deep_split must be an integer from 0 to 4, got {self.deep_split!r}."
+            )
+        if not isinstance(self.pam_stage, (bool, np.bool_)):
+            raise ValueError(f"pam_stage must be True or False, got {self.pam_stage!r}.")
 
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> HierarchicalModuleReducer:
         """Cluster the features into modules and compute the module loadings.
@@ -189,7 +211,17 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         self.linkage_: NDArray[np.float64] = linkage(
             squareform(D, checks=False), method=self.linkage_method
         )
-        if k is None:
+        if self.cut == "dynamic":
+            labels = cutree_hybrid(
+                self.linkage_,
+                D,
+                min_cluster_size=int(self.min_module_size),
+                deep_split=int(self.deep_split),
+                pam_stage=bool(self.pam_stage),
+            )
+            clusters = labels - 1  # cutree_hybrid gives 0 to a feature in no cluster: grey
+            self.cut_height_ = _reference_heights(self.linkage_[:, 2])[1]
+        elif k is None:
             self.cut_height_ = 1.0 - float(self.min_similarity)
             clusters = fcluster(self.linkage_, self.cut_height_, criterion="distance")
         else:

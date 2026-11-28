@@ -105,10 +105,15 @@ draw it; `get_reduction_artifacts()` returns the
 [structured artifacts](../reducers/index.md#reduction-artifacts) (similarity,
 linkage, module labels, ordering) every plot consumes.
 
+The example sets `soft_power=6`, the WGCNA FAQ choice for more than 40 samples.
+No power meets the scale-free criteria on these synthetic blocks, so
+`soft_power="auto"` falls back to power 27, and two of the four blocks turn grey
+(see [troubleshooting](troubleshooting.md#automatic-soft-power-selection-fails)).
+
 ```python
 from eigenradiomics import WGCNAReducer
 
-reducer = WGCNAReducer(soft_power="auto", min_module_size=10, store_tom=True)
+reducer = WGCNAReducer(soft_power=6, min_module_size=10, store_tom=True)
 eigengenes = reducer.fit_transform(X)            # samples × modules
 artifacts = reducer.get_reduction_artifacts()
 ```

@@ -15,6 +15,16 @@ from numpy.typing import NDArray
 _MAX_CORE_SCATTER = (0.64, 0.73, 0.82, 0.91, 0.95)
 
 
+def _reference_heights(heights: NDArray) -> tuple[float, float]:
+    """Return the R reference height and the default cut height of the sorted merge heights.
+
+    The reference height is the height of merge round(0.05 * n_merges). The cut
+    height is 99% of the way from the reference height to the top merge.
+    """
+    ref_height = float(heights[max(round(heights.size * 0.05), 1) - 1])
+    return ref_height, 0.99 * (float(heights.max()) - ref_height) + ref_height
+
+
 def _core_scatter(distances: NDArray, members: list[int], min_cluster_size: int) -> float:
     """Return the mean distance in the core of a basic branch (R ``.CoreSize``)."""
     base = min_cluster_size / 2 + 1
@@ -65,8 +75,7 @@ def cutree_hybrid(
     heights = linkage_matrix[:, 2]
     n = heights.size + 1
     labels = np.zeros(n, dtype=int)
-    ref_height = heights[max(round((n - 1) * 0.05), 1) - 1]
-    cut_height = 0.99 * (heights.max() - ref_height) + ref_height
+    ref_height, cut_height = _reference_heights(heights)
     if np.count_nonzero(heights <= cut_height) < min_cluster_size:
         return labels
     scatter_limit = ref_height + _MAX_CORE_SCATTER[deep_split] * (cut_height - ref_height)

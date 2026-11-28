@@ -257,6 +257,19 @@ correlation bottom-right) to keep the central matrix uncluttered.
     categories, or pass explicit `colors=` / `cluster_colors=`, for example from
     `eigenradiomics.plotting.OKABE_ITO`.
 
+## Module edges and names
+
+`show_module_edges=True` draws thin lines at the module edges across the
+heatmap, the strips, the bottom tracks and the right panel, so a reader can
+follow a module from one panel to the next. `show_module_names=True` writes
+each module name at the centre of its longest run on the module strip (in white
+or black, for contrast), when the name fits there; the unassigned label gets no
+name.
+
+```python
+fig = plot_clustered_heatmap(artifacts, show_module_edges=True, show_module_names=True)
+```
+
 ## Final size for a journal
 
 `width_mm=` draws the figure at its final width, for example 180 mm for a

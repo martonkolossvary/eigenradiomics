@@ -361,6 +361,42 @@ def test_title_sits_right_above_the_grid_and_the_colourbar_is_small():
     plt.close(fig)
 
 
+def test_module_edges_cross_every_panel_and_names_sit_on_the_strip():
+    df, z, lab = _blocks()
+    lab = lab.replace({"block2": "grey"})
+    order = list(df.index)  # blocks in order: edges after rows 9 and 19
+    corr = pd.DataFrame(0.1, index=df.index, columns=["a", "b"])
+    fig = plot_clustered_heatmap(
+        df, order=order, cluster_labels=lab, top=[lab.rename("top")],
+        bottom=[Bar(pd.Series(_values(30), index=df.index), title="bar")], right=corr,
+        show_module_edges=True, show_module_names=True,
+    )  # fmt: skip
+
+    def levels(ax, horizontal):
+        lines = [line for line in ax.get_lines() if line.get_linewidth() == 0.4]
+        data = [line.get_ydata() if horizontal else line.get_xdata() for line in lines]
+        return sorted(float(d[0]) for d in data if d[0] == d[-1])
+
+    heat = fig.axes[0]
+    assert levels(heat, True) == [9.5, 19.5] and levels(heat, False) == [9.5, 19.5]
+    assert levels(_bar_axes(fig, "bar"), False) == [9.5, 19.5]
+    assert levels(_corr_axes(fig, 30), True) == [9.5, 19.5]
+    strip = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[:2] == (30, 1)][
+        0
+    ]
+    assert levels(strip, True) == [9.5, 19.5]
+    assert [t.get_text() for t in strip.texts] == ["block0", "block1"]  # not "grey"
+    plt.close(fig)
+
+
+def test_runs_keep_missing_labels_apart():
+    from eigenradiomics.plotting import _runs
+
+    runs = _runs(["a", "a", np.nan, np.nan, "b", "a"])
+    assert [(start, stop) for _, start, stop in runs] == [(0, 2), (2, 4), (4, 5), (5, 6)]
+    assert runs[0][0] == "a" and pd.isna(runs[1][0]) and runs[2][0] == "b" and runs[3][0] == "a"
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

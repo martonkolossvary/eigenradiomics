@@ -292,6 +292,30 @@ def _final_figsize(
     return (width, grid_h + margins["top"] + margins["bottom"]), margins, heat_w
 
 
+def _runs(labels: Sequence[Any]) -> list[tuple[Any, int, int]]:
+    """Return each run of equal labels as (label, start, stop); NaN makes its own runs."""
+    runs: list[tuple[Any, int, int]] = []
+    for index, label in enumerate(labels):
+        same = runs and (runs[-1][0] == label or (pd.isna(runs[-1][0]) and pd.isna(label)))
+        if same:
+            runs[-1] = (runs[-1][0], runs[-1][1], index + 1)
+        else:
+            runs.append((label, index, index + 1))
+    return runs
+
+
+def _draw_edges(
+    axes: Sequence[Axes], positions: Sequence[float], *, rows: bool, cols: bool
+) -> None:
+    """Draw thin lines at the module edges (between rows and/or between columns)."""
+    for ax in axes:
+        for position in positions:
+            if cols:
+                ax.axvline(position, color="0.15", linewidth=0.4, zorder=3)
+            if rows:
+                ax.axhline(position, color="0.15", linewidth=0.4, zorder=3)
+
+
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
     """Put a pandas *obj* in the row order of *index*, by index label.
 
@@ -365,6 +389,8 @@ def plot_clustered_heatmap(
     show_dendrogram: bool = True,
     show_cluster_strip: bool = True,
     show_legend: bool = True,
+    show_module_edges: bool = False,
+    show_module_names: bool = False,
     labels: Any = "auto",
     colorbar_label: str = "Similarity",
     figsize: tuple[float, float] | None = None,
@@ -428,6 +454,12 @@ def plot_clustered_heatmap(
         flipped feature. The right panel and the bottom bars do not change.
     show_dendrogram, show_cluster_strip, show_legend : bool
         Toggle the left dendrogram, the left cluster strip, and the legend column.
+    show_module_edges : bool, default=False
+        Draw thin lines at the module edges across the heatmap, the strips, the
+        bottom tracks and the right panel.
+    show_module_names : bool, default=False
+        Write each module name at the centre of its longest run on the module
+        strip, when it fits there (not for ``unassigned_label``).
     labels : "auto", sequence, Series, None, or False
         Feature tick labels. ``"auto"`` shows names only for small matrices. A
         sequence gives one label per feature in the similarity index order; a
@@ -737,10 +769,10 @@ def plot_clustered_heatmap(
         ax_cbar.tick_params(labelsize=7.0)
 
     # 6. Top categorical strips (aligned with the heatmap columns).
-    _draw_top_strips(fig, grid, strips, strip_color_maps, order_names, col["heat"])
+    top_axes = _draw_top_strips(fig, grid, strips, strip_color_maps, order_names, col["heat"])
 
     # 7. Bottom numeric bars (aligned with the heatmap columns).
-    _draw_bottom_bars(
+    bar_axes = _draw_bottom_bars(
         fig,
         grid,
         heat_row + 1,
@@ -836,6 +868,40 @@ def plot_clustered_heatmap(
         ax_strip.imshow(strip_rgba, aspect="auto", interpolation="nearest")
         ax_strip.set_xticks([])
         ax_strip.set_yticks([])
+        if show_module_names:
+            longest: dict[Any, tuple[int, int]] = {}
+            for label, start, stop in _runs(list(ordered_labels)):
+                best_start, best_stop = longest.get(label, (0, 0))
+                keep = not pd.isna(label) and label != unassigned_label
+                if keep and stop - start > best_stop - best_start:
+                    longest[label] = (start, stop)
+            row_in = ax_strip.get_position().height * fig_h / n
+            for label, (start, stop) in longest.items():
+                if _text_width([label], 7.0) + 0.04 > (stop - start) * row_in:
+                    continue  # the name does not fit along the run
+                red, green, blue, _ = to_rgba(module_color_map.get(label, "lightgrey"))
+                dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+                ax_strip.text(
+                    0.0,
+                    (start + stop - 1) / 2,
+                    str(label),
+                    rotation=90,
+                    ha="center",
+                    va="center",
+                    fontsize=7,
+                    color="white" if dark else "black",
+                )
+
+    # Thin lines at the module edges, across every panel that shares the order.
+    if show_module_edges and labels_series is not None:
+        edge_runs = _runs(list(labels_series.loc[order_names]))
+        edge_lines = [stop - 0.5 for _, _, stop in edge_runs[:-1]]
+        _draw_edges([ax_heat], edge_lines, rows=True, cols=True)
+        _draw_edges(top_axes + bar_axes, edge_lines, rows=False, cols=True)
+        row_axes = ([ax_strip] if draw_strip else []) + (
+            [ax_corr] if corr_panel is not None else []
+        )
+        _draw_edges(row_axes, edge_lines, rows=True, cols=False)
 
     # 10. Right-edge stacked legend column (one titled block per categorical track).
     if has_legend:
@@ -1460,9 +1526,10 @@ def _draw_top_strips(
     order_names: Sequence[Any],
     col_idx: int,
     row_offset: int = 0,
-) -> None:
+) -> list[Axes]:
     """Draw top categorical strips aligned with the columns of the main plot."""
     n = len(order_names)
+    created: list[Axes] = []
     for index, strip in enumerate(strips):
         ordered_cats = strip.data.reindex(order_names)
         color_map = strip_color_maps[index]
@@ -1474,6 +1541,8 @@ def _draw_top_strips(
         ax_top.set_xticks([])
         ax_top.set_yticks([0])
         ax_top.set_yticklabels([strip.title or f"strip {index + 1}"], fontsize=7)
+        created.append(ax_top)
+    return created
 
 
 def _draw_bottom_bars(
@@ -1487,10 +1556,11 @@ def _draw_bottom_bars(
     col_idx: int,
     tick_labels: Sequence[str] | None = None,
     label_pt: float = 6.0,
-) -> None:
+) -> list[Axes]:
     """Draw bottom numeric bars aligned with the columns of the main plot."""
     n = len(order_names)
     n_bottom = len(bars)
+    created: list[Axes] = []
     for index, bar in enumerate(bars):
         ax_bar = fig.add_subplot(grid[row_offset + index, col_idx])
         values = bar.data.reindex(order_names).to_numpy(dtype=float)
@@ -1525,6 +1595,8 @@ def _draw_bottom_bars(
             ax_bar.set_xticklabels(tick_labels, rotation=90, fontsize=label_pt)
         else:
             ax_bar.set_xticks([])
+        created.append(ax_bar)
+    return created
 
 
 def plot_reproducibility_synteny(

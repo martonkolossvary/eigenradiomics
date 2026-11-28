@@ -90,6 +90,7 @@ nav:
       - Harmonize batch effects (ComBat): user_guide/harmonization.md
       - Preprocess feature tables: user_guide/radiomics_preprocessing.md
       - Reduce with WGCNA: reducers/wgcna.md
+      - Reduce with hierarchical modules: reducers/hierarchical.md
       - Reduce with PCA &amp; Sparse PCA: reducers/pca.md
       - Non-linear embeddings: user_guide/embeddings.md
       - Visualize the clustered heatmap: user_guide/clustered_heatmap.md

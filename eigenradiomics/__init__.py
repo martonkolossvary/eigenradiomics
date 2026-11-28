@@ -79,6 +79,7 @@ from eigenradiomics.preprocessing import (
 from eigenradiomics.reducers import (
     BaseModuleReducer,
     BaseReducer,
+    HierarchicalModuleReducer,
     IsomapReducer,
     LLEReducer,
     MDSReducer,
@@ -110,6 +111,7 @@ __all__ = [
     "SizeAdjuster",
     "ComBatHarmonizer",
     "WGCNAReducer",
+    "HierarchicalModuleReducer",
     "PCAReducer",
     "SparsePCAReducer",
     "TSNEReducer",

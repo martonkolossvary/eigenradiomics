@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import numbers
 import os
 import threading
 import warnings
@@ -22,7 +21,7 @@ from numpy.typing import NDArray
 from scipy.cluster.hierarchy import leaves_list, linkage
 from sklearn.utils.validation import check_is_fitted
 
-from eigenradiomics.reducers._modules import BaseModuleReducer
+from eigenradiomics.reducers._modules import BaseModuleReducer, _is_integer
 
 if TYPE_CHECKING:
     import matplotlib.figure
@@ -33,11 +32,6 @@ logger = logging.getLogger(__name__)
 # PyWGCNA 2.2.1 reads them with a 1-based index: deepSplit 0 acts as 1, and
 # deepSplit 4 raises IndexError. The reducer passes the R values directly.
 _MAX_CORE_SCATTER = (0.64, 0.73, 0.82, 0.91, 0.95)
-
-
-def _is_integer(value: Any) -> bool:
-    """Return True for Python and NumPy integers."""
-    return isinstance(value, numbers.Integral)
 
 
 # Lock shared across all WGCNAReducer instances to serialise fd-level
@@ -151,6 +145,7 @@ class WGCNAReducer(BaseModuleReducer):
     """
 
     _reducer_prefix: str = "wgcna"
+    me_diss_threshold: float  # WGCNA always merges; None (no merge) is for the other reducers
     _fitted_attributes = (
         *BaseModuleReducer._fitted_attributes,
         "soft_power_",

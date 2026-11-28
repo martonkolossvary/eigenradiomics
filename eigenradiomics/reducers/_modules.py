@@ -9,9 +9,10 @@ loadings let ``transform`` score new patients without a refit.
 from __future__ import annotations
 
 import logging
+import numbers
 import warnings
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy.cluster.hierarchy import cut_tree, linkage
 from scipy.spatial.distance import squareform
+from scipy.stats import rankdata
 from sklearn.utils.validation import check_is_fitted
 
 from eigenradiomics._utils import check_constant_features
@@ -32,6 +34,72 @@ from eigenradiomics.reducers._wgcna_utils import (
 logger = logging.getLogger(__name__)
 
 GREY = "grey"  # the label of the unassigned features
+
+
+def _is_integer(value: Any) -> bool:
+    """Return True for Python and NumPy integers."""
+    return isinstance(value, numbers.Integral)
+
+
+def _is_real(value: Any) -> bool:
+    """Return True for a Python or NumPy real number that is not a bool."""
+    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+
+
+def _check_option(name: str, value: Any, options: Sequence[Any]) -> None:
+    """Raise a ValueError that names the parameter when ``value`` is not an option."""
+    if value not in options:
+        raise ValueError(f"{name} must be one of {list(options)}, got {value!r}.")
+
+
+def _feature_similarity(
+    X: NDArray[np.float64], method: str, similarity: str, pairwise: bool
+) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
+    """Return the feature similarity S, the distance D = 1 - S, and the undefined pairs.
+
+    Without missing values, the correlation is ``np.corrcoef`` of the data
+    (Pearson) or of its average ranks (Spearman). With ``pairwise=True``, it is
+    ``DataFrame.corr`` with ``min_periods=3``. A pair without a defined
+    correlation gets S = 0. S is symmetric, in [0, 1], with a diagonal of 1, so
+    D is symmetric, in [0, 1], with a diagonal of 0.
+    """
+    if pairwise:
+        corr = pd.DataFrame(X).corr(method=method, min_periods=3).to_numpy(dtype=float)
+    else:
+        data = rankdata(X, axis=0) if method == "spearman" else X
+        corr = np.corrcoef(data, rowvar=False)
+    undefined = ~np.isfinite(corr)
+    np.fill_diagonal(undefined, False)
+    undefined |= undefined.T
+    r = np.where(undefined, 0.0, corr)
+    if similarity == "absolute":
+        S = np.abs(r)
+    elif similarity == "signed":
+        S = (1.0 + r) / 2.0
+    else:  # "positive"
+        S = np.maximum(r, 0.0)
+    S = np.clip((S + S.T) / 2.0, 0.0, 1.0)
+    S[undefined] = 0.0
+    np.fill_diagonal(S, 1.0)
+    D = 1.0 - S
+    np.fill_diagonal(D, 0.0)
+    return S, D, int(np.triu(undefined, k=1).sum())
+
+
+def _name_by_size(labels: list[str]) -> list[str]:
+    """Rename the modules M1, M2, ... by decreasing size; grey keeps its label.
+
+    For equal sizes, the module whose first member comes first gets the lower number.
+    """
+    size: dict[str, int] = {}
+    first: dict[str, int] = {}
+    for pos, label in enumerate(labels):
+        if label != GREY:
+            size[label] = size.get(label, 0) + 1
+            first.setdefault(label, pos)
+    order = sorted(size, key=lambda label: (-size[label], first[label]))
+    names = {label: f"M{number}" for number, label in enumerate(order, start=1)}
+    return [names.get(label, GREY) for label in labels]
 
 
 class BaseModuleReducer(BaseReducer):
@@ -72,10 +140,13 @@ class BaseModuleReducer(BaseReducer):
     # The shared parameters. Each subclass sets them in its __init__.
     missing_strategy: str
     include_grey: bool
-    me_diss_threshold: float
+    me_diss_threshold: float | None
     n_module_components: int
     orient_eigengenes: str | bool
     n_jobs: int | None
+
+    # The smallest number of (non-constant) features that fit accepts.
+    _min_features: int = 3
 
     # The fitted attributes that a refit removes. A subclass adds its own.
     _fitted_attributes: tuple[str, ...] = (
@@ -112,6 +183,10 @@ class BaseModuleReducer(BaseReducer):
     def _signed_merge(self) -> bool:
         """Return True to merge modules by 1 - r, or False to merge by 1 - |r|."""
 
+    def _orientation_mode(self) -> str | bool:
+        """Return the sign rule that the eigengene fit applies."""
+        return self.orient_eigengenes
+
     def _clear_fitted_attributes(self) -> None:
         """Remove all fitted attributes so a refit starts clean."""
         for attr in self._fitted_attributes:
@@ -143,10 +218,10 @@ class BaseModuleReducer(BaseReducer):
                 f"{name} requires n_samples >= 3 to estimate correlations; "
                 f"got n_samples = {n_samples}."
             )
-        if n_features < 3:
+        if n_features < self._min_features:
             raise ValueError(
-                f"{name} requires n_features >= 3 to build a correlation network; "
-                f"got n_features = {n_features}."
+                f"{name} requires n_features >= {self._min_features} to build a correlation "
+                f"network; got n_features = {n_features}."
             )
 
         if self.missing_strategy == "raise":
@@ -191,10 +266,10 @@ class BaseModuleReducer(BaseReducer):
         # Only non-constant features can be in a module.
         self.network_features_ = np.flatnonzero(~constant_mask)
         n_net = self.network_features_.size
-        if n_net < 3:
+        if n_net < self._min_features:
             raise ValueError(
-                f"{name} requires at least 3 non-constant features to build a "
-                f"correlation network; got {n_net}."
+                f"{name} requires at least {self._min_features} non-constant features to "
+                f"build a correlation network; got {n_net}."
             )
         return X_imputed, X_filled
 
@@ -215,13 +290,15 @@ class BaseModuleReducer(BaseReducer):
             )
             self.impute_values_[nan_mask] = 0.0
 
-    def _store_modules(self, labels: list[str], X_filled: NDArray) -> None:
+    def _store_modules(
+        self, labels: list[str], X_filled: NDArray, names: list[str] | None = None
+    ) -> None:
         """Store the module of each feature, the modules and their loadings.
 
-        The modules come in alphabetical order. ``"grey"`` gives scores only
-        when ``include_grey=True``.
+        The modules come in the order of ``names`` (default: alphabetical order).
+        ``"grey"`` gives scores only when ``include_grey=True``.
         """
-        names = sorted(set(labels))
+        names = sorted(set(labels)) if names is None else list(names)
         if not self.include_grey and GREY in names:
             names.remove(GREY)
         self.module_labels_ = list(labels)
@@ -328,7 +405,7 @@ class BaseModuleReducer(BaseReducer):
                     X_arr,
                     self.module_assignments_[mod],
                     n_module_components,
-                    self.orient_eigengenes,
+                    self._orientation_mode(),
                 )
                 for mod in self.module_names_
             )
@@ -339,7 +416,7 @@ class BaseModuleReducer(BaseReducer):
                     X_arr,
                     self.module_assignments_[mod],
                     n_module_components,
-                    self.orient_eigengenes,
+                    self._orientation_mode(),
                 )
                 for mod in self.module_names_
             ]
@@ -580,3 +657,281 @@ class BaseModuleReducer(BaseReducer):
         if not frames:
             return None
         return pd.concat(frames, ignore_index=True)
+
+
+class _SimilarityModuleReducer(BaseModuleReducer):
+    """Shared steps of the module reducers that cluster a feature similarity.
+
+    A subclass computes S and D with ``_network_similarity``, groups the network
+    features, and passes the groups to ``_finish_fit``. ``_finish_fit`` names the
+    modules by size, merges close modules (if asked), stores the loadings, and
+    finds the representative feature of each module.
+    """
+
+    # The shared parameters of the new reducers. Each subclass sets them in __init__.
+    correlation_method: str
+    similarity: str
+    min_module_size: int
+    summary: str
+    representative_candidates: Sequence[str] | None
+    store_similarity: bool
+
+    # Two features can make a module. (The scikit-learn checks also fit two features.)
+    _min_features = 2
+
+    _fitted_attributes = (
+        *BaseModuleReducer._fitted_attributes,
+        "similarity_",
+        "representatives_",
+        "module_summary_",
+    )
+
+    def _signed_merge(self) -> bool:
+        """Merge by 1 - |r| for an absolute similarity, else by 1 - r."""
+        return self.similarity != "absolute"
+
+    def _orientation_mode(self) -> str | bool:
+        """Fit "representative" as "hub_feature"; ``_finish_fit`` then orients the first one."""
+        if self.orient_eigengenes == "representative":
+            return "hub_feature"
+        return self.orient_eigengenes
+
+    def _validate_module_params(self) -> None:
+        """Check the shared parameters. Each message names the parameter and the value."""
+        _check_option("correlation_method", self.correlation_method, ("spearman", "pearson"))
+        _check_option("similarity", self.similarity, ("absolute", "signed", "positive"))
+        if not _is_integer(self.min_module_size) or self.min_module_size < 1:
+            raise ValueError(
+                f"min_module_size must be a positive integer, got {self.min_module_size!r}."
+            )
+        for name in ("include_grey", "store_similarity"):
+            if not isinstance(getattr(self, name), (bool, np.bool_)):
+                raise ValueError(f"{name} must be True or False, got {getattr(self, name)!r}.")
+        threshold = self.me_diss_threshold
+        if threshold is not None and (not _is_real(threshold) or not 0 <= threshold <= 1):
+            raise ValueError(
+                f"me_diss_threshold must be None or a number in [0, 1], got {threshold!r}."
+            )
+        _check_option("summary", self.summary, ("eigengene", "medoid"))
+        if not _is_integer(self.n_module_components) or self.n_module_components < 1:
+            raise ValueError(
+                "n_module_components must be a positive integer, "
+                f"got {self.n_module_components!r}."
+            )
+        if self.summary == "medoid" and self.n_module_components != 1:
+            raise ValueError(
+                "n_module_components must be 1 when summary='medoid', "
+                f"got {self.n_module_components!r}."
+            )
+        _check_option(
+            "orient_eigengenes",
+            self.orient_eigengenes,
+            ("representative", "mean_correlation", "hub_feature", "sum_loadings", True, False),
+        )
+        candidates = self.representative_candidates
+        if candidates is not None and (
+            isinstance(candidates, str)
+            or not isinstance(candidates, Iterable)
+            or not all(isinstance(name, str) for name in candidates)
+        ):
+            raise ValueError(
+                "representative_candidates must be None or a list of feature names, "
+                f"got {candidates!r}."
+            )
+        _check_option(
+            "missing_strategy",
+            self.missing_strategy,
+            ("raise", "zero", "floor", "mean", "median", "pairwise"),
+        )
+        if self.n_jobs is not None and (not _is_integer(self.n_jobs) or self.n_jobs == 0):
+            raise ValueError(f"n_jobs must be a non-zero integer or None, got {self.n_jobs!r}.")
+
+    def _network_similarity(
+        self, X_imputed: NDArray[np.float64]
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """Return S and D of the network features; warn for pairs without a correlation."""
+        S, D, n_undefined = _feature_similarity(
+            X_imputed[:, self.network_features_],
+            self.correlation_method,
+            self.similarity,
+            self.missing_strategy == "pairwise",
+        )
+        if n_undefined > 0:
+            warnings.warn(
+                f"{n_undefined} feature pair(s) have no defined correlation (fewer than 3 "
+                "shared samples, or a feature without variation on them); their similarity "
+                "is 0.",
+                stacklevel=3,
+            )
+        if self.store_similarity:
+            self.similarity_ = S
+        return S, D
+
+    def _finish_fit(
+        self,
+        clusters: NDArray[np.intp],
+        X_imputed: NDArray[np.float64],
+        X_filled: NDArray[np.float64],
+        S: NDArray[np.float64],
+        D: NDArray[np.float64],
+    ) -> None:
+        """Turn the groups of the network features into scored modules.
+
+        ``clusters`` holds a group number for each network feature. A group
+        smaller than ``min_module_size`` is grey.
+        """
+        name = type(self).__name__
+        n_features = len(self.feature_names_in_)
+        groups, sizes = np.unique(clusters, return_counts=True)
+        kept = {int(g) for g, n in zip(groups, sizes, strict=True) if n >= self.min_module_size}
+        labels = [GREY] * n_features
+        for pos, group in zip(self.network_features_, clusters, strict=True):
+            if int(group) in kept:
+                labels[pos] = f"group{int(group)}"
+        labels = _name_by_size(labels)
+        if self.me_diss_threshold is not None:
+            X_merge = (
+                pd.DataFrame(X_imputed).rank(axis=0).to_numpy()
+                if self.correlation_method == "spearman"
+                else X_imputed
+            )
+            labels = _name_by_size(self._merge_close_modules(X_merge, labels, protect=GREY))
+        modules = sorted({label for label in labels if label != GREY}, key=lambda m: int(m[1:]))
+        self._store_modules(labels, X_filled, names=modules + [GREY] * (GREY in labels))
+
+        network_pos = {int(pos): i for i, pos in enumerate(self.network_features_)}
+        allowed = self._candidate_positions()
+        without: list[str] = []  # the modules without a representative candidate
+        self.representatives_: dict[str, str] = {}
+        self.module_summary_ = pd.DataFrame(
+            [
+                self._summarise_module(module, X_filled, S, D, network_pos, allowed, without)
+                for module in self.module_names_
+            ],
+            columns=[
+                "module",
+                "size",
+                "representative",
+                "variance_explained",
+                "mean_similarity",
+                "center",
+            ],
+        )
+        if without:
+            warnings.warn(
+                f"{len(without)} module(s) have no representative candidate; their "
+                f"representative comes from all members: {', '.join(without[:5])}.",
+                stacklevel=3,
+            )
+        if not modules:
+            warnings.warn(
+                f"{name} found no modules: all {n_features} features are grey, and transform "
+                f"gives {self.n_components_} score(s).",
+                stacklevel=3,
+            )
+            return
+        grey = [i for i in self.network_features_ if labels[i] == GREY]
+        if grey:
+            names = ", ".join(str(self.feature_names_in_[i]) for i in grey[:5])
+            suffix = " ..." if len(grey) > 5 else ""
+            warnings.warn(
+                f"{len(grey)} feature(s) are in no module, because their group is smaller than "
+                f"min_module_size ({self.min_module_size}). They are grey: {names}{suffix}.",
+                stacklevel=3,
+            )
+
+    def _candidate_positions(self) -> set[int] | None:
+        """Return the input positions of the representative candidates (None: all features)."""
+        if self.representative_candidates is None:
+            return None
+        position = {str(feature): i for i, feature in enumerate(self.feature_names_in_)}
+        wanted = list(dict.fromkeys(self.representative_candidates))
+        unknown = [feature for feature in wanted if feature not in position]
+        if unknown:
+            warnings.warn(
+                f"{len(unknown)} representative candidate(s) are not input features and are "
+                f"ignored: {', '.join(unknown[:5])}.",
+                stacklevel=4,
+            )
+        return {position[feature] for feature in wanted if feature in position}
+
+    def _summarise_module(
+        self,
+        module: str,
+        X_filled: NDArray[np.float64],
+        S: NDArray[np.float64],
+        D: NDArray[np.float64],
+        network_pos: dict[int, int],
+        allowed: set[int] | None,
+        without: list[str],
+    ) -> dict[str, Any]:
+        """Find the representative of a module, orient its loadings, and describe it.
+
+        A module without a representative candidate is added to ``without``.
+        """
+        members = self.module_assignments_[module]
+        in_network = [k for k, pos in enumerate(members) if int(pos) in network_pos]
+        pool = in_network
+        if allowed is not None:
+            pool = [k for k in in_network if int(members[k]) in allowed]
+            if not pool and in_network:
+                without.append(module)
+                pool = in_network
+        if pool:
+            rows = [network_pos[int(members[k])] for k in pool]
+            columns = [network_pos[int(members[k])] for k in in_network]
+            choice = pool[int(np.argmin(D[np.ix_(rows, columns)].sum(axis=1)))]
+        else:  # a grey module of constant features only
+            choice = 0
+        representative = str(self.feature_names_in_[members[choice]])
+        self.representatives_[module] = representative
+
+        loadings = self.module_loadings_[module]
+        if self.orient_eigengenes == "representative":
+            first = loadings[:, 0] if loadings.ndim == 2 else loadings
+            if first[choice] < 0:
+                if loadings.ndim == 2:
+                    loadings[:, 0] = -loadings[:, 0]
+                else:
+                    self.module_loadings_[module] = -loadings
+        if self.summary == "medoid":
+            one_hot = np.zeros(len(members))
+            one_hot[choice] = 1.0
+            self.module_loadings_[module] = one_hot
+
+        scaled = np.nan_to_num(
+            (X_filled[:, members] - self.module_centers_[module]) / self.module_scales_[module],
+            nan=0.0,
+        )
+        singular = np.linalg.svd(scaled, compute_uv=False)
+        total = float(np.sum(singular**2))
+        idx = [network_pos[int(members[k])] for k in in_network]
+        if len(idx) > 1:
+            block = S[np.ix_(idx, idx)]
+            mean_similarity = float(block[~np.eye(len(idx), dtype=bool)].mean())
+        else:
+            mean_similarity = np.nan
+        return {
+            "module": module,
+            "size": len(members),
+            "representative": representative,
+            "variance_explained": float(singular[0] ** 2 / total) if total > 0 else np.nan,
+            "mean_similarity": mean_similarity,
+            "center": None,
+        }
+
+    def inverse_transform(self, Y: NDArray) -> NDArray:
+        """Map scores back to the features. Not defined for ``summary="medoid"``."""
+        if self.summary == "medoid":
+            raise NotImplementedError(
+                "inverse_transform is not defined for summary='medoid', because the score "
+                "of a module is one feature."
+            )
+        return super().inverse_transform(Y)
+
+    def _artifact_similarity(self) -> pd.DataFrame | None:
+        """The similarity of the network features (with ``store_similarity=True``)."""
+        if not hasattr(self, "similarity_"):
+            return None
+        names = self.feature_names_in_[self.network_features_]
+        return pd.DataFrame(self.similarity_, index=names, columns=names)

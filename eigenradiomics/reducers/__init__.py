@@ -9,6 +9,7 @@ from eigenradiomics.reducers._embeddings import (
     TSNEReducer,
     UMAPReducer,
 )
+from eigenradiomics.reducers._hierarchical import HierarchicalModuleReducer
 from eigenradiomics.reducers._modules import BaseModuleReducer
 from eigenradiomics.reducers._pca import PCAReducer, SparsePCAReducer
 from eigenradiomics.reducers._wgcna import WGCNAReducer
@@ -17,6 +18,7 @@ __all__ = [
     "BaseReducer",
     "BaseModuleReducer",
     "WGCNAReducer",
+    "HierarchicalModuleReducer",
     "PCAReducer",
     "SparsePCAReducer",
     "TSNEReducer",

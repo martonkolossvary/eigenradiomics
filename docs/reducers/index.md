@@ -22,7 +22,7 @@ While different algorithms operate under distinct statistical assumptions, all r
 
 Reducers are categorized based on their ability to project out-of-sample data:
 
-* **Inductive Reducers** (`WGCNAReducer`, `PCAReducer`, `SparsePCAReducer`, `UMAPReducer`, `IsomapReducer`, `LLEReducer`): Learn parametric or kernel projection operators during `fit()` and can project unseen samples via `transform()` and `transform_paired()`.
+* **Inductive Reducers** (`WGCNAReducer`, `HierarchicalModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `UMAPReducer`, `IsomapReducer`, `LLEReducer`): Learn parametric or kernel projection operators during `fit()` and can project unseen samples via `transform()` and `transform_paired()`.
 * **Transductive Reducers** (`TSNEReducer`, `MDSReducer`, `SpectralReducer`): Optimize low-dimensional coordinates directly for the training set and do not support out-of-sample transformation. Calling `transform()` or `transform_paired()` raises an informative `NotImplementedError`.
 
 ---
@@ -122,6 +122,7 @@ artifacts.similarity     # feature × feature DataFrame, or None
 | Reducer | Category | Description |
 | :--- | :--- | :--- |
 | [`WGCNAReducer`](wgcna.md) | Inductive | Weighted Gene Co-expression Network Analysis with missingness & sign alignment. |
+| [`HierarchicalModuleReducer`](hierarchical.md) | Inductive | Feature modules from hierarchical clustering of a correlation similarity, with a representative feature for each module. |
 | [`PCAReducer`](pca.md) | Inductive | Standard linear Principal Component Analysis with full reconstruction support. |
 | [`SparsePCAReducer`](pca.md) | Inductive | Sparse PCA with $L_1$ penalty yielding sparse, interpretable loadings. |
 | [`UMAPReducer`](../user_guide/embeddings.md) | Inductive | Uniform Manifold Approximation and Projection for non-linear manifold learning. |

@@ -59,6 +59,17 @@ mtr["p_fdr"]   # Benjamini-Hochberg FDR
 `mtr["r"]` (with `mtr["p_fdr"]` for significance) is a compact summary linking the
 reduced space to outcomes.
 
+`plot_module_trait_heatmap` draws it as the classic WGCNA figure: modules ×
+traits, r printed in each cell, and a black box (with bold text) on each cell
+with an FDR below `alpha`. Modules named by R WGCNA colours get a colour swatch;
+pass `module_colors=` for other names:
+
+```python
+from eigenradiomics import plot_module_trait_heatmap
+
+fig = plot_module_trait_heatmap(mtr, alpha=0.05, title="Module-trait relationships")
+```
+
 ---
 
 ## Feature Hubness and Module Membership

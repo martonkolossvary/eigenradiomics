@@ -6,6 +6,8 @@ Public plotting utilities.
 
 ::: eigenradiomics.plotting.plot_module_composition
 
+::: eigenradiomics.plotting.plot_module_trait_heatmap
+
 ::: eigenradiomics.plotting.plot_reproducibility_synteny
 
 ::: eigenradiomics.plotting.Strip

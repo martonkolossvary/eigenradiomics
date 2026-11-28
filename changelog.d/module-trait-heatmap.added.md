@@ -1,0 +1,1 @@
+`plot_module_trait_heatmap`: the classic WGCNA module-trait figure from the output of `compute_module_trait_associations`: modules by traits, r printed in each cell, and a black box with bold text on each cell with an FDR below `alpha`.

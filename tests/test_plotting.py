@@ -22,6 +22,7 @@ from eigenradiomics import (  # noqa: E402
     plot_eigengene_profiles,
     plot_hub_significance,
     plot_module_composition,
+    plot_module_trait_heatmap,
 )
 
 
@@ -395,6 +396,46 @@ def test_runs_keep_missing_labels_apart():
     runs = _runs(["a", "a", np.nan, np.nan, "b", "a"])
     assert [(start, stop) for _, start, stop in runs] == [(0, 2), (2, 4), (4, 5), (5, 6)]
     assert runs[0][0] == "a" and pd.isna(runs[1][0]) and runs[2][0] == "b" and runs[3][0] == "a"
+
+
+def _associations():
+    modules = ["blue", "turquoise", "grey"]
+    traits = ["Age", "LDL-C"]
+    r = pd.DataFrame([[0.36, -0.0004], [-0.45, np.nan], [0.1, 0.2]], index=modules, columns=traits)
+    p_fdr = pd.DataFrame(
+        [[0.01, 0.9], [0.001, np.nan], [0.5, 0.04]], index=modules, columns=traits
+    )
+    return {"r": r, "p": p_fdr, "p_fdr": p_fdr}
+
+
+def test_module_trait_heatmap_prints_r_and_boxes_the_significant_cells():
+    from matplotlib.patches import Rectangle
+
+    fig = plot_module_trait_heatmap(_associations())
+    ax = fig.axes[0]
+    cells = {t.get_text(): t.get_fontweight() for t in ax.texts}
+    assert cells == {
+        "0.36": "bold", "0.00": "normal", "-0.45": "bold", "0.10": "normal", "0.20": "bold",
+    }  # fmt: skip
+    boxes = [p for p in ax.patches if isinstance(p, Rectangle) and not p.get_fill()]
+    swatches = [p for p in ax.patches if isinstance(p, Rectangle) and p.get_fill()]
+    assert len(boxes) == 3
+    assert len(swatches) == 3  # the module names are R colours
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["blue", "turquoise", "grey"]
+    plt.close(fig)
+
+
+def test_module_trait_heatmap_options_and_errors():
+    assoc = _associations()
+    assoc = {key: frame.rename(index={"blue": "M1"}) for key, frame in assoc.items()}
+    fig, ax = plt.subplots()
+    out = plot_module_trait_heatmap(assoc, ax=ax, alpha=0.005)
+    assert out is fig
+    assert sum(1 for p in ax.patches if not p.get_fill()) == 1  # only the cell with 0.001
+    assert all(p.get_fill() is False for p in ax.patches)  # "M1" is no R colour: no swatches
+    plt.close(fig)
+    with pytest.raises(ValueError, match="p_fdr"):
+        plot_module_trait_heatmap({"r": assoc["r"]})
 
 
 def test_order_from_cluster_labels_only():

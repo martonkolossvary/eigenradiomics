@@ -67,6 +67,7 @@ from eigenradiomics.plotting import (
     plot_eigengene_profiles,
     plot_hub_significance,
     plot_module_composition,
+    plot_module_trait_heatmap,
     plot_reproducibility_synteny,
 )
 from eigenradiomics.preprocessing import (
@@ -151,6 +152,7 @@ __all__ = [
     "Bar",
     "CorrPanel",
     "plot_module_composition",
+    "plot_module_trait_heatmap",
     "plot_hub_significance",
     "plot_eigengene_profiles",
     "plot_batch_distributions",

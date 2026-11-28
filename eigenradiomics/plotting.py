@@ -1028,6 +1028,7 @@ def plot_module_composition(
     ax.set_xlim(0.0, 1.12 if shares else 1.12 * float(left.max()))
     if shares:
         ax.xaxis.set_major_formatter(PercentFormatter(1.0))
+        ax.spines["bottom"].set_bounds(0.0, 1.0)
     ax.set_xlabel("Share of features" if shares else "Features", fontsize=7)
     ax.tick_params(labelsize=7)
     for side in ("top", "right"):
@@ -1041,6 +1042,145 @@ def plot_module_composition(
         title_fontsize=7,
         handlelength=1.0,
     )
+    if title is not None:
+        ax.set_title(title, fontsize=8)
+    if own_figure:
+        fig.tight_layout()
+    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return fig
+
+
+def plot_module_trait_heatmap(
+    associations: Mapping[str, pd.DataFrame],
+    *,
+    alpha: float = 0.05,
+    value_format: str = "{:.2f}",
+    cmap: str = "RdBu_r",
+    vmin: float = -1.0,
+    vmax: float = 1.0,
+    module_colors: Mapping[Any, Any] | None = None,
+    colorbar_label: str = "Correlation",
+    title: str | None = None,
+    ax: Axes | None = None,
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> plt.Figure:
+    """Plot the module-trait relationships: modules x variables, with r in each cell.
+
+    This is the classic WGCNA figure. Each cell is coloured by the correlation
+    r of a module score with a variable and shows r as text. A black box marks
+    each cell with an FDR below *alpha*, and its text is bold.
+
+    Parameters
+    ----------
+    associations : mapping of DataFrame
+        The output of :func:`~eigenradiomics.compute_module_trait_associations`:
+        ``{"r", "p", "p_fdr"}``, each modules x variables. ``"r"`` and
+        ``"p_fdr"`` are used; the rows and columns follow ``"r"``.
+    alpha : float, default=0.05
+        The FDR threshold of the boxes.
+    value_format : str, default="{:.2f}"
+        The format of r in the cells.
+    cmap, vmin, vmax :
+        The diverging colour scale of r.
+    module_colors : mapping, optional
+        ``{module: colour}``: a colour swatch left of each row. Without it,
+        modules named by R WGCNA colours get these colours, and other modules
+        get no swatch.
+    colorbar_label : str, default="Correlation"
+        The label of the colourbar; the FDR threshold is added to it.
+    title : str, optional
+        Axes title.
+    ax : matplotlib.axes.Axes, optional
+        Draw into this axes; otherwise into a new figure.
+    figsize : tuple, optional
+        Size of a new figure; auto-sized from the table otherwise.
+    path, dpi, save_pdf, save_tiff :
+        Save the figure, as in :func:`plot_clustered_heatmap`.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+    """
+    from matplotlib.patches import Rectangle
+
+    if "r" not in associations or "p_fdr" not in associations:
+        raise ValueError(
+            "associations needs 'r' and 'p_fdr', as compute_module_trait_associations gives."
+        )
+    r = associations["r"]
+    fdr = associations["p_fdr"].reindex(index=r.index, columns=r.columns).to_numpy(dtype=float)
+    values = r.to_numpy(dtype=float)
+    n_rows, n_cols = values.shape
+    if ax is None:
+        size = figsize or (1.6 + 0.5 * n_cols, 1.0 + 0.3 * n_rows)
+        fig, ax = plt.subplots(figsize=size)
+        own_figure = True
+    else:
+        fig = cast(plt.Figure, ax.get_figure())
+        own_figure = False
+    image = ax.imshow(
+        values, cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto", interpolation="nearest"
+    )
+    significant = fdr < alpha
+    for row in range(n_rows):
+        for column in range(n_cols):
+            value = values[row, column]
+            if not np.isfinite(value):
+                continue
+            red, green, blue, _ = image.cmap(image.norm(value))
+            dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+            label = value_format.format(value)
+            if label.startswith("-") and float(label) == 0:
+                label = label[1:]  # no "-0.00"
+            ax.text(
+                column,
+                row,
+                label,
+                ha="center",
+                va="center",
+                fontsize=7,
+                color="white" if dark else "black",
+                fontweight="bold" if significant[row, column] else "normal",
+            )
+            if significant[row, column]:
+                ax.add_patch(
+                    Rectangle(
+                        (column - 0.5, row - 0.5),
+                        1,
+                        1,
+                        fill=False,
+                        edgecolor="black",
+                        linewidth=1.0,
+                    )
+                )
+    ax.set_xticks(range(n_cols))
+    ax.set_xticklabels([str(name) for name in r.columns], rotation=45, ha="right", fontsize=7)
+    ax.set_yticks(range(n_rows))
+    ax.set_yticklabels([str(name) for name in r.index], fontsize=7)
+    colors = module_colors if module_colors is not None else _r_module_colors(list(r.index))
+    if colors:
+        for row, module in enumerate(r.index):
+            swatch = Rectangle(
+                (-0.95, row - 0.4),
+                0.3,
+                0.8,
+                facecolor=colors.get(module, "lightgrey"),
+                edgecolor="0.3",
+                linewidth=0.4,
+                clip_on=False,
+            )
+            ax.add_patch(swatch)
+        ax.tick_params(axis="y", pad=12)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    colorbar = fig.colorbar(image, ax=ax, fraction=0.05, pad=0.02)
+    colorbar.set_label(f"{colorbar_label}\n(box: FDR < {alpha:g})", fontsize=7)
+    colorbar.ax.tick_params(labelsize=7)
     if title is not None:
         ax.set_title(title, fontsize=8)
     if own_figure:

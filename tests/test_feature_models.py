@@ -1090,3 +1090,22 @@ def test_glmm_not_converged_warning(monkeypatch):
     )
     assert (res.table["status"] == "not_converged").all()
     assert res.table["error"].str.contains("VB fitting").all()
+
+
+def test_signed_manhattan_bar_and_the_fdr_cut():
+    X, meta = _data()
+    res = compute_feature_associations(X, meta["y"], adjust_for=["age"], covariate_data=meta)
+    rows = res.table[(res.table["model"] == "Adjusted") & (res.table["status"] == "ok")]
+    rows = rows.set_index("feature")
+    bar = res.bar("Adjusted", value="signed_neg_log10_p", reference="fdr", symmetric=True)
+    expected = np.sign(rows["coef"]) * -np.log10(rows["p_value"])
+    np.testing.assert_allclose(bar.data.loc[rows.index], expected)
+    assert bar.data.drop(rows.index).isna().all()  # a feature without a fit gives NaN
+    passed = rows.loc[rows["p_fdr"] < 0.05, "p_value"]
+    assert len(passed) > 0
+    assert bar.reference == pytest.approx(-np.log10(passed.max()))
+    assert bar.symmetric is True
+    none_pass = res.bar("Adjusted", reference="fdr", alpha=1e-300)
+    assert none_pass.reference is None
+    with pytest.raises(ValueError, match="reference must be"):
+        res.bar(reference="half")

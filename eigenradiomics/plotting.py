@@ -82,12 +82,19 @@ class Bar:
         otherwise any Matplotlib colour applied to all bars.
     reference : float, optional
         If set, draw a dashed horizontal reference line (e.g. ``-log10(0.05)``).
+    symmetric : bool, default=False
+        Draw a signed track: the y axis is symmetric about a zero line, and the
+        reference line is drawn at ``+reference`` and ``-reference``. Use it for
+        a signed Manhattan track, ``sign(effect) * -log10 p``, with the FDR cut
+        (for example ``FeatureAssociationResult.bar("signed_neg_log10_p",
+        reference="fdr", symmetric=True)``).
     """
 
     data: pd.Series
     title: str | None = None
     color: str = "by_module"
     reference: float | None = None
+    symmetric: bool = False
 
 
 @dataclass
@@ -1395,13 +1402,23 @@ def _draw_bottom_bars(
             bar_color = bar.color if bar.color != "by_module" else _DEFAULT_BAR_COLOR
         ax_bar.bar(np.arange(n), values, width=1.0, color=bar_color, linewidth=0)
         ax_bar.set_xlim(-0.5, n - 0.5)
-        if bar.reference is not None:
-            ax_bar.axhline(bar.reference, ls="--", lw=0.8, color="0.4")
+        references = [] if bar.reference is None else [bar.reference]
+        if bar.symmetric:
+            finite = np.abs(values[np.isfinite(values)])
+            top = max(float(finite.max()) if finite.size else 0.0, abs(bar.reference or 0.0))
+            top = 1.05 * top if top > 0 else 1.0
+            ax_bar.set_ylim(-top, top)
+            ax_bar.axhline(0.0, lw=0.5, color="0.3")
+            references += [-reference for reference in references]
+        for reference in references:
+            ax_bar.axhline(reference, ls="--", lw=0.8, color="0.4")
         ax_bar.set_ylabel(
             bar.title or f"bar {index + 1}", rotation=0, ha="right", va="center", fontsize=7
         )
-        ax_bar.yaxis.set_major_locator(MaxNLocator(nbins=2))
-        ax_bar.tick_params(labelsize=6)
+        ax_bar.yaxis.set_major_locator(
+            MaxNLocator(nbins=4, symmetric=bar.symmetric, min_n_ticks=3)
+        )
+        ax_bar.tick_params(labelsize=7)
         if index == n_bottom - 1 and tick_labels is not None:
             ax_bar.set_xticks(range(n))
             ax_bar.set_xticklabels(tick_labels, rotation=90, fontsize=6)

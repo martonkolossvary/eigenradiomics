@@ -1,0 +1,1 @@
+`Bar(..., symmetric=True)` draws a signed track with a zero line and the reference line on both sides. `FeatureAssociationResult.bar` gets the value `"signed_neg_log10_p"` (`sign(coef) * -log10 p`), `reference="fdr"` (the FDR cut of the tier, with `alpha`) and `symmetric`. The y axis of every bottom track now has at least 3 ticks, in 7 pt text.

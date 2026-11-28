@@ -274,6 +274,34 @@ def test_flip_changes_the_signs_and_marks_the_flipped_features():
         plot_clustered_heatmap(upper, flip=[1, -1])
 
 
+def _bar_axes(fig: plt.Figure, title: str) -> plt.Axes:
+    """The axes of the bottom bar with this title."""
+    for ax in fig.axes:
+        if ax.get_ylabel() == title:
+            return ax
+    raise AssertionError(f"no bar titled {title!r}")
+
+
+def test_symmetric_bar_draws_the_cut_on_both_sides():
+    df, z, lab = _blocks()
+    values = pd.Series(np.linspace(-3.0, 2.0, 30), index=df.index)
+    bars = [
+        Bar(values, title="signed", reference=1.3, symmetric=True),
+        Bar(values.abs(), title="p"),
+    ]
+    fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=bars)
+    ax = _bar_axes(fig, "signed")
+    low, high = ax.get_ylim()
+    assert low == pytest.approx(-high) and high == pytest.approx(3.15)
+    levels = sorted(round(line.get_ydata()[0], 6) for line in ax.get_lines())
+    assert levels == [-1.3, 0.0, 1.3]
+    ticks = [t for t in ax.get_yticks() if low <= t <= high]
+    assert len(ticks) >= 3 and 0.0 in ticks
+    plain = _bar_axes(fig, "p")
+    assert len([t for t in plain.get_yticks() if 0 <= t <= plain.get_ylim()[1]]) >= 3
+    plt.close(fig)
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

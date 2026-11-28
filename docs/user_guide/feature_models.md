@@ -221,6 +221,9 @@ from eigenradiomics import plot_clustered_heatmap
 bar = result.bar(tier="Adjusted", value="neg_log10_p", reference=-np.log10(0.05))
 plot_clustered_heatmap(artifacts, bottom=[bar])
 
+# a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides
+signed = result.bar("Adjusted", value="signed_neg_log10_p", reference="fdr", symmetric=True)
+
 # a feature × tier effect matrix for the right correlation panel
 panel = result.matrix(value="log2_effect")
 

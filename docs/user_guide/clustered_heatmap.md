@@ -157,6 +157,19 @@ fig = plot_clustered_heatmap(
 Set `color="by_module"` (the default) to tint each bar by its feature's module,
 or pass any Matplotlib colour to use a single fixed colour for the whole track.
 
+`Bar(..., symmetric=True)` draws a signed track: the y axis is symmetric about a
+zero line, and the `reference` line is drawn on both sides. A signed Manhattan
+track shows `sign(effect) * -log10 p` with the FDR cut; a
+`FeatureAssociationResult` makes it in one call:
+
+```python
+signed = result.bar("Adjusted", value="signed_neg_log10_p", reference="fdr", symmetric=True)
+fig = plot_clustered_heatmap(artifacts, bottom=[signed])
+```
+
+`reference="fdr"` is the `-log10` of the largest p-value with an FDR below
+`alpha` (default 0.05); with no such feature, there is no line.
+
 ## Right correlation panel
 
 Pass a features × variables correlation matrix via `right` to add a panel on the

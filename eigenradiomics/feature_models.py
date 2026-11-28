@@ -136,14 +136,21 @@ class FeatureAssociationResult:
         *,
         value: str = "neg_log10_p",
         title: str | None = None,
-        reference: float | None = None,
+        reference: float | str | None = None,
         color: str = "by_module",
+        symmetric: bool = False,
+        alpha: float = 0.05,
     ) -> Bar:
         """Return a heatmap :class:`~eigenradiomics.Bar` of a per-feature statistic.
 
-        ``value`` is one of ``"neg_log10_p"``, ``"neg_log10_fdr"``, ``"log2_effect"``,
-        ``"coef"``, ``"effect"``, ``"statistic"``. The bar (indexed by feature) drops
-        straight into ``plot_clustered_heatmap(..., bottom=[bar])``.
+        ``value`` is one of ``"neg_log10_p"``, ``"neg_log10_fdr"``,
+        ``"signed_neg_log10_p"`` (``sign(coef) * -log10 p``, a signed Manhattan
+        track), ``"log2_effect"``, ``"coef"``, ``"effect"``, ``"statistic"``. The bar
+        (indexed by feature) drops straight into ``plot_clustered_heatmap(...,
+        bottom=[bar])``. ``reference="fdr"`` draws the FDR cut of the tier: the
+        ``-log10`` of the largest p-value with an FDR below *alpha* (no line when
+        no feature passes). ``symmetric=True`` draws a signed track with the
+        reference line on both sides.
         A row whose status is not ``"ok"`` (e.g. ``"not_converged"``) gives NaN.
         ``"log2_effect"`` is log2 of the odds or hazard ratio; it is NaN for a
         linear (continuous-outcome) beta. A p-value of 0 is clipped to the smallest
@@ -153,7 +160,20 @@ class FeatureAssociationResult:
 
         series = self._tier_value(tier, value)
         label = title if title is not None else value
-        return Bar(series.rename(label), title=label, reference=reference, color=color)
+        if reference == "fdr":
+            table = self.table
+            rows = table[table["model"].eq(tier or self.tiers[0]) & table["status"].eq("ok")]
+            passed = rows.loc[rows["p_fdr"] < alpha, "p_value"]
+            reference = float(-np.log10(passed.max())) if len(passed) else None
+        elif isinstance(reference, str):
+            raise ValueError(f"reference must be a number, None or 'fdr', got {reference!r}.")
+        return Bar(
+            series.rename(label),
+            title=label,
+            reference=reference,
+            color=color,
+            symmetric=symmetric,
+        )
 
     def matrix(self, *, value: str = "coef", tiers: Sequence[str] | None = None) -> pd.DataFrame:
         """Return a feature x model-tier matrix of *value* (for a heatmap ``CorrPanel``)."""
@@ -1162,6 +1182,8 @@ def _value_column(table: pd.DataFrame, value: str) -> pd.Series:
         return -np.log10(table["p_value"].clip(lower=tiny))
     if value == "neg_log10_fdr":
         return -np.log10(table["p_fdr"].clip(lower=tiny))
+    if value == "signed_neg_log10_p":
+        return np.sign(table["coef"]) * -np.log10(table["p_value"].clip(lower=tiny))
     if value == "log2_effect":
         # log2 is defined only for a ratio effect (OR/HR = exp(coef)). A linear
         # beta has no log2 scale, so its rows are NaN.
@@ -1169,7 +1191,8 @@ def _value_column(table: pd.DataFrame, value: str) -> pd.Series:
     if value in ("coef", "effect", "statistic", "ci_low", "ci_high"):
         return table[value]
     raise ValueError(
-        "value must be one of neg_log10_p, neg_log10_fdr, log2_effect, coef, effect, "
+        "value must be one of neg_log10_p, neg_log10_fdr, signed_neg_log10_p, log2_effect, "
+        "coef, effect, "
         f"statistic, ci_low, ci_high; got {value!r}."
     )
 

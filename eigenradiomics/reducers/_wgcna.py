@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 from scipy.cluster.hierarchy import leaves_list, linkage
 from sklearn.utils.validation import check_is_fitted
 
+from eigenradiomics import _r_colors
 from eigenradiomics.reducers._dynamic_tree_cut import _MAX_CORE_SCATTER, cutree_hybrid
 from eigenradiomics.reducers._modules import BaseModuleReducer, _is_integer
 
@@ -140,13 +141,16 @@ class WGCNAReducer(BaseModuleReducer):
         In the PAM stage of the tree cut, assign an unassigned feature only to
         a module on its own branch (R ``pamRespectsDendro``).
     tree_cut : {"r", "pywgcna"}, default="r"
-        The dynamic tree cut. ``"r"`` is the eigenradiomics port of R
-        dynamicTreeCut ``cutreeHybrid`` (with ``respectSmallClusters = FALSE``);
-        its modules equal those of R WGCNA. ``"pywgcna"`` is PyWGCNA 2.2.1
-        ``cutreeHybrid``, which earlier versions of eigenradiomics used; use it
-        only to repeat their results. It can put noise features into modules
-        and take features out of their modules, and it numbers the modules in
-        tree order, not by size.
+        The dynamic tree cut and the module colours. ``"r"`` is the
+        eigenradiomics port of R dynamicTreeCut ``cutreeHybrid`` (with
+        ``respectSmallClusters = FALSE``); its modules equal those of R WGCNA,
+        and they get the R WGCNA colours (``standardColors``): turquoise for
+        the largest module, then blue, brown, yellow, green and so on.
+        ``"pywgcna"`` is PyWGCNA 2.2.1 ``cutreeHybrid`` with the PyWGCNA
+        colours, which earlier versions of eigenradiomics used; use it only to
+        repeat their results. It can put noise features into modules and take
+        features out of their modules, it numbers the modules in tree order,
+        not by size, and its first colours are grey shades.
     store_tom : bool
         If True, keep the TOM matrix as ``tom_`` (memory-intensive).
     include_grey : bool
@@ -468,9 +472,12 @@ class WGCNAReducer(BaseModuleReducer):
             del dist
 
             # --- 6. Map numeric labels → colors ---
-            label_df = pd.DataFrame({"Value": numeric_labels})
-            colors = WGCNA.labels2colors(label_df)
-            net_colors = colors.tolist() if isinstance(colors, np.ndarray) else list(colors)
+            if self.tree_cut == "r":  # R WGCNA labels2colors: turquoise, blue, brown, ...
+                net_colors = _r_colors.labels2colors(numeric_labels)
+            else:  # "pywgcna": the PyWGCNA 2.2.1 colours of earlier versions
+                label_df = pd.DataFrame({"Value": numeric_labels})
+                colors = WGCNA.labels2colors(label_df)
+                net_colors = colors.tolist() if isinstance(colors, np.ndarray) else list(colors)
 
         # Label 0 (and every constant feature) is the unassigned "grey" module.
         # PyWGCNA 2.2.1 colours label 0 "black", so set it here.
@@ -588,7 +595,11 @@ class WGCNAReducer(BaseModuleReducer):
         self,
         figsize: tuple[int, int] = (12, 4),
     ) -> matplotlib.figure.Figure:
-        """Plot the feature dendrogram with module colour bar."""
+        """Plot the feature dendrogram with module colour bar.
+
+        The bar draws an R WGCNA colour with its R RGB value: R "green" and
+        "grey", for example, differ from the matplotlib colours of these names.
+        """
         import matplotlib.pyplot as plt
         from matplotlib.colors import to_rgba
         from scipy.cluster.hierarchy import dendrogram as scipy_dendro
@@ -608,7 +619,7 @@ class WGCNAReducer(BaseModuleReducer):
         for idx in leaves:
             c = self.module_colors_[self.network_features_[idx]]
             try:
-                colors_rgba.append(to_rgba(c))
+                colors_rgba.append(to_rgba(_r_colors.color_hex(c) or c))
             except ValueError:
                 colors_rgba.append(to_rgba("lightgrey"))
 

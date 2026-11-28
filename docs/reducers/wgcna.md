@@ -146,8 +146,8 @@ print(enrichment.head())
 
 | catalog_column | cluster | group | n_overlap | cluster_size | group_size | total_features | p_value | odds_ratio | fdr_q_value |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `family` | `dimgrey` | `glcm` | 32 | 45 | 40 | 180 | 1.4e-12 | 14.2 | 2.8e-11 |
-| `family` | `silver` | `firstorder` | 28 | 35 | 36 | 180 | 3.1e-14 | 18.5 | 9.3e-13 |
+| `family` | `turquoise` | `glcm` | 32 | 45 | 40 | 180 | 1.4e-12 | 14.2 | 2.8e-11 |
+| `family` | `blue` | `firstorder` | 28 | 35 | 36 | 180 | 3.1e-14 | 18.5 | 9.3e-13 |
 
 ---
 
@@ -212,7 +212,7 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 | `me_diss_threshold` | `0.2` | Module-eigengene dissimilarity threshold for merging similar modules (0–1). |
 | `deep_split` | `2` | `cutreeHybrid` sensitivity (0–4); higher splits the dendrogram more aggressively into smaller modules. |
 | `pam_respect_dendro` | `False` | Whether the PAM stage of `cutreeHybrid` respects the dendrogram. |
-| `tree_cut` | `"r"` | `"r"`: the eigenradiomics port of R `cutreeHybrid`, which gives the R WGCNA modules. `"pywgcna"`: PyWGCNA 2.2.1 `cutreeHybrid`, as in earlier versions. Use `"pywgcna"` only to repeat earlier results. |
+| `tree_cut` | `"r"` | `"r"`: the eigenradiomics port of R `cutreeHybrid`, which gives the R WGCNA modules and the R WGCNA module colours. `"pywgcna"`: PyWGCNA 2.2.1 `cutreeHybrid` and colours, as in earlier versions. Use `"pywgcna"` only to repeat earlier results. |
 | `include_grey` | `False` | If `True`, keep unassigned ("grey") features as an extra pseudo-module; if `False` (default), they are excluded from the output. |
 | `store_tom` | `False` | Keep the Topological Overlap Matrix as `tom_`. Memory-intensive ($O(m^2)$). |
 | `n_module_components` | `1` | Number of principal components (eigengenes) to extract per module. Setting $k > 1$ captures richer intra-module variation. |
@@ -236,6 +236,12 @@ features into modules and take features out of their modules, and it numbers the
 modules in tree order, not by size. Earlier versions of eigenradiomics used it.
 To repeat their results, set `tree_cut="pywgcna"`: the tests show that this
 setting gives the earlier outputs exactly.
+
+With `tree_cut="r"`, the modules also get the R WGCNA colours, as R
+`labels2colors` gives them (`standardColors()`): turquoise for the largest
+module, then blue, brown, yellow, green and so on. The first PyWGCNA colours are
+grey shades, such as dimgrey and silver. `wgcna_plot_dendrogram()` and
+`plot_clustered_heatmap()` draw the R colours with their R values.
 
 ---
 

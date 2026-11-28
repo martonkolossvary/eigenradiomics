@@ -1427,3 +1427,38 @@ def test_pywgcna_tree_cut_gets_the_r_core_scatter(depth, monkeypatch):
     WGCNAReducer(soft_power=6, min_module_size=5, deep_split=depth, tree_cut="pywgcna").fit(X)
     assert seen["maxCoreScatter"] == (0.64, 0.73, 0.82, 0.91, 0.95)[depth]
     assert seen["respectSmallClusters"] is False
+
+
+def test_r_tree_cut_names_the_modules_with_the_r_colors_by_size():
+    """As R WGCNA: turquoise is the largest module, then blue, brown, yellow and green."""
+    from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
+
+    X_fit, _ = make_case_data("clear")  # planted modules of 14, 12, 10, 8 and 6 features
+    r = WGCNAReducer(**CASE_PARAMS["clear"]).fit(X_fit)
+    assert r.module_names_ == ["blue", "brown", "green", "turquoise", "yellow"]
+    assert r.get_module_sizes() == {
+        "turquoise": 14,
+        "blue": 12,
+        "brown": 10,
+        "yellow": 8,
+        "green": 6,
+    }
+
+
+def test_dendrogram_draws_the_r_colors_with_their_r_rgb_values():
+    """R "green" is #00FF00 and R "grey" is #BEBEBE; matplotlib draws these names differently."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgba
+
+    from eigenradiomics._r_colors import color_hex
+    from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
+
+    X_fit, _ = make_case_data("clear")
+    r = WGCNAReducer(**CASE_PARAMS["clear"]).fit(X_fit)
+    fig = r.wgcna_plot_dendrogram()
+    bar = fig.axes[1].images[0].get_array()[0]  # the RGBA colour of each leaf
+    plt.close(fig)
+    drawn = {tuple(np.round(rgba, 6)) for rgba in bar}
+    expected = {tuple(np.round(to_rgba(color_hex(c)), 6)) for c in set(r.module_colors_)}
+    assert drawn == expected
+    assert tuple(np.round(to_rgba("#00FF00"), 6)) in drawn

@@ -88,6 +88,22 @@ def test_from_artifacts():
     plt.close(fig)
 
 
+def test_r_module_colours_are_drawn_with_their_r_values():
+    """WGCNAReducer names its modules with R WGCNA colours; the strip draws those colours."""
+    from matplotlib.colors import to_rgba
+
+    df, _, lab = _blocks()
+    names = {"block0": "turquoise", "block1": "green", "block2": "grey"}
+    fig = plot_clustered_heatmap(df, cluster_labels=lab.map(names))
+    strips = [
+        im.get_array() for ax in fig.axes for im in ax.images if im.get_array().shape[1] == 1
+    ]
+    plt.close(fig)
+    drawn = {tuple(np.round(rgba, 6)) for rgba in np.asarray(strips[0]).reshape(-1, 4)}
+    expected = {tuple(np.round(to_rgba(c), 6)) for c in ("#40E0D0", "#00FF00", "#BEBEBE")}
+    assert drawn == expected  # R "green" is #00FF00, and R "grey" is #BEBEBE
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

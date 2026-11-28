@@ -22,6 +22,7 @@ from numpy.typing import NDArray
 from scipy.cluster.hierarchy import dendrogram, leaves_list
 
 from eigenradiomics._plotting import OKABE_ITO
+from eigenradiomics._r_colors import color_hex
 from eigenradiomics._utils import _format_family_name, _save_figure
 from eigenradiomics.artifacts import ReductionArtifacts
 
@@ -138,6 +139,12 @@ def _assign_colors(
     return {category: palette[i] for i, category in enumerate(categories)}
 
 
+def _r_module_colors(categories: Sequence[Any]) -> dict[Any, Any] | None:
+    """Return the R colour of each label when every label is an R WGCNA module colour."""
+    values = [color_hex(str(category)) for category in categories]
+    return dict(zip(categories, values, strict=True)) if all(values) else None
+
+
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
     """Put a pandas *obj* in the row order of *index*, by index label.
 
@@ -238,7 +245,9 @@ def plot_clustered_heatmap(
         the features plots only that subset. When the dendrogram is drawn, the
         order must be the linkage leaf order; else pass ``show_dendrogram=False``.
     cluster_colors : mapping, optional
-        ``{label: colour}`` for the module strip/legend/bars; otherwise a palette.
+        ``{label: colour}`` for the module strip/legend/bars. Without it, labels
+        that are all R WGCNA module colours (as the ``WGCNAReducer`` modules)
+        get their R colours, and other labels get a palette.
     top : sequence of Series or Strip, optional
         Categorical annotation strips drawn above the heatmap.
     bottom : sequence of Series or Bar, optional
@@ -375,7 +384,8 @@ def plot_clustered_heatmap(
     if draw_strip:
         assert labels_series is not None
         module_cats = list(dict.fromkeys(labels_series.loc[order_names].dropna()))
-        module_color_map = _assign_colors(module_cats, cluster_colors)
+        explicit = cluster_colors if cluster_colors is not None else _r_module_colors(module_cats)
+        module_color_map = _assign_colors(module_cats, explicit)
         legend_blocks.append(("Module", module_color_map))
     strip_color_maps: list[dict[Any, Any]] = []
     for index, strip in enumerate(strips):

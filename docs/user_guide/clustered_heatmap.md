@@ -171,6 +171,10 @@ and in greyscale:
   violet, slate). This palette is not a published colourblind-safe set. For a
   colourblind-safe set, pass explicit `colors=` / `cluster_colors=`, for example
   the Okabe-Ito colours.
+- **WGCNA modules** — module labels that are all R WGCNA colours (the
+  `WGCNAReducer` modules, such as turquoise and blue) get these colours, so each
+  name matches its colour. These colours are not colourblind-safe either; pass
+  `cluster_colors=` for another set.
 
 Two compact colourbars sit in the bottom corners (similarity bottom-left,
 correlation bottom-right) to keep the central matrix uncluttered.
@@ -188,7 +192,7 @@ correlation bottom-right) to keep the central matrix uncluttered.
 | `cluster_labels` | per-feature label → colour strip and default ordering |
 | `linkage` | SciPy linkage → dendrogram and leaf ordering |
 | `order` | explicit feature ordering (overrides the linkage leaves) |
-| `cluster_colors` | `{label: colour}` (otherwise the `EIGEN_VIBRANT` palette) |
+| `cluster_colors` | `{label: colour}` (otherwise the R colours of WGCNA module names, else the `EIGEN_VIBRANT` palette) |
 | `top` | categorical strips above the heatmap (Series or `Strip`) |
 | `bottom` | numeric bars below the heatmap (Series or `Bar`) |
 | `right` | feature × variable correlation panel (DataFrame or `CorrPanel`) |

@@ -83,8 +83,8 @@ the data to an ndarray, validation falls back to feature order. See
 ```python
 reducer = pipe.named_steps["reduce"]
 
-reducer.module_names_                   # module names, e.g. ['dimgrey', 'silver', ...]
-reducer.get_module_sizes()              # {'dimgrey': 38, 'silver': 35, ...}
+reducer.module_names_                   # module names, e.g. ['blue', 'brown', 'turquoise', ...]
+reducer.get_module_sizes()              # {'blue': 35, 'brown': 31, 'turquoise': 38, ...}
 reducer.get_module_assignments()        # module -> list of feature names
 reducer.wgcna_get_soft_power_table()    # scale-free topology table (soft_power="auto")
 
@@ -96,8 +96,9 @@ The dendrogram shows how features cluster into modules (the colour bar):
 
 ![WGCNA feature dendrogram with module colour bar](../assets/figures/wgcna_dendrogram.png)
 
-PyWGCNA chooses the module names. Thus, read them from `reducer.module_names_`.
-Do not type them in your code.
+The module names are the R WGCNA colours: turquoise is the largest module, then
+blue, brown, yellow and so on. The modules change with the data, so read the
+names from `reducer.module_names_`. Do not type them in your code.
 
 These diagnostics make it easier to decide whether to keep the auto-selected
 soft power or refit with an explicit value. See the

@@ -1,11 +1,12 @@
 """Golden-output test for WGCNAReducer.
 
 ``tests/data/wgcna_golden.npz`` holds the results of ``dev/make_wgcna_golden.py``.
-The default cases use the R tree cut. The ``_pywgcna`` cases use the PyWGCNA
-2.2.1 tree cut, and their outputs equal those of the code before the module code
-moved into a shared base (step 0 of the feature-module plan). The test fits each
-case on the stored input rows and compares every output: names, labels and
-indices must be equal, and numbers must agree within 1e-12.
+The default cases use the R tree cut and the R WGCNA module colours. The
+``_pywgcna`` cases use the PyWGCNA 2.2.1 tree cut and colours, and their outputs
+equal those of the code before the module code moved into a shared base (step 0
+of the feature-module plan). The test fits each case on the stored input rows
+and compares every output: names, labels and indices must be equal, and numbers
+must agree within 1e-12.
 """
 
 from __future__ import annotations

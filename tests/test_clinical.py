@@ -227,3 +227,32 @@ def test_disjoint_index_raises_distinct_error():
     clinical.index = [f"OTHER{i}" for i in range(len(clinical))]
     with pytest.raises(ValueError, match="no common index"):
         compute_clinical_correlations(X, clinical, min_pairs=20)
+
+
+@pytest.mark.parametrize("method", ["spearman", "pearson", "kendall"])
+def test_return_p_gives_r_p_and_the_bh_fdr(method):
+    from scipy import stats
+
+    from eigenradiomics._stats import _fdr_correct
+
+    X, clinical = _toy()
+    X.iloc[:5, 2] = np.nan  # f2 keeps 55 complete rows
+    out = compute_clinical_correlations(X, clinical, method=method, min_pairs=20, return_p=True)
+    assert set(out) == {"r", "p", "p_fdr"}
+    default = compute_clinical_correlations(X, clinical, method=method, min_pairs=20)
+    pd.testing.assert_frame_equal(out["r"], default)
+    func = {"spearman": stats.spearmanr, "pearson": stats.pearsonr, "kendall": stats.kendalltau}
+    keep = X["original__f2"].notna()
+    expected = func[method](X.loc[keep, "original__f2"], clinical.loc[keep, "drives_a"])[1]
+    assert out["p"].loc["original__f2", "drives_a"] == pytest.approx(expected, rel=1e-12)
+    flat = out["p"].to_numpy().ravel()
+    np.testing.assert_allclose(out["p_fdr"].to_numpy().ravel(), _fdr_correct(flat))
+
+
+def test_return_p_leaves_pairs_with_too_few_rows_empty():
+    X, clinical = _toy()
+    X.iloc[:45, 1] = np.nan  # f1 keeps 15 complete rows, fewer than min_pairs
+    out = compute_clinical_correlations(X, clinical, min_pairs=20, return_p=True)
+    assert out["r"].loc["original__f1"].isna().all()
+    assert out["p"].loc["original__f1"].isna().all()
+    assert out["p_fdr"].loc["original__f1"].isna().all()

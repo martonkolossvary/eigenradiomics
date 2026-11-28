@@ -111,13 +111,41 @@ def _resolve_inputs(
     return feature_matrix, clinical_frame
 
 
+def _correlate_pairs(
+    left: pd.DataFrame, right: pd.DataFrame, method: str, min_pairs: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Correlate each column of *left* with each column of *right* (same rows).
+
+    Each pair uses the rows where both values are present. A pair with fewer than
+    *min_pairs* such rows, or with a constant column, gets NaN.
+    """
+    corr_func = _CORRELATION_FUNCS[method]
+    a = left.to_numpy(dtype=float)
+    b = right.to_numpy(dtype=float)
+    r = np.full((a.shape[1], b.shape[1]), np.nan)
+    p = np.full_like(r, np.nan)
+    for i in range(a.shape[1]):
+        for j in range(b.shape[1]):
+            keep = ~(np.isnan(a[:, i]) | np.isnan(b[:, j]))
+            x, y = a[keep, i], b[keep, j]
+            if x.size < min_pairs or np.unique(x).size < 2 or np.unique(y).size < 2:
+                continue
+            coef, pval = corr_func(x, y)
+            r[i, j], p[i, j] = coef, pval
+    return (
+        pd.DataFrame(r, index=left.columns, columns=right.columns),
+        pd.DataFrame(p, index=left.columns, columns=right.columns),
+    )
+
+
 def compute_clinical_correlations(
     features: pd.DataFrame | RadiomicsDataset,
     clinical: pd.DataFrame | Sequence[str],
     *,
     method: str = "spearman",
     min_pairs: int = 10,
-) -> pd.DataFrame:
+    return_p: bool = False,
+) -> pd.DataFrame | dict[str, pd.DataFrame]:
     """Correlate each feature with each clinical variable.
 
     Parameters
@@ -134,12 +162,18 @@ def compute_clinical_correlations(
     min_pairs : int
         Minimum non-missing overlapping observations required per correlation;
         variables with fewer valid values or no variance are dropped.
+    return_p : bool, default=False
+        Also return the p-value of each correlation and the Benjamini-Hochberg
+        FDR over the whole table, as ``compute_module_trait_associations`` does.
 
     Returns
     -------
-    correlations : pandas.DataFrame
+    correlations : pandas.DataFrame or dict of DataFrame
         ``(n_features, n_usable_variables)`` correlation matrix, feature-indexed,
-        ready to pass to ``plot_clustered_heatmap(..., right=...)``.
+        ready to pass to ``plot_clustered_heatmap(..., right=...)``. With
+        ``return_p=True``, ``{"r", "p", "p_fdr"}`` in this shape; ``"r"`` is the
+        matrix of the default output, and ``"p_fdr"`` can mark the significant
+        cells of a ``CorrPanel`` (its ``fdr`` argument).
     """
     if method not in {"spearman", "pearson", "kendall"}:
         raise ValueError(f"method must be 'spearman', 'pearson', or 'kendall', got {method!r}.")
@@ -171,7 +205,15 @@ def compute_clinical_correlations(
     correlations = correlations.iloc[:n_features, n_features:]
     correlations.index = feature_matrix.columns
     correlations.columns = pd.Index(usable)
-    return correlations
+    if not return_p:
+        return correlations
+    _, p = _correlate_pairs(feature_matrix, encoded[usable], method, min_pairs)
+    p.index = feature_matrix.columns
+    p = p.where(correlations.notna())
+    p_fdr = pd.DataFrame(
+        _fdr_correct(p.to_numpy().ravel()).reshape(p.shape), index=p.index, columns=p.columns
+    )
+    return {"r": correlations, "p": p, "p_fdr": p_fdr}
 
 
 def compute_module_trait_associations(
@@ -235,23 +277,8 @@ def compute_module_trait_associations(
             f"(need >= {min_pairs} pairs with >1 unique value)."
         )
 
-    corr_func = _CORRELATION_FUNCS[method]
     modules = list(eigengenes.columns)
-    r = pd.DataFrame(np.nan, index=modules, columns=usable, dtype=float)
-    p = pd.DataFrame(np.nan, index=modules, columns=usable, dtype=float)
-    for module in modules:
-        for trait in usable:
-            pair = pd.concat([eigengenes[module], encoded[trait]], axis=1).dropna()
-            if (
-                len(pair) < min_pairs
-                or pair.iloc[:, 0].nunique() < 2
-                or pair.iloc[:, 1].nunique() < 2
-            ):
-                continue
-            coef, pval = corr_func(pair.iloc[:, 0].to_numpy(), pair.iloc[:, 1].to_numpy())
-            r.loc[module, trait] = float(coef)
-            p.loc[module, trait] = float(pval)
-
+    r, p = _correlate_pairs(eigengenes, encoded[usable], method, min_pairs)
     p_fdr = pd.DataFrame(
         _fdr_correct(p.to_numpy().ravel()).reshape(p.shape),
         index=modules,

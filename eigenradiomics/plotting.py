@@ -102,6 +102,16 @@ class CorrPanel:
         Colour limits, symmetric about zero by default (``-1`` / ``1``).
     label : str
         Label for the panel's colourbar.
+    groups : mapping, optional
+        ``{title: [columns]}``. The panel shows these columns in this order, with
+        a gap and the title above each group (for example ``{"Clinical": [...],
+        "Volumes": [...], "Change": [...]}``). Without it, all columns in order.
+    fdr : pandas.DataFrame, optional
+        FDR q-values with the index and columns of *data* (for example
+        ``compute_clinical_correlations(..., return_p=True)["p_fdr"]``). A dot
+        marks each cell with a q-value below *alpha*.
+    alpha : float, default=0.05
+        The FDR threshold of the marks.
     """
 
     data: pd.DataFrame
@@ -109,6 +119,29 @@ class CorrPanel:
     vmin: float = -1.0
     vmax: float = 1.0
     label: str = "Correlation"
+    groups: Mapping[str, Sequence[Any]] | None = None
+    fdr: pd.DataFrame | None = None
+    alpha: float = 0.05
+
+    def layout(self) -> tuple[list[Any], list[tuple[str, float]]]:
+        """Return the panel columns (None for a gap) and the title and centre of each group."""
+        if self.groups is None:
+            return list(self.data.columns), []
+        columns: list[Any] = []
+        titles: list[tuple[str, float]] = []
+        for title, members in self.groups.items():
+            members = list(members)
+            unknown = [name for name in members if name not in self.data.columns]
+            if unknown:
+                raise ValueError(f"CorrPanel group {title!r} names unknown columns: {unknown}.")
+            if columns:
+                columns.append(None)
+            titles.append((str(title), len(columns) + (len(members) - 1) / 2))
+            columns.extend(members)
+        shown = [name for name in columns if name is not None]
+        if len(set(shown)) != len(shown):
+            raise ValueError("CorrPanel groups name a column more than once.")
+        return columns, titles
 
 
 def _as_similarity_frame(similarity: NDArray | pd.DataFrame) -> pd.DataFrame:
@@ -414,8 +447,9 @@ def plot_clustered_heatmap(
 
     # 4. Lay out the panels (rows: top strips, heatmap, bottom bars, colorbar;
     #    cols: dendro, cluster strip, heatmap, correlation panel, legend).
+    panel_columns, panel_titles = corr_panel.layout() if corr_panel is not None else ([], [])
     corr_ratio = (
-        float(np.clip(0.5 * corr_panel.data.shape[1], 1.4, 4.5)) if corr_panel is not None else 0.0
+        float(np.clip(0.5 * len(panel_columns), 1.4, 4.5)) if corr_panel is not None else 0.0
     )
     if figsize is None:
         side = float(np.clip(n / 12.0, 6.0, 14.0))
@@ -509,10 +543,15 @@ def plot_clustered_heatmap(
 
     # 7b. Right correlation panel (shares the heatmap row order; own colourbar).
     if corr_panel is not None:
-        panel = corr_panel.data.reindex(order_names)
+        positions = [i for i, name in enumerate(panel_columns) if name is not None]
+        shown = [panel_columns[i] for i in positions]
+        panel = np.full((n, len(panel_columns)), np.nan)
+        panel[:, positions] = corr_panel.data.reindex(index=order_names, columns=shown).to_numpy(
+            dtype=float
+        )
         ax_corr = fig.add_subplot(grid[heat_row, col["corr"]])
         corr_image = ax_corr.imshow(
-            panel.to_numpy(dtype=float),
+            panel,
             aspect="auto",
             cmap=corr_panel.cmap,
             vmin=corr_panel.vmin,
@@ -521,8 +560,28 @@ def plot_clustered_heatmap(
             origin="upper",
         )
         ax_corr.set_yticks([])
-        ax_corr.set_xticks(range(panel.shape[1]))
-        ax_corr.set_xticklabels(list(panel.columns), rotation=90, fontsize=7)
+        ax_corr.set_xticks(positions)
+        ax_corr.set_xticklabels([str(name) for name in shown], rotation=90, fontsize=7)
+        for spine in ax_corr.spines.values():
+            spine.set_visible(not panel_titles)  # the gaps show the groups
+        for group_title, centre in panel_titles:
+            ax_corr.text(
+                centre,
+                1.005,
+                group_title,
+                transform=ax_corr.get_xaxis_transform(),
+                ha="center",
+                va="bottom",
+                fontsize=7,
+            )
+        if corr_panel.fdr is not None:
+            q = corr_panel.fdr.reindex(index=order_names, columns=shown).to_numpy(dtype=float)
+            rows, cells = np.nonzero(q < corr_panel.alpha)
+            ax_corr.scatter(
+                np.asarray(positions)[cells], rows, s=2.0, c="black", marker="o", linewidths=0
+            )
+            ax_corr.set_xlim(-0.5, len(panel_columns) - 0.5)
+            ax_corr.set_ylim(n - 0.5, -0.5)
         # Compact colourbar tucked into the bottom-right corner under the panel.
         corr_cbar_host = grid[cbar_row, col["corr"]].subgridspec(
             1, 2, width_ratios=[0.2, 0.8], wspace=0.0

@@ -1,0 +1,1 @@
+`CorrPanel`: `groups` shows the columns in titled groups with a gap between them, and `fdr` (with `alpha`) marks the significant cells with a dot. `compute_clinical_correlations(..., return_p=True)` returns `{"r", "p", "p_fdr"}` with the Benjamini-Hochberg FDR over the whole table, as `compute_module_trait_associations` does.

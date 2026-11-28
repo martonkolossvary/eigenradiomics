@@ -126,6 +126,46 @@ def test_module_legend_lists_the_largest_module_first_and_unassigned_last():
     plt.close(fig)
 
 
+def _corr_axes(fig: plt.Figure, n_rows: int) -> plt.Axes:
+    """The axes of the right panel: its image has one row per feature and several columns."""
+    for ax in fig.axes:
+        for image in ax.images:
+            shape = image.get_array().shape
+            if shape[0] == n_rows and len(shape) == 2 and shape[1] > 1 and shape[1] < n_rows:
+                return ax
+    raise AssertionError("no right panel")
+
+
+def test_corr_panel_groups_get_gaps_titles_and_fdr_dots():
+    df, z, lab = _blocks()
+    rng = np.random.default_rng(0)
+    corr = pd.DataFrame(rng.uniform(-1, 1, (30, 4)), index=df.index, columns=list("abcd"))
+    fdr = pd.DataFrame(0.5, index=df.index, columns=list("abcd"))
+    fdr.iloc[[0, 3, 7], 1] = 0.01  # three significant cells in column b
+    fdr.iloc[2, 3] = 0.04
+    panel = CorrPanel(corr, groups={"Clinical": ["b", "a"], "Change": ["d"]}, fdr=fdr)
+    fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, right=panel)
+    ax = _corr_axes(fig, 30)
+    assert ax.images[0].get_array().shape == (30, 4)  # b, a, a gap, d
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["b", "a", "d"]
+    assert [t.get_text() for t in ax.texts] == ["Clinical", "Change"]
+    dots = ax.collections[0].get_offsets()
+    assert len(dots) == 4
+    assert sorted(set(np.asarray(dots)[:, 0].tolist())) == [0.0, 3.0]  # columns b and d
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("groups", "message"),
+    [({"G": ["a", "zz"]}, "unknown columns"), ({"G": ["a"], "H": ["a"]}, "more than once")],
+)
+def test_corr_panel_group_errors(groups, message):
+    df, z, lab = _blocks()
+    corr = pd.DataFrame(0.0, index=df.index, columns=["a", "b"])
+    with pytest.raises(ValueError, match=message):
+        plot_clustered_heatmap(df, right=CorrPanel(corr, groups=groups))
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

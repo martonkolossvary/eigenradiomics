@@ -155,6 +155,21 @@ fig = plot_clustered_heatmap(
 )
 ```
 
+To group the columns and mark the significant cells, get the p-values and the
+Benjamini-Hochberg FDR (over the whole table) with `return_p=True`. Each group
+gets a gap and a title, and a dot marks each cell with an FDR below `alpha`:
+
+```python
+result = compute_clinical_correlations(X, clinical, min_pairs=20, return_p=True)
+panel = CorrPanel(
+    result["r"],
+    groups={"Clinical": ["age", "ldl", "sex"], "Volumes": ["plaque_volume"]},
+    fdr=result["p_fdr"],
+    alpha=0.05,
+)
+fig = plot_clustered_heatmap(artifacts, right=panel)
+```
+
 ## Accessibility
 
 The continuous colour maps are chosen to stay legible for colourblind readers

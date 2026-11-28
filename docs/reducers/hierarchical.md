@@ -52,6 +52,7 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 | `min_similarity` | `0.7` | For `cut="height"`. A higher value gives smaller and tighter modules. |
 | `deep_split` | `2` | For `cut="dynamic"`: 0 to 4. A higher value gives more and smaller modules. |
 | `pam_stage` | `True` | For `cut="dynamic"`: put each feature that the tree cut leaves out into the nearest module, if it is near enough (as R). Set it to False to keep these features grey. |
+| `pam_respect_dendro` | `True` | For `cut="dynamic"` with the PAM stage: use only the modules on the feature's own branch of the tree, as R does by default. |
 | `linkage_method` | `"average"` | `"average"` is a good default. `"complete"` gives tight modules. `"single"` can chain features into one large module. |
 | `similarity` | `"absolute"` | `"absolute"` keeps anti-correlated features in one module, because the sign of a radiomics feature is often arbitrary. `"signed"` and `"positive"` split them. |
 | `min_module_size` | `2` | Raise it to keep only larger modules. |

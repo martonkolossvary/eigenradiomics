@@ -53,6 +53,11 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         For ``cut="dynamic"``: put each feature that the tree cut leaves out
         into the nearest module, if it is near enough (R ``pamStage``). With
         False, these features are grey.
+    pam_respect_dendro : bool, default=True
+        For ``cut="dynamic"`` with the PAM stage: use only the modules on the
+        feature's own branch of the tree, as R ``pamRespectsDendro`` does by
+        default. With False, a feature can join a module on another branch, so
+        the modules break into pieces along the tree.
     correlation_method : {"spearman", "pearson"}, default="spearman"
         The correlation behind the similarity.
     similarity : {"absolute", "signed", "positive"}, default="absolute"
@@ -130,6 +135,7 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         n_modules: int | None = None,
         deep_split: int = 2,
         pam_stage: bool = True,
+        pam_respect_dendro: bool = True,
         correlation_method: str = "spearman",
         similarity: str = "absolute",
         min_module_size: int = 2,
@@ -149,6 +155,7 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         self.n_modules = n_modules
         self.deep_split = deep_split
         self.pam_stage = pam_stage
+        self.pam_respect_dendro = pam_respect_dendro
         self.correlation_method = correlation_method
         self.similarity = similarity
         self.min_module_size = min_module_size
@@ -186,8 +193,9 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
             raise ValueError(
                 f"deep_split must be an integer from 0 to 4, got {self.deep_split!r}."
             )
-        if not isinstance(self.pam_stage, (bool, np.bool_)):
-            raise ValueError(f"pam_stage must be True or False, got {self.pam_stage!r}.")
+        for name in ("pam_stage", "pam_respect_dendro"):
+            if not isinstance(getattr(self, name), (bool, np.bool_)):
+                raise ValueError(f"{name} must be True or False, got {getattr(self, name)!r}.")
 
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> HierarchicalModuleReducer:
         """Cluster the features into modules and compute the module loadings.
@@ -218,6 +226,7 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
                 min_cluster_size=int(self.min_module_size),
                 deep_split=int(self.deep_split),
                 pam_stage=bool(self.pam_stage),
+                pam_respects_dendro=bool(self.pam_respect_dendro),
             )
             clusters = labels - 1  # cutree_hybrid gives 0 to a feature in no cluster: grey
             self.cut_height_ = _reference_heights(self.linkage_[:, 2])[1]

@@ -101,11 +101,22 @@ def test_dynamic_cut_equals_r_cutree_hybrid(name: str, deep_split: int, pam_stag
         cut="dynamic",
         deep_split=deep_split,
         pam_stage=pam_stage,
+        pam_respect_dendro=False,
         min_module_size=entry["min_cluster_size"],
     )
     fit_quietly(reducer, reference_features(name))
     assert same_partition(reducer.module_labels_, expected)
     assert [label == "grey" for label in reducer.module_labels_] == [e == 0 for e in expected]
+
+
+def test_dynamic_cut_respects_the_tree_by_default_as_r() -> None:
+    """R cutreeHybrid(minClusterSize = 4, deepSplit = 2), default pamRespectsDendro = TRUE."""
+    from tests.test_dynamic_tree_cut import R_LABELS_PAM_RESPECTS_DENDRO
+
+    reducer = _r_settings(cut="dynamic", min_module_size=4)
+    fit_quietly(reducer, reference_features("features_b"))
+    assert same_partition(reducer.module_labels_, R_LABELS_PAM_RESPECTS_DENDRO)
+    assert reducer.pam_respect_dendro is True
 
 
 @pytest.mark.parametrize(

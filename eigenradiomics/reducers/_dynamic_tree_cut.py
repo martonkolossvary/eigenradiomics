@@ -41,13 +41,14 @@ def cutree_hybrid(
     min_cluster_size: int,
     deep_split: int,
     pam_stage: bool = True,
-    pam_respects_dendro: bool = False,
+    pam_respects_dendro: bool = True,
 ) -> NDArray[np.int_]:
     """Cut a dendrogram into clusters with the hybrid dynamic tree cut.
 
     The labels are equal to those of R ``cutreeHybrid`` with the default cut
-    height, ``maxCoreScatter``, ``minGap`` and ``maxPamDist``, and with
-    ``respectSmallClusters = FALSE`` and ``useMedoids = FALSE``.
+    height, ``maxCoreScatter``, ``minGap``, ``maxPamDist`` and
+    ``pamRespectsDendro``, and with ``respectSmallClusters = FALSE`` and
+    ``useMedoids = FALSE``.
 
     Parameters
     ----------
@@ -63,9 +64,9 @@ def cutree_hybrid(
     pam_stage : bool, default=True
         Assign each object that the tree cut leaves out to the nearest cluster,
         if that cluster is near enough (R ``pamStage``).
-    pam_respects_dendro : bool, default=False
+    pam_respects_dendro : bool, default=True
         In the PAM stage, use only the clusters on the branch of the object
-        (R ``pamRespectsDendro``).
+        (R ``pamRespectsDendro``, also TRUE by default).
 
     Returns
     -------

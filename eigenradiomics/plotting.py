@@ -1370,17 +1370,25 @@ def plot_module_trait_heatmap(
     ax.set_yticklabels([str(name) for name in r.index], fontsize=7)
     colors = module_colors if module_colors is not None else _r_module_colors(list(r.index))
     if colors:
+        from matplotlib.transforms import ScaledTranslation, blended_transform_factory
+
+        # A 6 pt square 4 to 10 pt left of the axes, so it never reaches the
+        # names, which end 12 pt left of the axes, whatever the cell width.
+        left = ScaledTranslation(-7 / 72, 0, fig.dpi_scale_trans)
+        place = blended_transform_factory(ax.transAxes, ax.transData) + left
         for row, module in enumerate(r.index):
-            swatch = Rectangle(
-                (-0.95, row - 0.4),
-                0.3,
-                0.8,
-                facecolor=colors.get(module, "lightgrey"),
-                edgecolor="0.3",
-                linewidth=0.4,
+            ax.plot(
+                [0.0],
+                [row],
+                linestyle="none",
+                marker="s",
+                markersize=6,
+                markerfacecolor=colors.get(module, "lightgrey"),
+                markeredgecolor="0.3",
+                markeredgewidth=0.4,
+                transform=place,
                 clip_on=False,
             )
-            ax.add_patch(swatch)
         ax.tick_params(axis="y", pad=12)
     ax.tick_params(length=0)
     for spine in ax.spines.values():

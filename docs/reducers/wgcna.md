@@ -211,7 +211,7 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 | `min_module_size` | `50` | Minimum number of features per module. Smaller values yield more, finer modules. |
 | `me_diss_threshold` | `0.2` | Module-eigengene dissimilarity threshold for merging similar modules (0–1). |
 | `deep_split` | `2` | `cutreeHybrid` sensitivity (0–4); higher splits the dendrogram more aggressively into smaller modules. |
-| `pam_respect_dendro` | `False` | Whether the PAM stage of `cutreeHybrid` respects the dendrogram. |
+| `pam_respect_dendro` | `True` | In the PAM stage of `cutreeHybrid`, put a feature only into a module on its own branch of the tree, as R does by default. With False, modules break into pieces along the tree. |
 | `tree_cut` | `"r"` | `"r"`: the eigenradiomics port of R `cutreeHybrid`, which gives the R WGCNA modules and the R WGCNA module colours. `"pywgcna"`: PyWGCNA 2.2.1 `cutreeHybrid` and colours, as in earlier versions. Use `"pywgcna"` only to repeat earlier results. |
 | `include_grey` | `False` | If `True`, keep unassigned ("grey") features as an extra pseudo-module; if `False` (default), they are excluded from the output. |
 | `store_tom` | `False` | Keep the Topological Overlap Matrix as `tom_`. Memory-intensive ($O(m^2)$). |

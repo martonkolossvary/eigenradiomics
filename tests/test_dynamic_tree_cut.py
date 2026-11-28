@@ -51,6 +51,7 @@ def test_labels_equal_r_cutree_hybrid(name: str, deep_split: int, pam_stage: boo
         min_cluster_size=entry["min_cluster_size"],
         deep_split=deep_split,
         pam_stage=pam_stage,
+        pam_respects_dendro=False,
     )
     np.testing.assert_array_equal(labels, expected)
 
@@ -58,7 +59,7 @@ def test_labels_equal_r_cutree_hybrid(name: str, deep_split: int, pam_stage: boo
 def test_pam_respects_dendro_labels_equal_r() -> None:
     """With pam_respects_dendro, the PAM stage uses only the clusters on the same branch."""
     Z, D = _tree("features_b")
-    labels = cutree_hybrid(Z, D, min_cluster_size=4, deep_split=2, pam_respects_dendro=True)
+    labels = cutree_hybrid(Z, D, min_cluster_size=4, deep_split=2)  # the R default
     np.testing.assert_array_equal(labels, R_LABELS_PAM_RESPECTS_DENDRO)
 
 

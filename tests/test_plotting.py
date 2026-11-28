@@ -539,10 +539,24 @@ def test_module_trait_heatmap_prints_r_and_boxes_the_significant_cells():
         "0.36": "bold", "0.00": "normal", "-0.45": "bold", "0.10": "normal", "0.20": "bold",
     }  # fmt: skip
     boxes = [p for p in ax.patches if isinstance(p, Rectangle) and not p.get_fill()]
-    swatches = [p for p in ax.patches if isinstance(p, Rectangle) and p.get_fill()]
+    swatches = [line for line in ax.get_lines() if line.get_marker() == "s"]
     assert len(boxes) == 3
     assert len(swatches) == 3  # the module names are R colours
     assert [t.get_text() for t in ax.get_yticklabels()] == ["blue", "turquoise", "grey"]
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("figsize", [(3.0, 2.0), (12.0, 2.0)])
+def test_module_trait_swatches_never_cover_the_module_names(figsize):
+    fig = plot_module_trait_heatmap(_associations(), figsize=figsize)  # narrow and wide cells
+    ax = fig.axes[0]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    names = [t.get_window_extent(renderer) for t in ax.get_yticklabels()]
+    for line, name in zip(ax.get_lines(), names, strict=True):
+        swatch = line.get_window_extent(renderer)
+        assert swatch.x0 > name.x1  # the swatch stands between the name and the cells
+        assert swatch.x1 < ax.get_window_extent(renderer).x0
     plt.close(fig)
 
 
@@ -553,7 +567,7 @@ def test_module_trait_heatmap_options_and_errors():
     out = plot_module_trait_heatmap(assoc, ax=ax, alpha=0.005)
     assert out is fig
     assert sum(1 for p in ax.patches if not p.get_fill()) == 1  # only the cell with 0.001
-    assert all(p.get_fill() is False for p in ax.patches)  # "M1" is no R colour: no swatches
+    assert not ax.get_lines()  # "M1" is no R colour: no swatches
     plt.close(fig)
     with pytest.raises(ValueError, match="p_fdr"):
         plot_module_trait_heatmap({"r": assoc["r"]})

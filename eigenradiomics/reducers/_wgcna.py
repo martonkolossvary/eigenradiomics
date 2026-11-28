@@ -137,9 +137,11 @@ class WGCNAReducer(BaseModuleReducer):
         Sensitivity of the dynamic tree cut (0–4). A higher value gives more
         and smaller modules. Both tree cuts get the R ``maxCoreScatter`` and
         ``minGap`` of this value.
-    pam_respect_dendro : bool, default=False
+    pam_respect_dendro : bool, default=True
         In the PAM stage of the tree cut, assign an unassigned feature only to
-        a module on its own branch (R ``pamRespectsDendro``).
+        a module on its own branch, as R ``pamRespectsDendro`` does by default.
+        With False, a feature can join a module on another branch, so the
+        modules break into pieces along the tree.
     tree_cut : {"r", "pywgcna"}, default="r"
         The dynamic tree cut and the module colours. ``"r"`` is the
         eigenradiomics port of R dynamicTreeCut ``cutreeHybrid`` (with
@@ -213,7 +215,7 @@ class WGCNAReducer(BaseModuleReducer):
         me_diss_threshold: float = 0.2,
         merge_policy: str = "auto",
         deep_split: int = 2,
-        pam_respect_dendro: bool = False,
+        pam_respect_dendro: bool = True,
         store_tom: bool = False,
         include_grey: bool = False,
         verbose: int = 0,

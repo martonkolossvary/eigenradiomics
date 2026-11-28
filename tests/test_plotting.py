@@ -1,4 +1,4 @@
-"""Tests for plot_clustered_heatmap."""
+"""Tests for plot_clustered_heatmap and the module figures."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
+from matplotlib.colors import to_hex, to_rgba  # noqa: E402
 from scipy.cluster.hierarchy import leaves_list, linkage  # noqa: E402
 from scipy.spatial.distance import squareform  # noqa: E402
 
@@ -24,6 +25,7 @@ from eigenradiomics import (  # noqa: E402
     plot_module_composition,
     plot_module_trait_heatmap,
 )
+from eigenradiomics._colors import line_color  # noqa: E402
 
 
 def _values(n: int) -> np.ndarray:
@@ -48,30 +50,86 @@ def _blocks(n_per: int = 10, n_blocks: int = 3):
     return df, z, pd.Series(labels, index=names)
 
 
-# ---- core (MVP) behaviour ------------------------------------------------
+def _legend_titles(fig: plt.Figure) -> list[str]:
+    """The titles of the legend blocks (bold 7 pt), in order."""
+    return [
+        t.get_text() for t in fig.texts if t.get_fontweight() == "bold" and t.get_fontsize() == 7
+    ]
+
+
+def _legend_entries(fig: plt.Figure, title: str) -> list[str]:
+    """The entries of the legend block with this title."""
+    texts = fig.texts
+    start = [
+        i for i, t in enumerate(texts) if t.get_text() == title and t.get_fontweight() == "bold"
+    ]
+    if not start:
+        raise AssertionError(f"no legend titled {title!r}")
+    entries = []
+    for t in texts[start[0] + 1 :]:
+        if t.get_fontweight() == "bold":
+            break
+        entries.append(t.get_text())
+    return entries
+
+
+def _image_axes(fig: plt.Figure, shape: tuple[int, ...]) -> list[plt.Axes]:
+    """The axes whose first image has this shape."""
+    return [
+        ax
+        for ax in fig.axes
+        if ax.images and ax.images[0].get_array().shape[: len(shape)] == shape
+    ]
+
+
+def _corr_axes(fig: plt.Figure, n_rows: int) -> plt.Axes:
+    """The axes of the right panel: its image has one row per feature and several columns."""
+    for ax in fig.axes:
+        for image in ax.images:
+            shape = image.get_array().shape
+            if shape[0] == n_rows and len(shape) == 2 and 1 < shape[1] < n_rows:
+                return ax
+    raise AssertionError("no right panel")
+
+
+def _track_axes(fig: plt.Figure) -> list[plt.Axes]:
+    """The axes of the bottom tracks, from the top."""
+    return [ax for ax in fig.axes if ax.containers]
+
+
+# ---- core behaviour ------------------------------------------------------
 
 
 def test_raw_array_minimal():
     df, _, _ = _blocks()
-    fig = plot_clustered_heatmap(df.to_numpy())  # identity order, no dendro/strip/legend
-    assert len(fig.axes) == 2  # heatmap + colorbar
+    fig = plot_clustered_heatmap(df.to_numpy())  # identity order, no tree/strip
+    assert len(fig.axes) == 2  # heatmap + its scale in the legend band
+    assert _legend_titles(fig) == ["Similarity"]
     plt.close(fig)
 
 
 def test_dataframe_with_linkage_and_labels():
     df, z, lab = _blocks()
+    colors = {"block0": "#d62728", "block1": "#2ca02c", "block2": "#1f77b4"}
     fig = plot_clustered_heatmap(
         df,
         linkage=z,
         cluster_labels=list(lab),
-        cluster_colors={"block0": "#d62728", "block1": "#2ca02c", "block2": "#1f77b4"},
+        cluster_colors=colors,
         below_cutoff_color="black",
-        vmin=0.0,
+        vmin=0.1,
         vmax=1.0,
         labels=list(df.index),
         title="t",
     )
-    assert len(fig.axes) == 5  # heat + cbar + dendro + cluster strip + Module legend
+    assert len(fig.axes) == 4  # heatmap, tree, module strip, heatmap scale
+    image = fig.axes[0].images[0]
+    assert image.get_clim() == (0.1, 1.0)
+    assert to_hex(image.cmap.get_under()) == "#000000"
+    assert _legend_entries(fig, "Module") == ["block0", "block1", "block2"]
+    strip = _image_axes(fig, (30, 1))[0]
+    drawn = {to_hex(c) for c in np.asarray(strip.images[0].get_array()).reshape(-1, 4)}
+    assert drawn == set(colors.values())
     plt.close(fig)
 
 
@@ -86,74 +144,119 @@ def test_from_artifacts():
         feature_order=np.asarray(order),
     )
     fig = plot_clustered_heatmap(art)  # everything filled from the artifacts
-    assert len(fig.axes) == 5
+    assert len(fig.axes) == 4
     plt.close(fig)
 
 
 def test_r_module_colours_are_drawn_with_their_r_values():
     """WGCNAReducer names its modules with R WGCNA colours; the strip draws those colours."""
-    from matplotlib.colors import to_rgba
-
     df, _, lab = _blocks()
     names = {"block0": "turquoise", "block1": "green", "block2": "grey"}
     fig = plot_clustered_heatmap(df, cluster_labels=lab.map(names))
-    strips = [
-        im.get_array() for ax in fig.axes for im in ax.images if im.get_array().shape[1] == 1
-    ]
-    plt.close(fig)
-    drawn = {tuple(np.round(rgba, 6)) for rgba in np.asarray(strips[0]).reshape(-1, 4)}
+    strips = _image_axes(fig, (30, 1))
+    drawn = {
+        tuple(np.round(rgba, 6))
+        for rgba in np.asarray(strips[0].images[0].get_array()).reshape(-1, 4)
+    }
     expected = {tuple(np.round(to_rgba(c), 6)) for c in ("#40E0D0", "#00FF00", "#BEBEBE")}
     assert drawn == expected  # R "green" is #00FF00, and R "grey" is #BEBEBE
+    assert _legend_entries(fig, "Module") == ["turquoise", "green", "grey"]  # R order, grey last
+    plt.close(fig)
 
 
-def _legend_entries(fig: plt.Figure, title: str) -> list[str]:
-    """The entries of the legend block with this title."""
-    for ax in fig.axes:
-        legend = ax.get_legend()
-        if legend is not None and legend.get_title().get_text() == title:
-            return [text.get_text() for text in legend.get_texts()]
-    raise AssertionError(f"no legend titled {title!r}")
-
-
-def test_module_legend_lists_the_largest_module_first_and_unassigned_last():
-    names = [f"f{i}" for i in range(12)]
-    sim = pd.DataFrame(np.eye(12), index=names, columns=names)
-    # Display order: small module first, then unassigned, then the large modules.
-    lab = pd.Series(["c"] * 2 + ["none"] * 3 + ["a"] * 4 + ["b"] * 3, index=names)
+def test_module_legend_is_in_natural_order_with_unassigned_last():
+    names = [f"f{i}" for i in range(14)]
+    sim = pd.DataFrame(np.eye(14), index=names, columns=names)
+    lab = pd.Series(["M10"] * 2 + ["none"] * 3 + ["M2"] * 4 + ["M1"] * 5, index=names)
     fig = plot_clustered_heatmap(sim, cluster_labels=lab, order=names, unassigned_label="none")
-    assert _legend_entries(fig, "Module") == ["a", "b", "c", "none"]
+    assert _legend_entries(fig, "Module") == ["M1", "M2", "M10", "none"]
+    strip = np.asarray(_image_axes(fig, (14, 1))[0].images[0].get_array()).reshape(-1, 4)
+    assert to_hex(strip[-1]) == "#7b2cbf"  # the largest module gets the first palette colour
+    assert to_hex(strip[2]) == "#dddddd"  # the unassigned features are light grey
     plt.close(fig)
-    fig = plot_clustered_heatmap(sim, cluster_labels=lab, order=names)  # "none" is a module
-    assert _legend_entries(fig, "Module") == ["a", "none", "b", "c"]  # equal sizes: first seen
+
+
+def test_many_modules_end_the_legend_with_more_and_keep_unassigned():
+    names = [f"f{i}" for i in range(42)]
+    sim = pd.DataFrame(np.eye(42), index=names, columns=names)
+    lab = pd.Series([f"M{i + 1}" for i in range(40)] + ["grey", "grey"], index=names)
+    with pytest.warns(UserWarning, match="40 modules"):
+        fig = plot_clustered_heatmap(sim, cluster_labels=lab, order=names, show_module_edges=True)
+    entries = _legend_entries(fig, "Module")
+    assert entries == [*(f"M{i}" for i in range(1, 11)), "+ 30 more", "grey"]
+    assert not [
+        line for line in fig.axes[0].get_lines() if line.get_linewidth() == 0.4
+    ]  # no edges
     plt.close(fig)
 
 
-def _corr_axes(fig: plt.Figure, n_rows: int) -> plt.Axes:
-    """The axes of the right panel: its image has one row per feature and several columns."""
-    for ax in fig.axes:
-        for image in ax.images:
-            shape = image.get_array().shape
-            if shape[0] == n_rows and len(shape) == 2 and shape[1] > 1 and shape[1] < n_rows:
-                return ax
-    raise AssertionError("no right panel")
+def test_scale_follows_the_sign_of_the_matrix():
+    df, z, _ = _blocks()
+    fig = plot_clustered_heatmap(df, linkage=z)
+    image = fig.axes[0].images[0]
+    assert image.cmap.name.startswith("eigen_sequential") and image.get_clim() == (0.0, 1.0)
+    plt.close(fig)
+    signed = df.copy()
+    signed.iloc[0, 1] = signed.iloc[1, 0] = -0.4
+    fig = plot_clustered_heatmap(signed, linkage=z, colorbar_label="r")
+    image = fig.axes[0].images[0]
+    assert image.cmap.name.startswith("eigen_diverging") and image.get_clim() == (-1.0, 1.0)
+    plt.close(fig)
+    wide = df * 3.0  # values above 1 widen the scale
+    fig = plot_clustered_heatmap(wide, cmap="viridis")
+    assert fig.axes[0].images[0].get_clim() == (0.0, 3.0)
+    assert fig.axes[0].images[0].cmap.name.startswith("viridis")
+    plt.close(fig)
 
 
-def test_corr_panel_groups_get_gaps_titles_and_fdr_dots():
+def test_missing_values_get_the_no_value_colour():
+    df, z, lab = _blocks()
+    df.iloc[0, 5] = df.iloc[5, 0] = np.nan
+    corr = pd.DataFrame(0.2, index=df.index, columns=["a", "b"])
+    corr.iloc[3, 1] = np.nan
+    fig = plot_clustered_heatmap(
+        df, linkage=z, cluster_labels=lab, right=CorrPanel(corr, label="r")
+    )
+    assert to_hex(fig.axes[0].images[0].cmap.get_bad()) == "#ffffff"
+    assert to_hex(_corr_axes(fig, 30).images[0].cmap.get_bad()) == "#ffffff"
+    assert _legend_entries(fig, "Similarity")[-1] == "No value"
+    assert _legend_entries(fig, "r") == ["No value"]
+    plt.close(fig)
+
+
+def test_tree_branches_take_the_module_colours():
+    df, z, lab = _blocks()
+    lab = lab.replace({"block2": "grey"})
+    colors = {"block0": "#C6A848", "block1": "#2794FB", "grey": "#DDDDDD"}
+    fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, cluster_colors=colors)
+    tree = [ax for ax in fig.axes if ax.collections and not ax.images][0]
+    drawn = {to_hex(c) for collection in tree.collections for c in collection.get_colors()}
+    expected = {line_color("#C6A848"), line_color("#2794FB"), "#b0b0b0", "#8c8c8c"}
+    assert drawn == expected  # module branches, unassigned branches and joining branches
+    plt.close(fig)
+    fig = plot_clustered_heatmap(df, linkage=z)  # no modules: a grey tree, no strip, no legend
+    tree = [ax for ax in fig.axes if ax.collections and not ax.images][0]
+    assert {to_hex(c) for collection in tree.collections for c in collection.get_colors()} == {
+        "#555555"
+    }
+    assert not _image_axes(fig, (30, 1)) and "Module" not in _legend_titles(fig)
+    plt.close(fig)
+
+
+def test_corr_panel_groups_get_gaps_and_titles_but_no_dots():
     df, z, lab = _blocks()
     rng = np.random.default_rng(0)
     corr = pd.DataFrame(rng.uniform(-1, 1, (30, 4)), index=df.index, columns=list("abcd"))
-    fdr = pd.DataFrame(0.5, index=df.index, columns=list("abcd"))
-    fdr.iloc[[0, 3, 7], 1] = 0.01  # three significant cells in column b
-    fdr.iloc[2, 3] = 0.04
-    panel = CorrPanel(corr, groups={"Clinical": ["b", "a"], "Change": ["d"]}, fdr=fdr)
+    panel = CorrPanel(corr, groups={"Clinical": ["b", "a"], "Empty": [], "Change": ["d"]})
     fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, right=panel)
     ax = _corr_axes(fig, 30)
     assert ax.images[0].get_array().shape == (30, 4)  # b, a, a gap, d
     assert [t.get_text() for t in ax.get_xticklabels()] == ["b", "a", "d"]
-    assert [t.get_text() for t in ax.texts] == ["Clinical", "Change"]
-    dots = ax.collections[0].get_offsets()
-    assert len(dots) == 4
-    assert sorted(set(np.asarray(dots)[:, 0].tolist())) == [0.0, 3.0]  # columns b and d
+    texts = [t.get_text() for t in fig.texts]
+    assert "Clinical" in texts and "Change" in texts and "Empty" not in texts
+    assert not ax.collections  # no significance dots
+    gap = [p for p in ax.patches if to_hex(p.get_facecolor()) == "#ffffff"]
+    assert len(gap) == 1 and gap[0].get_x() == pytest.approx(1.5)  # the empty column
     plt.close(fig)
 
 
@@ -168,6 +271,51 @@ def test_corr_panel_group_errors(groups, message):
         plot_clustered_heatmap(df, right=CorrPanel(corr, groups=groups))
 
 
+def test_a_narrow_page_narrows_the_panel_cells_and_warns():
+    df, z, lab = _blocks()
+    corr = pd.DataFrame(0.1, index=df.index, columns=[f"v{i}" for i in range(20)])
+    fig = plot_clustered_heatmap(df, linkage=z, right=corr, page="a4-text")  # 20 x 2.8 mm
+    width = fig.get_size_inches()[0] * 25.4
+    panel = _corr_axes(fig, 30).get_position().width * width
+    assert panel == pytest.approx(0.35 * 160, rel=1e-6)
+    plt.close(fig)
+    with pytest.warns(UserWarning, match="right panel has 20 columns"):
+        fig = plot_clustered_heatmap(df, linkage=z, right=corr, page="one-and-half")
+    assert _corr_axes(fig, 30).get_position().width * 120 == pytest.approx(20 * 2.4, rel=1e-6)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("page", "size"),
+    [
+        ("full", (180, None)),
+        ("a5-landscape", (210, 148)),
+        ((200, 150), (200, 150)),
+        (130, (130, None)),
+    ],
+)
+def test_pages_set_the_width_and_save_at_this_size(tmp_path, page, size):
+    from PIL import Image
+
+    df, z, lab = _blocks()
+    fig = plot_clustered_heatmap(
+        df, linkage=z, cluster_labels=lab, page=page, path=tmp_path / "f.png", dpi=100
+    )
+    width, height = fig.get_size_inches() * 25.4
+    assert width == pytest.approx(size[0])
+    if size[1] is not None:
+        assert height == pytest.approx(size[1])
+    assert abs(Image.open(tmp_path / "f.png").size[0] - size[0] / 25.4 * 100) < 1  # not cropped
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("page", ["letter", (50, 100), (100, 30)])
+def test_page_errors(page):
+    df, _, _ = _blocks()
+    with pytest.raises(ValueError, match="page"):
+        plot_clustered_heatmap(df, page=page)
+
+
 def _composition_case():
     names = [f"f{i}" for i in range(10)]
     labels = pd.Series(["b"] * 3 + ["a"] * 5 + ["grey"] * 2, index=names)
@@ -176,8 +324,6 @@ def _composition_case():
 
 
 def test_module_composition_draws_the_shares_largest_module_first():
-    from matplotlib.colors import to_rgba
-
     labels, families = _composition_case()
     fig = plot_module_composition(labels, families)
     ax = fig.axes[0]
@@ -203,7 +349,7 @@ def test_module_composition_counts_into_a_given_axes_without_unassigned():
         plot_module_composition(labels.iloc[8:], families, show_unassigned=False)
 
 
-def test_more_than_eight_categories_warn_about_tab20():
+def test_many_categories_warn():
     names = [f"f{i}" for i in range(9)]
     labels = pd.Series(["a"] * 9, index=names)
     families = pd.Series([f"fam{i}" for i in range(9)], index=names)
@@ -211,7 +357,7 @@ def test_more_than_eight_categories_warn_about_tab20():
         fig = plot_module_composition(labels, families)
     plt.close(fig)
     sim = pd.DataFrame(np.eye(9), index=names, columns=names)
-    with pytest.warns(UserWarning, match="tab20"):
+    with pytest.warns(UserWarning, match="9 categories"):
         fig = plot_clustered_heatmap(sim, top=[families])
     plt.close(fig)
 
@@ -231,19 +377,23 @@ def test_lower_matrix_fills_the_part_below_the_diagonal():
     names, upper, lower = _signed_case()
     order = names[::-1]
     fig = plot_clustered_heatmap(
-        upper, order=order, lower=lower, upper_label="Baseline", lower_label="Change",
-        vmin=-1, vmax=1,
-    )  # fmt: skip
+        upper, order=order, lower=lower, upper_label="Baseline", lower_label="Change"
+    )
     shown = np.asarray(fig.axes[0].images[0].get_array())
     u, low = upper.loc[order, order].to_numpy(), lower.loc[order, order].to_numpy()
     below = np.tril(np.ones((6, 6), dtype=bool), k=-1)
     np.testing.assert_array_equal(shown[below], low[below])
     np.testing.assert_array_equal(shown[~below], u[~below])
-    assert [t.get_text() for t in fig.axes[0].texts] == ["Baseline", "Change"]
+    assert not fig.axes[0].texts  # no text on the heatmap
+    assert _legend_entries(fig, "Heatmap halves") == ["Baseline", "Change"]
     plt.close(fig)
-    # An array follows the order of the similarity matrix.
+    # An array follows the order of the similarity matrix; the halves get default names.
     fig = plot_clustered_heatmap(upper, order=order, lower=lower.to_numpy())
     np.testing.assert_array_equal(np.asarray(fig.axes[0].images[0].get_array())[below], low[below])
+    assert _legend_entries(fig, "Heatmap halves") == ["Upper", "Lower"]
+    plt.close(fig)
+    fig = plot_clustered_heatmap(upper, order=order, upper_label="Baseline")
+    assert "Heatmap halves" not in _legend_titles(fig)  # one matrix: no halves block
     plt.close(fig)
 
 
@@ -257,32 +407,6 @@ def test_lower_matrix_errors(lower, message):
         plot_clustered_heatmap(upper, lower=lower)
 
 
-def test_flip_changes_the_signs_and_marks_the_flipped_features():
-    names, upper, lower = _signed_case()
-    signs = pd.Series([1, -1, 1, np.nan, -1, 0], index=names)
-    fig = plot_clustered_heatmap(upper, order=names, lower=lower, flip=signs)
-    s = np.array([1, -1, 1, 1, -1, 1], dtype=float)
-    expected = np.where(
-        np.tril(np.ones((6, 6), dtype=bool), k=-1), lower.to_numpy(), upper.to_numpy()
-    ) * np.outer(s, s)
-    np.testing.assert_allclose(np.asarray(fig.axes[0].images[0].get_array()), expected)
-    marks = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape == (6, 1)]
-    assert np.asarray(marks[0].images[0].get_array()).ravel().tolist() == [1, 0, 1, 1, 0, 1]
-    plt.close(fig)
-    with pytest.raises(ValueError, match="flip must be"):
-        plot_clustered_heatmap(upper, flip=[2, 1, 1, 1, 1, 1])
-    with pytest.raises(ValueError, match="entries"):
-        plot_clustered_heatmap(upper, flip=[1, -1])
-
-
-def _bar_axes(fig: plt.Figure, title: str) -> plt.Axes:
-    """The axes of the bottom bar with this title."""
-    for ax in fig.axes:
-        if ax.get_ylabel() == title:
-            return ax
-    raise AssertionError(f"no bar titled {title!r}")
-
-
 def test_symmetric_bar_draws_the_cut_on_both_sides():
     df, z, lab = _blocks()
     values = pd.Series(np.linspace(-3.0, 2.0, 30), index=df.index)
@@ -291,74 +415,37 @@ def test_symmetric_bar_draws_the_cut_on_both_sides():
         Bar(values.abs(), title="p"),
     ]
     fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=bars)
-    ax = _bar_axes(fig, "signed")
+    ax, plain = _track_axes(fig)
     low, high = ax.get_ylim()
     assert low == pytest.approx(-high) and high == pytest.approx(3.15)
     levels = sorted(round(line.get_ydata()[0], 6) for line in ax.get_lines())
     assert levels == [-1.3, 0.0, 1.3]
     ticks = [t for t in ax.get_yticks() if low <= t <= high]
     assert len(ticks) >= 3 and 0.0 in ticks
-    plain = _bar_axes(fig, "p")
+    assert [t.get_text() for t in ax.get_yticklabels()][0].startswith("−")
     assert len([t for t in plain.get_yticks() if 0 <= t <= plain.get_ylim()[1]]) >= 3
+    assert {"signed", "p"} <= {t.get_text() for t in fig.texts}
     plt.close(fig)
 
 
-def _final_case():
-    df, z, lab = _blocks()
-    rng = np.random.default_rng(1)
-    panel = pd.DataFrame(
-        rng.uniform(-1, 1, (30, 3)),
-        index=df.index,
-        columns=["Age", "LDL-C", "Change: plaque volume"],
-    )
-    kwargs = {
-        "linkage": z,
-        "cluster_labels": lab,
-        "top": [Strip(lab.rename("Family group"))],
-        "bottom": [Bar(pd.Series(_values(30), index=df.index), title="-log10 p\n(Model 3)")],
-        "right": CorrPanel(
-            panel, groups={"Clinical": ["Age", "LDL-C"], "Change": [panel.columns[2]]}
-        ),
-        "title": "A title",
-    }
-    return df, kwargs
-
-
-def test_width_mm_gives_the_final_size_with_7_pt_text(tmp_path):
+def test_text_is_7_pt_and_the_heatmap_is_square():
     from matplotlib.text import Text
-    from PIL import Image
 
-    df, kwargs = _final_case()
-    fig = plot_clustered_heatmap(df, width_mm=180, path=tmp_path / "f.png", dpi=100, **kwargs)
+    df, z, lab = _blocks()
+    corr = pd.DataFrame(0.3, index=df.index, columns=["Age", "LDL-C", "Change: plaque volume"])
+    fig = plot_clustered_heatmap(
+        df, linkage=z, cluster_labels=lab, top=[Strip(lab.rename("Family group"))],
+        bottom=[Bar(pd.Series(_values(30), index=df.index), title="-log10 p\n(Model 3)")],
+        right=CorrPanel(corr, groups={"Clinical": ["Age", "LDL-C"], "Change": [corr.columns[2]]}),
+        title="A title",
+    )  # fmt: skip
     width, height = fig.get_size_inches()
-    assert width == pytest.approx(180 / 25.4)
     heat = fig.axes[0].get_position()
-    assert heat.width * width == pytest.approx(heat.height * height, rel=1e-6)  # square
-    fig.canvas.draw()
-    renderer, box = fig.canvas.get_renderer(), fig.bbox
-    texts = [t for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
-    assert min(t.get_fontsize() for t in texts) >= 7
-    for t in texts:  # nothing is cut off at the edges of the saved file
-        extent = t.get_window_extent(renderer)
-        assert extent.x0 >= box.x0 - 1 and extent.x1 <= box.x1 + 1, t.get_text()
-        assert extent.y0 >= box.y0 - 1 and extent.y1 <= box.y1 + 1, t.get_text()
-    corr_axes = _corr_axes(fig, 30)
-    lowest = min(t.get_window_extent(renderer).y0 for t in corr_axes.get_xticklabels())
-    corr_cbar = [ax for ax in fig.axes if ax.get_xlabel() == "Correlation"][0]
-    assert lowest > corr_cbar.get_window_extent(renderer).y1  # the names clear the colourbar
-    assert abs(Image.open(tmp_path / "f.png").size[0] - 180 / 25.4 * 100) < 1  # not cropped
-    plt.close(fig)
-
-
-def test_title_sits_right_above_the_grid_and_the_colourbar_is_small():
-    df, kwargs = _final_case()
-    fig = plot_clustered_heatmap(df, **kwargs)
-    height = fig.get_size_inches()[1]
-    first_strip = max(ax.get_position().y1 for ax in fig.axes)
-    assert (1.0 - first_strip) * height < 0.45  # the title band, in inches
-    heat = fig.axes[0].get_position()
-    cbar = [ax for ax in fig.axes if ax.get_xlabel() == "Similarity"][0].get_position()
-    assert cbar.width == pytest.approx(0.35 * heat.width, rel=0.02)
+    assert heat.width * width == pytest.approx(heat.height * height, rel=1e-6)
+    sizes = {
+        t.get_fontsize() for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()
+    }
+    assert sizes == {7.0, 8.0}  # the title is 8 pt
     plt.close(fig)
 
 
@@ -380,11 +467,10 @@ def test_module_edges_cross_every_panel_and_names_sit_on_the_strip():
 
     heat = fig.axes[0]
     assert levels(heat, True) == [9.5, 19.5] and levels(heat, False) == [9.5, 19.5]
-    assert levels(_bar_axes(fig, "bar"), False) == [9.5, 19.5]
+    assert {line.get_color() for line in heat.get_lines()} == {"white"}  # on dark cells
+    assert levels(_track_axes(fig)[0], False) == [9.5, 19.5]
     assert levels(_corr_axes(fig, 30), True) == [9.5, 19.5]
-    strip = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[:2] == (30, 1)][
-        0
-    ]
+    strip = _image_axes(fig, (30, 1))[0]
     assert levels(strip, True) == [9.5, 19.5]
     assert [t.get_text() for t in strip.texts] == ["block0", "block1"]  # not "grey"
     plt.close(fig)
@@ -452,9 +538,7 @@ def test_titles_and_a_module_name_that_does_not_fit():
     fig = plot_clustered_heatmap(
         df, order=list(df.index), cluster_labels=lab, show_module_names=True
     )
-    strip = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[:2] == (30, 1)][
-        0
-    ]
+    strip = _image_axes(fig, (30, 1))[0]
     assert "a_long_module_name" not in [t.get_text() for t in strip.texts]
     assert "block1" in [t.get_text() for t in strip.texts]
     plt.close(fig)
@@ -463,7 +547,7 @@ def test_titles_and_a_module_name_that_does_not_fit():
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order
-    assert len(fig.axes) == 4  # heat + cbar + cluster strip + Module legend
+    assert len(fig.axes) == 3  # heatmap, module strip, heatmap scale
     plt.close(fig)
 
 
@@ -472,7 +556,23 @@ def test_labels_none_and_dendrogram_disabled():
     fig = plot_clustered_heatmap(
         df, linkage=z, cluster_labels=lab, labels=None, show_dendrogram=False
     )
-    assert len(fig.axes) == 4  # heat + cbar + cluster strip + Module legend
+    assert len(fig.axes) == 3  # heatmap, module strip, heatmap scale
+    assert not fig.axes[0].get_yticklabels()
+    plt.close(fig)
+
+
+def test_feature_names_up_to_40_features_with_7_pt_rows():
+    rng = np.random.default_rng(2)
+    for n, shown in ((40, True), (41, False)):
+        names = [f"f{i}" for i in range(n)]
+        raw = rng.uniform(0, 0.3, (n, n))
+        sim = pd.DataFrame((raw + raw.T) / 2, index=names, columns=names)
+        fig = plot_clustered_heatmap(sim, page="a4-text")
+        assert bool(fig.axes[0].get_yticklabels()) is shown
+        plt.close(fig)
+    df, z, _ = _blocks(n_per=20, n_blocks=2)  # 40 features on a small page: rows below 7 pt
+    fig = plot_clustered_heatmap(df, linkage=z, page="one-and-half", right=df.iloc[:, :20])
+    assert not fig.axes[0].get_yticklabels()
     plt.close(fig)
 
 
@@ -567,8 +667,16 @@ def test_top_strips_and_legends():
         top=[family, Strip(region, title="Region")],  # Series (auto) + Strip (spec)
         title="cornerstone",
     )
-    # heat + cbar + dendro + cluster strip + 2 top strips + 3 legend blocks
-    assert len(fig.axes) == 9
+    # heatmap, tree, module strip, 2 top strips, heatmap scale
+    assert len(fig.axes) == 6
+    assert _legend_titles(fig) == ["Similarity", "Module", "Family", "Region"]
+    assert _legend_entries(fig, "Family") == ["Intensity", "Morphology", "Texture"]  # family order
+    family_axes = _image_axes(fig, (1, 30))[0]
+    drawn = {to_hex(c) for c in np.asarray(family_axes.images[0].get_array()).reshape(-1, 4)}
+    assert drawn == {"#fb9ef3", "#dbdd4f", "#8afde7"}  # the family-group colours
+    region_axes = _image_axes(fig, (1, 30))[1]
+    drawn = {to_hex(c) for c in np.asarray(region_axes.images[0].get_array()).reshape(-1, 4)}
+    assert drawn == {"#fb9ef3", "#dbdd4f"}  # two categories: the first two light colours
     plt.close(fig)
 
 
@@ -577,30 +685,41 @@ def test_show_legend_false():
     names = list(df.index)
     family = pd.Series(["a", "b"] * (len(names) // 2), index=names, name="Family")
     fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[family], show_legend=False)
-    assert len(fig.axes) == 4  # heat + cbar + cluster strip + 1 top strip (no legends)
+    assert len(fig.axes) == 3  # heatmap, module strip, 1 top strip (no legend band)
+    assert _legend_titles(fig) == []
     plt.close(fig)
 
 
 def test_strip_explicit_colors_and_missing_features():
     df, _, lab = _blocks(n_per=10, n_blocks=3)
     names = list(df.index)
-    subset = names[:20]  # strip covers only some features -> rest get the fallback colour
+    subset = names[:20]  # the strip covers only some features: the rest are white
     region = pd.Series(["total" if i % 2 else "calcium" for i in range(20)], index=subset)
+    colors = {"total": "#0072B2", "calcium": "#D55E00"}
     fig = plot_clustered_heatmap(
-        df,
-        cluster_labels=lab,
-        top=[Strip(region, title="Region", colors={"total": "#0072B2", "calcium": "#D55E00"})],
+        df, cluster_labels=lab, top=[Strip(region, title="Region", colors=colors)]
     )
-    assert len(fig.axes) == 6  # heat + cbar + cluster strip + 1 top + Module + Region legends
+    assert len(fig.axes) == 4  # heatmap, module strip, 1 top strip, heatmap scale
+    assert _legend_entries(fig, "Region") == ["total", "calcium"]  # the order of `colors`
+    drawn = {
+        to_hex(c)
+        for c in np.asarray(_image_axes(fig, (1, 30))[0].images[0].get_array()).reshape(-1, 4)
+    }
+    assert drawn == {"#0072b2", "#d55e00", "#ffffff"}
     plt.close(fig)
 
 
-def test_many_categories_use_extended_palette():
+def test_four_categories_get_light_colours_apart_from_the_modules():
     df, _, lab = _blocks(n_per=10, n_blocks=3)
     names = list(df.index)
-    many = pd.Series([f"c{i % 9}" for i in range(len(names))], index=names, name="Many")  # > 8
-    fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[many])
-    assert len(fig.axes) == 6
+    four = pd.Series([f"c{i % 4}" for i in range(len(names))], index=names, name="Four")
+    fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[four])
+    drawn = [
+        to_hex(c)
+        for c in np.asarray(_image_axes(fig, (1, 30))[0].images[0].get_array()).reshape(-1, 4)
+    ]
+    assert drawn[:4] == ["#fb9ef3", "#dbdd4f", "#8afde7", "#92d7a4"]
+    assert _legend_entries(fig, "Four") == ["c0", "c1", "c2", "c3"]
     plt.close(fig)
 
 
@@ -609,7 +728,7 @@ def test_strip_title_fallback():
     names = list(df.index)
     unnamed = pd.Series(["x", "y"] * (len(names) // 2), index=names)  # name is None
     fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[unnamed])
-    assert len(fig.axes) == 6
+    assert "strip 1" in _legend_titles(fig)
     plt.close(fig)
 
 
@@ -634,10 +753,13 @@ def test_bottom_bars_by_module_with_reference_and_labels():
         cluster_labels=lab,  # by_module colouring + reference line
         top=[family],
         bottom=[pvals, effect],
-        labels=list(df.index),  # x-tick labels move to the bottom-most bar
+        labels=list(df.index),  # the names go under the last track
     )
-    # heat + cbar + dendro + cluster strip + 1 top + 2 bottom + 2 legends (Module + Family)
-    assert len(fig.axes) == 9
+    # heatmap, tree, module strip, 1 top strip, 2 tracks, heatmap scale
+    assert len(fig.axes) == 7
+    first, last = _track_axes(fig)
+    assert not first.get_xticklabels() and len(last.get_xticklabels()) == 30
+    assert {round(line.get_ydata()[0], 6) for line in last.get_lines()} == {1.3}
     plt.close(fig)
 
 
@@ -646,7 +768,8 @@ def test_bottom_bar_fixed_color_no_modules():
     names = list(df.index)
     bar = Bar(pd.Series(_values(len(names)), index=names), color="steelblue")  # title=None
     fig = plot_clustered_heatmap(df, bottom=[bar], labels=None)
-    assert len(fig.axes) == 3  # heat + cbar + 1 bottom bar (no dendro/strip/legend)
+    assert len(fig.axes) == 3  # heatmap, 1 track, heatmap scale
+    assert "bar 1" in {t.get_text() for t in fig.texts}
     plt.close(fig)
 
 
@@ -677,7 +800,9 @@ def _corr_frame(names, n_vars: int = 4) -> pd.DataFrame:
 def test_right_panel_minimal():
     df, _, _ = _blocks()
     fig = plot_clustered_heatmap(df, right=_corr_frame(list(df.index)))
-    assert len(fig.axes) == 4  # heat + cbar + corr panel + corr colorbar
+    assert len(fig.axes) == 4  # heatmap, panel and their two scales
+    assert _corr_axes(fig, 30).images[0].cmap.name.startswith("eigen_diverging")
+    assert _legend_titles(fig) == ["Similarity", "Correlation"]
     plt.close(fig)
 
 
@@ -688,6 +813,8 @@ def test_right_panel_spec_custom_cmap():
     )
     fig = plot_clustered_heatmap(df, right=panel)
     assert len(fig.axes) == 4
+    assert _corr_axes(fig, 30).images[0].get_clim() == (-0.5, 0.5)
+    assert "Spearman r" in _legend_titles(fig)
     plt.close(fig)
 
 
@@ -705,8 +832,8 @@ def test_right_panel_full_cornerstone():
         right=_corr_frame(names, n_vars=5),
         labels=names,
     )
-    # heat + cbar + dendro + strip + 1 top + 1 bottom + corr + corr cbar + 2 legends
-    assert len(fig.axes) == 10
+    # heatmap, tree, module strip, 1 top strip, 1 track, panel, 2 scales
+    assert len(fig.axes) == 8
     plt.close(fig)
 
 

@@ -1,1 +1,1 @@
-`plot_clustered_heatmap`: the Module legend lists the modules from the largest to the smallest, with the unassigned label (`unassigned_label`, default `"grey"`) last. Before, it followed the row order. The palette colours also follow this order.
+`plot_clustered_heatmap`: the Module legend lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours in R order), with the unassigned label (`unassigned_label`, default `"grey"`) last. More than 12 entries end with "+ k more" (the unassigned label stays). The palette colours go to the modules by size, from the largest.

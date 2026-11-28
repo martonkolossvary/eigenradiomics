@@ -1,0 +1,236 @@
+"""The millimetre layout of plot_clustered_heatmap on synthetic data of many shapes.
+
+Each figure must keep these rules: nothing outside the canvas, no overlap
+between text boxes, the legend band inside the page, a square heatmap and no
+text below 7 pt.
+"""
+
+from __future__ import annotations
+
+import warnings
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
+from scipy.cluster.hierarchy import linkage  # noqa: E402
+from scipy.spatial.distance import squareform  # noqa: E402
+
+from eigenradiomics import Bar, CorrPanel, Strip, plot_clustered_heatmap  # noqa: E402
+from eigenradiomics._heatmap_layout import page_size, place_titles  # noqa: E402
+
+TOUCH = 0.6  # px at 100 dpi: two boxes may touch
+TICK_OVERLAP = 0.25  # mm: neighbouring tick names of one axis (2.4 mm panel cells)
+
+
+def _problems(fig: plt.Figure) -> list[str]:
+    """Return every broken layout rule of a drawn figure."""
+    fig.set_dpi(100)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    page = fig.bbox
+    problems = []
+    texts = [t for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()]
+    boxes = []
+    for t in texts:
+        box = t.get_window_extent(renderer)
+        if t.get_fontsize() < 7 - 1e-9:
+            problems.append(f"text below 7 pt: {t.get_text()!r}")
+        if box.x0 < page.x0 - TOUCH or box.x1 > page.x1 + TOUCH:
+            problems.append(f"text outside the page: {t.get_text()!r}")
+        if box.y0 < page.y0 - TOUCH or box.y1 > page.y1 + TOUCH:
+            problems.append(f"text outside the page: {t.get_text()!r}")
+        boxes.append(box)
+    owner = {
+        id(label): ax for ax in fig.axes for label in ax.get_xticklabels() + ax.get_yticklabels()
+    }
+    for i, (a, box_a) in enumerate(zip(texts, boxes, strict=True)):
+        for b, box_b in zip(texts[i + 1 :], boxes[i + 1 :], strict=True):
+            dx = min(box_a.x1, box_b.x1) - max(box_a.x0, box_b.x0)
+            dy = min(box_a.y1, box_b.y1) - max(box_a.y0, box_b.y0)
+            same_axis = owner.get(id(a)) is not None and owner.get(id(a)) is owner.get(id(b))
+            allowed = TICK_OVERLAP / 25.4 * 100 if same_axis else TOUCH
+            if dx > allowed and dy > allowed:
+                problems.append(f"texts overlap: {a.get_text()!r} and {b.get_text()!r}")
+    for ax in fig.axes:
+        pos = ax.get_position()
+        if pos.x0 < -1e-6 or pos.y0 < -1e-6 or pos.x1 > 1 + 1e-6 or pos.y1 > 1 + 1e-6:
+            problems.append("an axes outside the page")
+    heat = fig.axes[0].get_window_extent(renderer)
+    if abs(heat.width - heat.height) > 0.5:
+        problems.append(f"the heatmap is not square: {heat.width:.1f} x {heat.height:.1f}")
+    return problems
+
+
+def _network(rng: np.random.Generator, n: int, n_modules: int, unassigned: float, signed: bool):
+    """A block-structured correlation matrix, its linkage and the planted modules."""
+    n_free = int(round(unassigned * n))
+    sizes = (
+        np.full(n_modules, (n - n_free) // max(n_modules, 1)) if n_modules else np.array([], int)
+    )
+    if n_modules:
+        sizes[: (n - n_free) - sizes.sum()] += 1
+    labels = [f"M{k + 1}" for k, size in enumerate(sizes) for _ in range(size)]
+    labels += ["grey"] * (n - len(labels))
+    r = rng.uniform(-0.15, 0.15, (n, n))
+    start = 0
+    for size in sizes:
+        block = rng.uniform(0.45, 0.85, (size, size))
+        if signed:
+            sign = rng.choice([-1.0, 1.0], size)
+            block *= np.outer(sign, sign)
+        r[start : start + size, start : start + size] = block
+        start += size
+    r = (r + r.T) / 2
+    np.fill_diagonal(r, 1.0)
+    names = [f"feature_{i}" for i in range(n)]
+    frame = pd.DataFrame(r, index=names, columns=names)
+    z = linkage(squareform(1 - np.abs(r), checks=False), method="average")
+    return frame, z, pd.Series(labels, index=names)
+
+
+CLIN = ["Age", "Female sex", "BMI", "Systolic BP", "Diabetes", "Smoking history", "LDL-C"]
+VOL = ["Plaque volume", "NCP volume", "CP volume", "Number of plaques"]
+CHG = ["Volume (log ratio)", "LDL-C fall"]
+
+
+def _figure(
+    n: int = 150,
+    n_modules: int = 6,
+    unassigned: float = 0.1,
+    n_vars: int = 6,
+    n_groups: int = 2,
+    n_tracks: int = 2,
+    families: tuple[str, ...] = ("Intensity", "Texture"),
+    page: object = "full",
+    lower: bool = True,
+    signed: bool = False,
+    seed: int = 0,
+    **kwargs: object,
+) -> plt.Figure:
+    rng = np.random.default_rng(seed)
+    sim, z, labels = _network(rng, n, n_modules, unassigned, signed)
+    names = list(sim.index)
+    variables = (CLIN + VOL + CHG)[:n_vars]
+    right = None
+    if n_vars:
+        corr = pd.DataFrame(rng.uniform(-0.6, 0.6, (n, n_vars)), index=names, columns=variables)
+        cuts = np.array_split(np.arange(n_vars), n_groups) if n_groups else []
+        titles = ["Clinical", "Volumes", "Change", "Other"]
+        groups = (
+            {titles[k]: [variables[i] for i in cut] for k, cut in enumerate(cuts) if len(cut)}
+            if n_groups
+            else None
+        )
+        right = CorrPanel(corr, groups=groups, label="Spearman r with the variable")
+    p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
+    effect = pd.Series(rng.normal(0, 0.2, n), index=names)
+    tracks = [
+        Bar(p, title="−log10 p", reference=1.3),
+        Bar(effect, title="Aligned\neffect (SD)", symmetric=True),
+    ][:n_tracks]
+    top = [Strip(pd.Series(rng.choice(families, n), index=names), title="Family group")]
+    low = sim * 0.8 if lower else None
+    return plot_clustered_heatmap(
+        sim if signed else sim.abs(),
+        linkage=z,
+        cluster_labels=labels if n_modules else None,
+        top=top,
+        bottom=tracks,
+        right=right,
+        lower=(low if signed else low.abs()) if lower else None,
+        upper_label="Baseline",
+        lower_label="Change",
+        colorbar_label="|Spearman r| between features",
+        title=f"{n} features, {n_modules} modules",
+        page=page,
+        show_module_edges=True,
+        **kwargs,
+    )
+
+
+CASES = {
+    "30 features, 4 variables in 2 groups": {"n": 30, "n_modules": 3, "n_vars": 4},
+    "150 features, 13 variables in 3 groups": {"n": 150, "n_vars": 13, "n_groups": 3},
+    "1,000 features, 40 modules": {"n": 1000, "n_modules": 40, "n_vars": 6, "n_groups": 0},
+    "1,800 features, no panel": {"n": 1800, "n_modules": 18, "n_vars": 0, "lower": False},
+    "weak structure, many unassigned": {"n": 300, "n_modules": 3, "unassigned": 0.7},
+    "heatmap and tree only": {"n": 120, "n_modules": 0, "n_vars": 0, "n_tracks": 0},
+    "signed matrix, one track": {"n": 150, "signed": True, "n_tracks": 1},
+    "three family groups, no tracks": {
+        "n": 150,
+        "n_tracks": 0,
+        "families": ("Intensity", "Shape", "Texture"),
+    },
+    "a4-text page": {"page": "a4-text", "n_vars": 13, "n_groups": 3},
+    "one-and-half page, 13 variables": {"page": "one-and-half", "n_vars": 13, "n_groups": 3},
+    "a5-landscape page": {"page": "a5-landscape", "n_vars": 13, "n_groups": 3},
+    "120 mm wide, no height limit": {"page": 120, "n_vars": 6},
+}
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_every_shape_keeps_the_layout_rules(name: str) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # many modules, a wide panel
+        fig = _figure(**CASES[name])
+    width, limit, fixed = page_size(CASES[name].get("page", "full"))
+    w_mm, h_mm = fig.get_size_inches() * 25.4
+    assert w_mm == pytest.approx(width)
+    if limit is not None:
+        assert h_mm <= limit + 0.01
+        if fixed:
+            assert h_mm == pytest.approx(limit)
+    assert _problems(fig) == []
+    plt.close(fig)
+
+
+def test_group_titles_of_any_length_never_overlap() -> None:
+    titles = [
+        ("A very long title of the first group", 0, 0),
+        ("Second group title", 2, 2),
+        ("X", 4, 4),
+    ]
+    placed = place_titles(titles, 3.0, -2.0)
+    spans = [(centre - width / 2, centre + width / 2) for _, width, centre in placed]
+    assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:], strict=False))
+    assert spans[0][0] >= -2.0 and placed[0][0] == ["A very long", "title of the", "first group"]
+    rng = np.random.default_rng(4)
+    sim, z, labels = _network(rng, 60, 3, 0.1, False)
+    corr = pd.DataFrame(rng.uniform(-1, 1, (60, 5)), index=sim.index, columns=list("abcde"))
+    groups = {
+        "Clinical risk factors at the baseline visit": ["a"],
+        "Plaque volumes": ["b", "c"],
+        "Change over one year of treatment": ["d", "e"],
+    }
+    fig = plot_clustered_heatmap(
+        sim.abs(), linkage=z, cluster_labels=labels, right=CorrPanel(corr, groups=groups)
+    )
+    assert _problems(fig) == []
+    plt.close(fig)
+
+
+def test_long_variable_names_push_the_legend_down() -> None:
+    rng = np.random.default_rng(5)
+    sim, z, labels = _network(rng, 80, 4, 0.1, False)
+    long_name = "Change in non-calcified plaque volume over one year"
+    corr = pd.DataFrame(
+        rng.uniform(-1, 1, (80, 3)), index=sim.index, columns=["Age", "BMI", long_name]
+    )
+    fig = plot_clustered_heatmap(sim.abs(), linkage=z, cluster_labels=labels, right=corr)
+    assert _problems(fig) == []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    panel = [
+        ax
+        for ax in fig.axes
+        if ax.get_xticklabels() and ax.get_xticklabels()[0].get_text() == "Age"
+    ][0]
+    lowest_name = min(t.get_window_extent(renderer).y0 for t in panel.get_xticklabels())
+    legend_titles = [t for t in fig.texts if t.get_text() == "Correlation"]
+    assert legend_titles[0].get_window_extent(renderer).y1 < lowest_name
+    plt.close(fig)

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -15,22 +16,31 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.colors import to_rgba
+from matplotlib.colors import Colormap, to_rgba
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 from numpy.typing import NDArray
 from scipy.cluster.hierarchy import dendrogram, leaves_list
 
+from eigenradiomics import _heatmap_layout as hl
 from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     DIVERGING_CMAP,
     DIVERGING_COLORS,
     FAMILY_GROUP_COLORS,
+    MIXED_BRANCH,
+    NO_VALUE_COLOR,
+    NOT_ASSIGNED_COLOR,
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
+    UNASSIGNED_BRANCH,
+    line_color,
+    line_on,
+    luminance,
     module_palette,
+    strip_palette,
 )
 from eigenradiomics._plotting import OKABE_ITO
-from eigenradiomics._r_colors import color_hex
+from eigenradiomics._r_colors import STANDARD_COLORS, color_hex
 from eigenradiomics._utils import _format_family_name, _save_figure
 from eigenradiomics.artifacts import ReductionArtifacts
 
@@ -65,9 +75,11 @@ class Strip:
         Strip name shown at its left edge and as the legend title (defaults to
         the Series name).
     colors : mapping, optional
-        ``{category: colour}``; otherwise the EIGEN_VIBRANT palette is assigned
-        (``tab20`` for more than 8 categories). Neither palette is checked for
-        colour-vision deficiency, so pass ``colors`` when that matters.
+        ``{category: colour}``. Otherwise IBSI family groups get
+        :data:`FAMILY_GROUP_COLORS`, up to 3 other categories get the same three
+        light colours, and more categories get further light colours that stay
+        apart from the module colours (above 5, a warning says that colour alone
+        no longer separates them). A feature without a category is white.
     """
 
     data: pd.Series
@@ -113,48 +125,46 @@ class CorrPanel:
     ----------
     data : pandas.DataFrame
         ``(n_features, n_variables)`` correlations, indexed by feature name (e.g.
-        from :func:`~eigenradiomics.compute_clinical_correlations`).
-    cmap : str
-        Diverging colourmap (``"RdBu_r"`` by default).
+        from :func:`~eigenradiomics.compute_clinical_correlations`). A missing
+        value gets the "No value" colour (white), not the colour of 0.
+    cmap : str or Colormap
+        Diverging colour map; :data:`DIVERGING_CMAP` (azure to hot pink with a
+        black middle) by default.
     vmin, vmax : float
         Colour limits, symmetric about zero by default (``-1`` / ``1``).
     label : str
-        Label for the panel's colourbar.
+        The title of the panel scale in the legend band.
     groups : mapping, optional
         ``{title: [columns]}``. The panel shows these columns in this order, with
-        a gap and the title above each group (for example ``{"Clinical": [...],
-        "Volumes": [...], "Change": [...]}``). Without it, all columns in order.
-    fdr : pandas.DataFrame, optional
-        FDR q-values with the index and columns of *data* (for example
-        ``compute_clinical_correlations(..., return_p=True)["p_fdr"]``). A dot
-        marks each cell with a q-value below *alpha*.
-    alpha : float, default=0.05
-        The FDR threshold of the marks.
+        an empty column between two groups and the title above each group (for
+        example ``{"Clinical": [...], "Volumes": [...], "Change": [...]}``). A
+        title of any length wraps or moves, so that titles never overlap. Without
+        it, all columns in order and no titles.
     """
 
     data: pd.DataFrame
-    cmap: str = "RdBu_r"
+    cmap: str | Colormap = field(default_factory=lambda: DIVERGING_CMAP)
     vmin: float = -1.0
     vmax: float = 1.0
     label: str = "Correlation"
     groups: Mapping[str, Sequence[Any]] | None = None
-    fdr: pd.DataFrame | None = None
-    alpha: float = 0.05
 
-    def layout(self) -> tuple[list[Any], list[tuple[str, float]]]:
-        """Return the panel columns (None for a gap) and the title and centre of each group."""
+    def layout(self) -> tuple[list[Any], list[tuple[str, int, int]]]:
+        """Return the columns (None for a gap) and each group's title, first and last column."""
         if self.groups is None:
             return list(self.data.columns), []
         columns: list[Any] = []
-        titles: list[tuple[str, float]] = []
+        titles: list[tuple[str, int, int]] = []
         for title, members in self.groups.items():
             members = list(members)
             unknown = [name for name in members if name not in self.data.columns]
             if unknown:
                 raise ValueError(f"CorrPanel group {title!r} names unknown columns: {unknown}.")
+            if not members:
+                continue
             if columns:
                 columns.append(None)
-            titles.append((str(title), len(columns) + (len(members) - 1) / 2))
+            titles.append((str(title), len(columns), len(columns) + len(members) - 1))
             columns.extend(members)
         shown = [name for name in columns if name is not None]
         if len(set(shown)) != len(shown):
@@ -217,24 +227,6 @@ def _module_order(labels: pd.Series, unassigned: Any) -> list[Any]:
     return sorted(first_seen, key=lambda module: (module == unassigned, -int(sizes[module])))
 
 
-def _feature_signs(flip: pd.Series | Sequence[float], feature_names: list[Any]) -> pd.Series:
-    """Return +1 or -1 for each feature; NaN and 0 keep the sign (+1)."""
-    if isinstance(flip, pd.Series):
-        signs = flip.reindex(feature_names)
-    else:
-        values = list(flip)
-        if len(values) != len(feature_names):
-            raise ValueError(
-                f"flip has {len(values)} entries but the similarity matrix has "
-                f"{len(feature_names)} features."
-            )
-        signs = pd.Series(values, index=feature_names)
-    signs = pd.to_numeric(signs, errors="raise").astype(float).fillna(1.0).replace(0.0, 1.0)
-    if not signs.isin([1.0, -1.0]).all():
-        raise ValueError("flip must be +1 or -1 (or NaN or 0, which keep the sign).")
-    return signs
-
-
 def _lower_values(
     lower: NDArray | pd.DataFrame, sim: pd.DataFrame, order_names: list[Any]
 ) -> NDArray:
@@ -256,50 +248,6 @@ def _lower_values(
     return values
 
 
-def _text_width(labels: Sequence[Any], points: float) -> float:
-    """Return the width in inches of the widest line of *labels* at *points* (default font)."""
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.textpath import TextToPath
-
-    lines = [line for label in labels for line in str(label).split("\n") if line]
-    if not lines:
-        return 0.0
-    measure, font = TextToPath(), FontProperties(size=points)
-    widths = [measure.get_text_width_height_descent(line, font, ismath=False)[0] for line in lines]
-    return max(widths) / 72.0
-
-
-def _final_figsize(
-    width_mm: float,
-    width_ratios: list[float],
-    height_ratios: list[float],
-    spacing: tuple[float, float],
-    heat_cell: tuple[int, int],
-    margins: dict[str, float],
-    label_width: float,
-) -> tuple[tuple[float, float], dict[str, float], float]:
-    """Return the figure size in inches at which the heatmap is square, the margins and its side.
-
-    The left margin grows when the track titles left of the heatmap are wider
-    than the columns there (the dendrogram and the module strip).
-    """
-    width = width_mm / 25.4
-    wspace, hspace = spacing
-    heat_row, heat_col = heat_cell
-    ncols, nrows = len(width_ratios), len(height_ratios)
-    margins = dict(margins)
-    for _ in range(3):
-        cell_w = (width - margins["left"] - margins["right"]) / (ncols + wspace * (ncols - 1))
-        norm_w = cell_w * ncols / sum(width_ratios)
-        left_columns = sum(width_ratios[:heat_col]) * norm_w + wspace * cell_w * heat_col
-        margins["left"] = 0.04 + max(0.0, label_width - left_columns)
-    cell_w = (width - margins["left"] - margins["right"]) / (ncols + wspace * (ncols - 1))
-    heat_w = width_ratios[heat_col] * cell_w * ncols / sum(width_ratios)
-    cell_h = heat_w * sum(height_ratios) / (height_ratios[heat_row] * nrows)
-    grid_h = cell_h * (nrows + hspace * (nrows - 1))
-    return (width, grid_h + margins["top"] + margins["bottom"]), margins, heat_w
-
-
 def _runs(labels: Sequence[Any]) -> list[tuple[Any, int, int]]:
     """Return each run of equal labels as (label, start, stop); NaN makes its own runs."""
     runs: list[tuple[Any, int, int]] = []
@@ -313,15 +261,20 @@ def _runs(labels: Sequence[Any]) -> list[tuple[Any, int, int]]:
 
 
 def _draw_edges(
-    axes: Sequence[Axes], positions: Sequence[float], *, rows: bool, cols: bool
+    axes: Sequence[Axes],
+    positions: Sequence[float],
+    *,
+    rows: bool,
+    cols: bool,
+    color: str = "0.15",
 ) -> None:
     """Draw thin lines at the module edges (between rows and/or between columns)."""
     for ax in axes:
         for position in positions:
             if cols:
-                ax.axvline(position, color="0.15", linewidth=0.4, zorder=3)
+                ax.axvline(position, color=color, linewidth=0.4, zorder=3)
             if rows:
-                ax.axhline(position, color="0.15", linewidth=0.4, zorder=3)
+                ax.axhline(position, color=color, linewidth=0.4, zorder=3)
 
 
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
@@ -375,6 +328,145 @@ def _as_corr_panel(item: pd.DataFrame | CorrPanel) -> CorrPanel:
     raise TypeError(f"right must be a pandas DataFrame or CorrPanel, got {type(item).__name__}.")
 
 
+def _natural_key(label: Any) -> list[Any]:
+    """Sort key that puts M2 before M10."""
+    return [
+        int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", str(label))
+    ]
+
+
+def _legend_order(categories: Sequence[Any], unassigned: Any = None) -> list[Any]:
+    """Return the legend order: R WGCNA colours in R order, other labels in natural order.
+
+    *unassigned* comes last.
+    """
+    named = [category for category in categories if category != unassigned]
+    if named and all(color_hex(str(category)) for category in named):
+        key: Any = _r_color_rank
+    else:
+        key = _natural_key
+    tail = [category for category in categories if category == unassigned]
+    return sorted(named, key=key) + tail
+
+
+def _r_color_rank(label: Any) -> int:
+    """Return the rank of an R WGCNA module colour in ``labels2colors`` (turquoise first)."""
+    base, _, repeat = str(label).partition(".")
+    rank = STANDARD_COLORS.index(base) if base in STANDARD_COLORS else -1
+    return rank + len(STANDARD_COLORS) * (int(repeat) if repeat.isdigit() else 0)
+
+
+def _module_colors(
+    labels: pd.Series, explicit: Mapping[Any, Any] | None, unassigned: Any, heatmap: Any
+) -> dict[Any, Any]:
+    """Return the colour of each module.
+
+    Explicit colours come first; labels that are all R WGCNA colours get their R
+    colours; other modules get :func:`module_palette` colours by size (the largest
+    module first), and the unassigned label a light grey.
+    """
+    modules = _module_order(labels, unassigned)
+    if explicit is not None:
+        return {
+            module: explicit.get(
+                module, NOT_ASSIGNED_COLOR if module == unassigned else "lightgrey"
+            )
+            for module in modules
+        }
+    r_colors = _r_module_colors(modules)
+    if r_colors is not None:
+        return r_colors
+    named = [module for module in modules if module != unassigned]
+    colors: dict[Any, Any] = dict(zip(named, module_palette(len(named), heatmap), strict=True))
+    if len(named) < len(modules):
+        colors[unassigned] = NOT_ASSIGNED_COLOR
+    return colors
+
+
+def _strip_colors(categories: Sequence[Any], explicit: Mapping[Any, Any] | None) -> dict[Any, Any]:
+    """Return the colour of each category of a top strip.
+
+    Explicit colours come first. IBSI family groups get their family colours; up
+    to 3 other categories get the family colours in order, and more get the light
+    colours of :func:`~eigenradiomics._colors.strip_palette`.
+    """
+    if explicit is not None:
+        return {category: explicit.get(category, "lightgrey") for category in categories}
+    family = {name.lower(): color for name, color in FAMILY_GROUP_COLORS.items()}
+    if categories and all(str(category).lower() in family for category in categories):
+        return {category: family[str(category).lower()] for category in categories}
+    ordered = sorted(categories, key=_natural_key)
+    return dict(zip(ordered, strip_palette(len(ordered)), strict=True))
+
+
+def _strip_legend_order(
+    color_map: Mapping[Any, Any], explicit: Mapping[Any, Any] | None
+) -> list[Any]:
+    """Return the legend order of a strip: the explicit order, the family order, or natural."""
+    if explicit is not None:
+        return [c for c in explicit if c in color_map] + [
+            c for c in color_map if c not in explicit
+        ]
+    family = [name.lower() for name in FAMILY_GROUP_COLORS]
+    if all(str(category).lower() in family for category in color_map):
+        return sorted(color_map, key=lambda category: family.index(str(category).lower()))
+    return sorted(color_map, key=_natural_key)
+
+
+def _link_colors(
+    linkage_matrix: NDArray, labels: list[Any], color_map: Mapping[Any, Any], unassigned: Any
+) -> dict[int, str]:
+    """Return the colour of each tree link (scipy link index ``n + k``).
+
+    A link whose leaves all belong to one module gets a darker line version of the
+    module colour; a link that joins modules gets ``MIXED_BRANCH``; a link of
+    unassigned features gets ``UNASSIGNED_BRANCH``.
+    """
+    n = len(labels)
+    mixed = object()
+    node: dict[int, Any] = {
+        i: (mixed if pd.isna(label) else label) for i, label in enumerate(labels)
+    }
+    lines: dict[Any, str] = {}
+    colors: dict[int, str] = {}
+    for k in range(linkage_matrix.shape[0]):
+        left, right = node[int(linkage_matrix[k, 0])], node[int(linkage_matrix[k, 1])]
+        label = left if (left is not mixed and left == right) else mixed
+        node[n + k] = label
+        if label is mixed:
+            colors[n + k] = MIXED_BRANCH
+        elif label == unassigned:
+            colors[n + k] = UNASSIGNED_BRANCH
+        else:
+            if label not in lines:
+                lines[label] = line_color(color_map.get(label, "lightgrey"))
+            colors[n + k] = lines[label]
+    return colors
+
+
+def _heatmap_scale(
+    values: NDArray, cmap: Any, vmin: float | None, vmax: float | None
+) -> tuple[Colormap, float, float]:
+    """Return the colour map and the limits of the heatmap.
+
+    A matrix without negative values gets the sequential scale from 0 to 1; a
+    matrix with a negative value gets the diverging scale from -1 to 1. Values
+    beyond these limits widen them.
+    """
+    finite = values[np.isfinite(values)]
+    signed = vmin < 0 if vmin is not None else bool(finite.min() < -1e-12)
+    if signed:
+        top = max(1.0, float(np.abs(finite).max()))
+        low, high = -top, top
+    else:
+        low, high = 0.0, max(1.0, float(finite.max()))
+    if cmap is None:
+        cmap = DIVERGING_CMAP if signed else SEQUENTIAL_CMAP
+    cmap_obj = plt.get_cmap(cmap).copy()
+    cmap_obj.set_bad(NO_VALUE_COLOR)
+    return cmap_obj, low if vmin is None else float(vmin), high if vmax is None else float(vmax)
+
+
 def plot_clustered_heatmap(
     similarity: NDArray | pd.DataFrame | ReductionArtifacts,
     *,
@@ -386,14 +478,13 @@ def plot_clustered_heatmap(
     top: Sequence[pd.Series | Strip] | None = None,
     bottom: Sequence[pd.Series | Bar] | None = None,
     right: pd.DataFrame | CorrPanel | None = None,
-    cmap: str = "magma",
+    cmap: str | Colormap | None = None,
     vmin: float | None = None,
     vmax: float | None = None,
     below_cutoff_color: str | None = None,
     lower: NDArray | pd.DataFrame | None = None,
     upper_label: str | None = None,
     lower_label: str | None = None,
-    flip: pd.Series | Sequence[float] | None = None,
     show_dendrogram: bool = True,
     show_cluster_strip: bool = True,
     show_legend: bool = True,
@@ -401,105 +492,111 @@ def plot_clustered_heatmap(
     show_module_names: bool = False,
     labels: Any = "auto",
     colorbar_label: str = "Similarity",
-    figsize: tuple[float, float] | None = None,
-    width_mm: float | None = None,
+    page: str | float | tuple[float, float] = "full",
     title: str | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
     save_pdf: bool = False,
     save_tiff: bool = False,
 ) -> plt.Figure:
-    """Plot a clustered feature-by-feature similarity heatmap.
+    """Plot a clustered feature-by-feature similarity heatmap at its final size.
 
     "Bring your own" inputs: pass any symmetric ``similarity`` matrix plus,
     optionally, a per-feature ``cluster_labels`` assignment, a SciPy ``linkage``
-    matrix (left dendrogram), an explicit feature ``order``, categorical
-    annotation strips via ``top``, and numeric annotation bars via ``bottom``. A
-    :class:`~eigenradiomics.ReductionArtifacts` may be passed directly as
+    matrix (left tree), an explicit feature ``order``, categorical strips via
+    ``top``, numeric tracks via ``bottom`` and a correlation panel via ``right``.
+    A :class:`~eigenradiomics.ReductionArtifacts` may be passed directly as
     ``similarity``; its fields fill any argument left unset.
+
+    Every part has a fixed place in millimetres on the page: a square heatmap,
+    the tree left of it (14% of its side), the module strip, the top strips
+    (2.5 mm), the bottom tracks (11% of the heatmap side, 10 to 16 mm), the panel
+    (3 mm per variable) and one legend band at the bottom. All text is 7 pt (the
+    title 8 pt), on every page.
 
     Parameters
     ----------
     similarity : ndarray, DataFrame, or ReductionArtifacts
-        Symmetric ``(n_features, n_features)`` similarity, or a reducer's artifacts.
+        Symmetric ``(n_features, n_features)`` matrix, or a reducer's artifacts.
+        Show the sign only when the method uses it: ``|r|`` for an unsigned
+        network (or ``similarity="absolute"``), ``r`` for a signed one.
     cluster_labels : Series or sequence, optional
-        Per-feature cluster / module label; drives the left colour strip, the
-        default ordering, and ``"by_module"`` bar colours.
+        Per-feature module label; drives the module strip, the tree colours, the
+        default order and the ``"by_module"`` bar colours.
     linkage : ndarray, optional
-        SciPy linkage matrix; drives the left dendrogram and leaf ordering.
+        SciPy linkage matrix; drives the tree and the leaf order.
     order : sequence, optional
-        Explicit feature ordering (overrides the linkage leaves). A subset of
-        the features plots only that subset. When the dendrogram is drawn, the
-        order must be the linkage leaf order; else pass ``show_dendrogram=False``.
+        Explicit feature order (overrides the linkage leaves). A subset of the
+        features plots only that subset. When the tree is drawn, the order must
+        be the linkage leaf order; else pass ``show_dendrogram=False``.
     cluster_colors : mapping, optional
-        ``{label: colour}`` for the module strip/legend/bars. Without it, labels
-        that are all R WGCNA module colours (as the ``WGCNAReducer`` modules)
-        get their R colours, and other labels get a palette.
+        ``{label: colour}`` of the modules. Without it, labels that are all R
+        WGCNA module colours (as the ``WGCNAReducer`` modules) get their R
+        colours, and other modules get :func:`module_palette` colours, from the
+        largest module; ``unassigned_label`` gets a light grey.
     unassigned_label : default="grey"
-        The label of the features in no module. The legend lists the modules
-        from the largest to the smallest, and this label last.
+        The label of the features in no module. The legend lists the modules in
+        natural order (M1, M2, ..., M10; R colours in R order), and this label last.
     top : sequence of Series or Strip, optional
-        Categorical annotation strips drawn above the heatmap.
+        Categorical strips above the heatmap.
     bottom : sequence of Series or Bar, optional
-        Numeric annotation bar tracks drawn below the heatmap.
+        Numeric tracks below the heatmap.
     right : DataFrame or CorrPanel, optional
-        Feature-by-variable correlation panel (e.g. features vs clinical
-        variables) drawn to the right with its own diverging colourbar.
-    cmap, vmin, vmax, below_cutoff_color :
-        Similarity colour scaling (``below_cutoff_color`` is ``set_under``).
+        Feature-by-variable correlations (for example with clinical variables)
+        right of the heatmap.
+    cmap : str or Colormap, optional
+        The heatmap scale. By default, a matrix without negative values gets
+        :data:`SEQUENTIAL_CMAP` from 0 to 1, and a matrix with a negative value
+        gets :data:`DIVERGING_CMAP` from -1 to 1.
+    vmin, vmax : float, optional
+        The limits of the scale (see ``cmap``).
+    below_cutoff_color : str, optional
+        The colour of values below ``vmin`` (Matplotlib ``set_under``).
     lower : ndarray or DataFrame, optional
         A second square matrix of the same features (for example the
         correlations of the change), drawn below the diagonal; ``similarity``
         fills the diagonal and the part above it. A DataFrame aligns by feature
         name; an array follows the ``similarity`` order.
     upper_label, lower_label : str, optional
-        Labels of the two matrices, in the top-right and bottom-left corners.
-    flip : Series or sequence, optional
-        A sign (+1 or -1) for each feature, for example the sign of its kME.
-        The matrix values become ``value * sign_i * sign_j``, so each module
-        block of a signed correlation matrix shows one sign. NaN and 0 keep the
-        sign. A black mark in a thin column left of the heatmap marks each
-        flipped feature. The right panel and the bottom bars do not change.
+        The names of the two halves in the "Heatmap halves" legend block (only
+        with ``lower``).
     show_dendrogram, show_cluster_strip, show_legend : bool
-        Toggle the left dendrogram, the left cluster strip, and the legend column.
+        Draw the tree, the module strip and the legend band.
     show_module_edges : bool, default=False
         Draw thin lines at the module edges across the heatmap, the strips, the
-        bottom tracks and the right panel.
+        tracks and the panel (up to 12 modules). On dark cells they are white.
     show_module_names : bool, default=False
         Write each module name at the centre of its longest run on the module
         strip, when it fits there (not for ``unassigned_label``).
     labels : "auto", sequence, Series, None, or False
-        Feature tick labels. ``"auto"`` shows names only for small matrices. A
-        sequence gives one label per feature in the similarity index order; a
-        Series aligns by feature name. The labels follow the display order.
+        Feature names, right of the heatmap and under the last track. ``"auto"``
+        shows the names of up to 40 features, when the rows are at least 7 pt
+        high. A sequence gives one label per feature in the similarity index
+        order; a Series aligns by feature name.
     colorbar_label : str
-        Label for the similarity colourbar.
-    figsize : tuple, optional
-        Figure size; auto-sized from the feature count otherwise.
-    width_mm : float, optional
-        Draw the figure at this final width in mm (for example 180 for a
-        full-width journal figure); it overrides ``figsize``. The heatmap is
-        square, all text is 7 pt or more at this size, and a saved file has
-        exactly this width (it is not cropped).
+        The title of the heatmap scale in the legend band.
+    page : str, float or (float, float), default="full"
+        The page: ``"full"`` (180 mm wide, at most 170 mm high), ``"a4-text"``
+        (160 mm, at most 240 mm), ``"one-and-half"`` (120 mm, at most 170 mm),
+        ``"a5-landscape"`` (a fixed page of 210 x 148 mm), a width in mm (no
+        height limit), or a fixed page ``(width, height)`` in mm. Above the
+        height limit, the heatmap shrinks and the parts are centred.
     title : str, optional
         Figure title.
     path : str or Path, optional
-        Destination file path to save the generated figure.
+        Save the figure here, at exactly the page size.
     dpi : int, default=300
-        The resolution in dots per inch (DPI) for saving the image.
-    save_pdf : bool, default=False
-        Whether to also save a PDF copy of the plot. Enabled globally by the
-        ``SAVE_PDF`` environment variable.
-    save_tiff : bool, default=False
-        Whether to also save a TIFF copy of the plot. Enabled globally by the
-        ``SAVE_TIFF`` environment variable. DPI is set by the ``TIFF_DPI`` environment
-        variable (falling back to ``dpi``).
+        The resolution of a saved image.
+    save_pdf, save_tiff : bool, default=False
+        Also save a PDF or TIFF copy (also enabled by the ``SAVE_PDF`` and
+        ``SAVE_TIFF`` environment variables; ``TIFF_DPI`` sets the TIFF
+        resolution).
 
     Returns
     -------
     fig : matplotlib.figure.Figure
     """
-    # 1. Resolve inputs (a ReductionArtifacts fills any unset argument).
+    # 1. Resolve the inputs (a ReductionArtifacts fills any unset argument).
     if isinstance(similarity, ReductionArtifacts):
         artifacts = similarity
         if artifacts.similarity is None:
@@ -516,21 +613,18 @@ def plot_clustered_heatmap(
             order = artifacts.feature_order
     else:
         sim = _as_similarity_frame(similarity)
-
     feature_names = list(sim.index)
-
     labels_series: pd.Series | None = None
     if cluster_labels is not None:
         if isinstance(cluster_labels, pd.Series):
             labels_series = cluster_labels.reindex(feature_names)
         else:
             labels_series = pd.Series(list(cluster_labels), index=feature_names)
-
     strips = [_as_strip(item) for item in top] if top is not None else []
     bars = [_as_bar(item) for item in bottom] if bottom is not None else []
     corr_panel = _as_corr_panel(right) if right is not None else None
 
-    # 2. Determine the display order (feature names).
+    # 2. The display order (feature names).
     if order is not None:
         order_names = list(order)
         unknown = [name for name in order_names if name not in set(feature_names)]
@@ -541,8 +635,8 @@ def plot_clustered_heatmap(
             )
         if len(set(order_names)) != len(order_names):
             raise ValueError("`order` contains duplicate names.")
-        # The dendrogram draws all features in leaf order. Another order, or a
-        # subset, puts the rows out of line with the tree.
+        # The tree draws all features in leaf order. Another order, or a subset,
+        # puts the rows out of line with the tree.
         if show_dendrogram and linkage is not None:
             leaf_names = [feature_names[i] for i in leaves_list(np.asarray(linkage))]
             if order_names != leaf_names:
@@ -557,37 +651,26 @@ def plot_clustered_heatmap(
         order_names = list(labels_series.sort_values(kind="stable").index)
     else:
         order_names = feature_names
-
     n = len(order_names)
-    ordered = sim.loc[order_names, order_names]
-    ordered_values = ordered.to_numpy(dtype=float)
-    signs = (
-        _feature_signs(flip, feature_names).loc[order_names].to_numpy()
-        if flip is not None
-        else None
-    )
-    if signs is not None:
-        ordered_values = ordered_values * np.outer(signs, signs)
+    values = sim.loc[order_names, order_names].to_numpy(dtype=float)
     if lower is not None:
-        lower_values = _lower_values(lower, sim, order_names)
-        if signs is not None:
-            lower_values = lower_values * np.outer(signs, signs)
         below = np.tril(np.ones((n, n), dtype=bool), k=-1)
-        ordered_values = np.where(below, lower_values, ordered_values)
-    if not np.isfinite(ordered_values).any():
+        values = np.where(below, _lower_values(lower, sim, order_names), values)
+    if not np.isfinite(values).any():
         raise ValueError("similarity matrix has no finite values to plot.")
-    if vmin is None:
-        vmin = float(np.nanmin(ordered_values))
-    if vmax is None:
-        vmax = float(np.nanmax(ordered_values))
+    cmap_obj, vmin, vmax = _heatmap_scale(values, cmap, vmin, vmax)
+    if below_cutoff_color is not None:
+        cmap_obj.set_under(below_cutoff_color)
 
     if isinstance(labels, str) and labels == "auto":
-        tick_labels = order_names if n <= 60 else None
+        names: list[str] | None = (
+            [str(name) for name in order_names] if n <= hl.LABEL_LIMIT else None
+        )
+        auto_names = True
     elif labels is None or labels is False:
-        tick_labels = None
+        names, auto_names = None, False
     else:
-        # A label sequence follows the similarity index; a Series aligns by
-        # feature name. Put the labels in the display order.
+        # A label sequence follows the similarity index; a Series aligns by name.
         if isinstance(labels, pd.Series):
             label_map = labels.reindex(feature_names)
         else:
@@ -598,284 +681,183 @@ def plot_clustered_heatmap(
                     f"has {len(feature_names)} features."
                 )
             label_map = pd.Series(label_values, index=feature_names)
-        tick_labels = list(label_map.loc[order_names])
+        names, auto_names = [str(label) for label in label_map.loc[order_names]], False
 
-    # 3. Colours for categorical tracks + legend blocks.
-    draw_dendro = show_dendrogram and linkage is not None
-    draw_strip = show_cluster_strip and labels_series is not None
-    n_top = len(strips)
-    n_bottom = len(bars)
-
-    module_color_map: dict[Any, Any] | None = None
-    legend_blocks: list[tuple[str, dict[Any, Any]]] = []
-    if draw_strip:
-        assert labels_series is not None
-        module_cats = _module_order(labels_series.loc[order_names], unassigned_label)
-        explicit = cluster_colors if cluster_colors is not None else _r_module_colors(module_cats)
-        module_color_map = _assign_colors(module_cats, explicit)
-        legend_blocks.append(("Module", module_color_map))
-    strip_color_maps: list[dict[Any, Any]] = []
-    for index, strip in enumerate(strips):
-        ordered_cats = strip.data.reindex(order_names)
-        unique_cats = list(dict.fromkeys(ordered_cats.dropna()))
-        color_map = _assign_colors(unique_cats, strip.colors)
-        strip_color_maps.append(color_map)
-        legend_blocks.append((strip.title or f"strip {index + 1}", color_map))
-
-    has_legend = show_legend and bool(legend_blocks)
-
-    # 4. Lay out the panels (rows: top strips, heatmap, bottom bars, colorbar;
-    #    cols: dendro, cluster strip, heatmap, correlation panel, legend).
-    panel_columns, panel_titles = corr_panel.layout() if corr_panel is not None else ([], [])
-    corr_ratio = (
-        float(np.clip(0.5 * len(panel_columns), 1.4, 4.5)) if corr_panel is not None else 0.0
+    # 3. Colours of the modules and the strips.
+    ordered_labels = labels_series.loc[order_names] if labels_series is not None else None
+    module_map = (
+        _module_colors(ordered_labels, cluster_colors, unassigned_label, cmap_obj)
+        if ordered_labels is not None
+        else None
     )
-    width_ratios: list[float] = []
-    col: dict[str, int] = {}
-    if draw_dendro:
-        col["dendro"] = len(width_ratios)
-        width_ratios.append(1.6)
-    if draw_strip:
-        col["strip"] = len(width_ratios)
-        width_ratios.append(0.30)
-    draw_flip = signs is not None and bool((signs < 0).any())
-    if draw_flip:
-        col["flip"] = len(width_ratios)
-        width_ratios.append(0.10)
-    col["heat"] = len(width_ratios)
-    width_ratios.append(10.0)
+    n_modules = len([m for m in (module_map or {}) if m != unassigned_label])
+    draw_tree = show_dendrogram and linkage is not None
+    draw_strip = show_cluster_strip and module_map is not None
+    strip_values = [strip.data.reindex(order_names) for strip in strips]
+    strip_maps = [
+        _strip_colors(list(dict.fromkeys(data.dropna())), strip.colors)
+        for strip, data in zip(strips, strip_values, strict=True)
+    ]
+
+    # 4. The panel, the tracks and the legend blocks, measured in mm.
+    width = hl.page_size(page)[0]
+    columns: list[Any] = []
+    group_spans: list[tuple[str, int, int]] = []
+    panel_values: NDArray | None = None
+    panel_cmap: Colormap | None = None
+    cell = hl.PANEL_CELL
     if corr_panel is not None:
-        col["corr"] = len(width_ratios)
-        width_ratios.append(corr_ratio)
-    if has_legend:
-        col["legend"] = len(width_ratios)
-        width_ratios.append(2.6)
+        columns, group_spans = corr_panel.layout()
+        if len(columns) * cell > hl.PANEL_SHARE * width:
+            cell = max(hl.PANEL_CELL_MIN, hl.PANEL_SHARE * width / len(columns))
+            if len(columns) * cell > hl.PANEL_SHARE * width + 1e-9:
+                warnings.warn(
+                    f"The right panel has {len(columns)} columns and takes "
+                    f"{len(columns) * cell / width:.0%} of the page width, so the heatmap is "
+                    "small. Use a wider page, or fewer variables.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+        positions = [i for i, name in enumerate(columns) if name is not None]
+        panel_values = np.full((n, len(columns)), np.nan)
+        panel_values[:, positions] = corr_panel.data.reindex(
+            index=order_names, columns=[columns[i] for i in positions]
+        ).to_numpy(dtype=float)
+        panel_cmap = plt.get_cmap(corr_panel.cmap).copy()
+        panel_cmap.set_bad(NO_VALUE_COLOR)
+    group_titles = hl.place_titles(group_spans, cell, -(hl.PANEL_GAP - 0.5))
+    panel_names = [str(name) for name in columns if name is not None]
+    scales = [
+        hl.track_scale(
+            bar.data.reindex(order_names).to_numpy(dtype=float), bar.symmetric, bar.reference
+        )
+        for bar in bars
+    ]
+    track_titles = [bar.title or f"bar {index + 1}" for index, bar in enumerate(bars)]
+    strip_titles = [strip.title or f"strip {index + 1}" for index, strip in enumerate(strips)]
 
-    height_ratios = [0.32] * n_top + [10.0] + [1.1] * n_bottom + [0.45]
-    heat_row = n_top
-    cbar_row = n_top + 1 + n_bottom
-    spacing = (0.02, 0.08)
+    blocks: list[hl.Block] = []
+    if show_legend:
+        band = width - 2 * hl.MARGIN
+        no_value = bool(np.isnan(values).any())
+        blocks.append(hl.colorbar_block(colorbar_label, cmap_obj, vmin, vmax, no_value=no_value))
+        if lower is not None:
+            halves = [(upper_label or "Upper", _UPPER), (lower_label or "Lower", _LOWER)]
+            blocks.append(hl.swatch_block("Heatmap halves", halves, band))
+        if module_map is not None:
+            entries = [
+                (str(m), module_map[m]) for m in _legend_order(list(module_map), unassigned_label)
+            ]
+            keep = unassigned_label in module_map
+            blocks.append(hl.swatch_block("Module", entries, band, keep_last=keep))
+        for strip, title_text, color_map in zip(strips, strip_titles, strip_maps, strict=True):
+            entries = [
+                (str(c), color_map[c]) for c in _strip_legend_order(color_map, strip.colors)
+            ]
+            blocks.append(hl.swatch_block(title_text, entries, band))
+        if corr_panel is not None and panel_values is not None:
+            blank = bool(
+                np.isnan(
+                    panel_values[:, [i for i, c in enumerate(columns) if c is not None]]
+                ).any()
+            )
+            blocks.append(
+                hl.colorbar_block(
+                    corr_panel.label,
+                    panel_cmap,
+                    corr_panel.vmin,
+                    corr_panel.vmax,
+                    no_value=blank,
+                    anchor="panel",
+                )
+            )
 
-    # Final size: 7 pt text, exact margins (in inches) and a square heatmap.
-    final = width_mm is not None
-    label_pt = 7.0 if final else 6.0
-    title_pt = 8.0 if final else 12.0
-    margins = {"left": 0.04, "right": 0.04, "bottom": 0.4, "top": 0.06}
+    def measured(with_names: bool) -> hl.Parts:
+        return hl.Parts(
+            title=title,
+            has_tree=draw_tree,
+            has_strip=draw_strip,
+            strip_titles=strip_titles,
+            track_titles=track_titles,
+            track_tick_w=max([0.0, *(hl.text_width(scale[2]) for scale in scales)]),
+            panel_cols=len(columns),
+            panel_cell=cell,
+            panel_name_w=hl.text_width(panel_names),
+            group_titles=group_titles,
+            name_w=hl.text_width(names) if (with_names and names) else 0.0,
+            blocks=blocks,
+        )
+
+    grid = hl.fit_layout(measured(names is not None), page)
+    if names is not None and auto_names and grid.side / n < hl.NAME_ROW:
+        names = None  # the rows are lower than the text
+        grid = hl.fit_layout(measured(False), page)
+    W, H, boxes = grid.width, grid.height, grid.boxes
+    row_mm = grid.side / n
+
+    fig = plt.figure(figsize=(W / 25.4, H / 25.4))
+
+    def axes(key: str) -> Axes:
+        x, y, w, h = boxes[key]
+        return fig.add_axes((x / W, 1 - (y + h) / H, w / W, h / H))
+
+    def text(x_mm: float, y_mm: float, content: str, **kwargs: Any) -> Any:
+        kwargs.setdefault("fontsize", hl.FONT)
+        return fig.text(x_mm / W, 1 - y_mm / H, content, **kwargs)
+
     if title is not None:
-        margins["top"] += title_pt * 1.4 / 72.0
-    if panel_titles and n_top == 0:  # the group titles stand above the heatmap row
-        margins["top"] += 7.0 * 1.6 / 72.0
-    if final:
-        assert width_mm is not None
-        label_width = max(
-            _text_width([bar.title or "" for bar in bars], 7.0) + 0.3 if bars else 0.0,
-            _text_width([strip.title or "" for strip in strips], 7.0) + 0.1 if strips else 0.0,
-        )
-        layout = (width_mm, width_ratios, height_ratios, spacing, (heat_row, col["heat"]))
-        figsize, final_margins, heat_in = _final_figsize(*layout, margins, label_width)
-        if corr_panel is not None:
-            # The rotated column names of the right panel hang below it: keep
-            # them above its colourbar with a spacer row.
-            names = [name for name in panel_columns if name is not None]
-            gap = spacing[1] * heat_in * sum(height_ratios) / (10.0 * len(height_ratios))
-            room = 0.11 * n_bottom * heat_in + (n_bottom + 1) * gap
-            spare = _text_width(names, 7.0) + 0.12 - room
-            if spare > 0:
-                height_ratios.insert(cbar_row, 10.0 * spare / heat_in)
-                cbar_row += 1
-                figsize, final_margins, heat_in = _final_figsize(*layout, margins, label_width)
-        margins = final_margins
-    elif figsize is None:
-        side = float(np.clip(n / 12.0, 6.0, 14.0))
-        width = (
-            side
-            + 2.0
-            + (2.6 if has_legend else 0.0)
-            + (0.1 * side * corr_ratio + 0.6 if corr_panel is not None else 0.0)
-        )
-        height = side + 1.0 + 0.4 * n_top + 0.6 * n_bottom
-        figsize = (width, height)
-    fig = plt.figure(figsize=figsize)
-    fig_w, fig_h = fig.get_size_inches()
-    # The grid starts right below the title, so no empty band stands above the heatmap.
-    edges = {"top": 1.0 - margins["top"] / fig_h}
-    if final:
-        edges.update(
-            left=margins["left"] / fig_w,
-            right=1.0 - margins["right"] / fig_w,
-            bottom=margins["bottom"] / fig_h,
-        )
-    grid = fig.add_gridspec(
-        len(height_ratios),
-        len(width_ratios),
-        width_ratios=width_ratios,
-        height_ratios=height_ratios,
-        wspace=spacing[0],
-        hspace=spacing[1],
-        **edges,
+        x, y, _, _ = boxes["title"]
+        text(x, y, title, ha="left", va="top", fontsize=hl.TITLE_FONT, weight="bold")
+
+    # 5. The heatmap.
+    ax_heat = axes("heat")
+    ax_heat.imshow(
+        values, aspect="auto", cmap=cmap_obj, vmin=vmin, vmax=vmax, interpolation="nearest"
     )
+    ax_heat.set_xticks([])
+    ax_heat.set_yticks([])
+    if names is not None:
+        ax_heat.yaxis.tick_right()
+        ax_heat.set_yticks(range(n), names, fontsize=hl.FONT)
+        ax_heat.tick_params(axis="y", length=0, pad=1)
+        if not bars:
+            ax_heat.set_xticks(range(n), names, rotation=90, fontsize=hl.FONT)
+            ax_heat.tick_params(axis="x", length=0, pad=1)
+    for spine in ax_heat.spines.values():
+        spine.set_linewidth(0.5)
 
-    # 5. Main heatmap (+ colorbar at the bottom).
-    ax_heat = fig.add_subplot(grid[heat_row, col["heat"]])
-    cmap_obj = plt.get_cmap(cmap).copy()
-    if below_cutoff_color is not None:
-        cmap_obj.set_under(below_cutoff_color)
-    image = ax_heat.imshow(
-        ordered_values,
-        aspect="auto",
-        cmap=cmap_obj,
-        vmin=vmin,
-        vmax=vmax,
-        interpolation="nearest",
-    )
-    if tick_labels is not None:
-        ax_heat.set_yticks(range(n))
-        ax_heat.set_yticklabels(tick_labels, fontsize=label_pt)
-        if n_bottom == 0:  # x labels move to the bottom-most bar when bars exist
-            ax_heat.set_xticks(range(n))
-            ax_heat.set_xticklabels(tick_labels, rotation=90, fontsize=label_pt)
-        else:
-            ax_heat.set_xticks([])
-    else:
-        ax_heat.set_xticks([])
-        ax_heat.set_yticks([])
-    if title is not None:
-        fig.suptitle(title, weight="bold", fontsize=title_pt, y=1.0 - 0.04 / fig_h, va="top")
-    box = {"facecolor": "white", "edgecolor": "none", "pad": 1.5}
-    for corner_label, x, y, ha, va in (
-        (upper_label, 0.99, 0.99, "right", "top"),
-        (lower_label, 0.01, 0.01, "left", "bottom"),
-    ):
-        if corner_label is not None:
-            ax_heat.text(
-                x, y, corner_label, transform=ax_heat.transAxes, ha=ha, va=va, fontsize=7, bbox=box
-            )
-    if draw_flip:
-        assert signs is not None
-        ax_flip = fig.add_subplot(grid[heat_row, col["flip"]])
-        ax_flip.imshow(
-            np.where(signs < 0, 0.0, 1.0).reshape(n, 1),
-            aspect="auto",
-            cmap="gray",
-            vmin=0.0,
-            vmax=1.0,
-            interpolation="nearest",
+    # 6. The tree and the module strip.
+    if draw_tree:
+        ax_tree = axes("tree")
+        link_colors = (
+            _link_colors(np.asarray(linkage), list(labels_series), module_map, unassigned_label)
+            if labels_series is not None and module_map is not None
+            else None
         )
-        ax_flip.set_xticks([])
-        ax_flip.set_yticks([])
-        for spine in ax_flip.spines.values():
-            spine.set_visible(False)
-
-    # Compact colourbar tucked into the bottom-left corner under the heatmap.
-    cbar_host = grid[cbar_row, col["heat"]].subgridspec(
-        1, 2, width_ratios=[0.35, 0.65], wspace=0.0
-    )
-    ax_cbar = fig.add_subplot(cbar_host[0, 0])
-    colorbar = fig.colorbar(image, cax=ax_cbar, orientation="horizontal")
-    colorbar.set_label(colorbar_label, fontsize=7.0 if final else None)
-    if final:
-        ax_cbar.tick_params(labelsize=7.0)
-
-    # 6. Top categorical strips (aligned with the heatmap columns).
-    top_axes = _draw_top_strips(fig, grid, strips, strip_color_maps, order_names, col["heat"])
-
-    # 7. Bottom numeric bars (aligned with the heatmap columns).
-    bar_axes = _draw_bottom_bars(
-        fig,
-        grid,
-        heat_row + 1,
-        bars,
-        labels_series,
-        module_color_map,
-        order_names,
-        col["heat"],
-        tick_labels,
-        label_pt,
-    )
-
-    # 7b. Right correlation panel (shares the heatmap row order; own colourbar).
-    if corr_panel is not None:
-        positions = [i for i, name in enumerate(panel_columns) if name is not None]
-        shown = [panel_columns[i] for i in positions]
-        panel = np.full((n, len(panel_columns)), np.nan)
-        panel[:, positions] = corr_panel.data.reindex(index=order_names, columns=shown).to_numpy(
-            dtype=float
-        )
-        ax_corr = fig.add_subplot(grid[heat_row, col["corr"]])
-        corr_image = ax_corr.imshow(
-            panel,
-            aspect="auto",
-            cmap=corr_panel.cmap,
-            vmin=corr_panel.vmin,
-            vmax=corr_panel.vmax,
-            interpolation="nearest",
-            origin="upper",
-        )
-        ax_corr.set_yticks([])
-        ax_corr.set_xticks(positions)
-        ax_corr.set_xticklabels([str(name) for name in shown], rotation=90, fontsize=7)
-        for spine in ax_corr.spines.values():
-            spine.set_visible(not panel_titles)  # the gaps show the groups
-        for group_title, centre in panel_titles:
-            ax_corr.text(
-                centre,
-                1.005,
-                group_title,
-                transform=ax_corr.get_xaxis_transform(),
-                ha="center",
-                va="bottom",
-                fontsize=7,
-            )
-        if corr_panel.fdr is not None:
-            q = corr_panel.fdr.reindex(index=order_names, columns=shown).to_numpy(dtype=float)
-            rows, cells = np.nonzero(q < corr_panel.alpha)
-            ax_corr.scatter(
-                np.asarray(positions)[cells], rows, s=2.0, c="black", marker="o", linewidths=0
-            )
-            ax_corr.set_xlim(-0.5, len(panel_columns) - 0.5)
-            ax_corr.set_ylim(n - 0.5, -0.5)
-        # Compact colourbar tucked into the bottom-right corner under the panel.
-        corr_cbar_host = grid[cbar_row, col["corr"]].subgridspec(
-            1, 2, width_ratios=[0.2, 0.8], wspace=0.0
-        )
-        ax_corr_cbar = fig.add_subplot(corr_cbar_host[0, 1])
-        corr_colorbar = fig.colorbar(corr_image, cax=ax_corr_cbar, orientation="horizontal")
-        corr_colorbar.set_label(corr_panel.label, fontsize=7.0 if final else None)
-        if final:
-            ax_corr_cbar.tick_params(labelsize=7.0)
-
-    # 8. Left dendrogram, aligned row-for-row with the heatmap.
-    if draw_dendro:
-        ax_dendro = fig.add_subplot(grid[heat_row, col["dendro"]])
         dendrogram(
             np.asarray(linkage),
             orientation="left",
             no_labels=True,
-            ax=ax_dendro,
+            ax=ax_tree,
             color_threshold=0,
             above_threshold_color="#555555",
+            link_color_func=(lambda k: link_colors.get(k, MIXED_BRANCH)) if link_colors else None,
         )
-        ax_dendro.set_ylim(10.0 * n, 0.0)
-        if final:  # thin lines, so that close leaves stay apart at the final size
-            leaf_pt = ax_dendro.get_position().height * fig_h * 72.0 / n
-            for collection in ax_dendro.collections:
-                collection.set_linewidth(float(np.clip(0.5 * leaf_pt, 0.1, 0.8)))
-        ax_dendro.set_xticks([])
-        ax_dendro.set_yticks([])
-        for spine in ax_dendro.spines.values():
-            spine.set_visible(False)
-
-    # 9. Left cluster colour strip.
+        ax_tree.set_ylim(10.0 * n, 0.0)
+        line_pt = float(np.clip(0.5 * row_mm / hl.MM_PER_PT, 0.1, 0.8))
+        for collection in ax_tree.collections:
+            collection.set_linewidth(line_pt)
+        ax_tree.axis("off")
+    ax_strip: Axes | None = None
     if draw_strip:
-        assert labels_series is not None and module_color_map is not None
-        ordered_labels = labels_series.loc[order_names]
-        strip_rgba = np.array(
-            [to_rgba(module_color_map.get(label, "lightgrey")) for label in ordered_labels]
-        ).reshape(n, 1, 4)
-        ax_strip = fig.add_subplot(grid[heat_row, col["strip"]])
-        ax_strip.imshow(strip_rgba, aspect="auto", interpolation="nearest")
+        assert ordered_labels is not None and module_map is not None
+        ax_strip = axes("strip")
+        rgba = [to_rgba(module_map.get(label, "lightgrey")) for label in ordered_labels]
+        ax_strip.imshow(np.array(rgba).reshape(n, 1, 4), aspect="auto", interpolation="nearest")
         ax_strip.set_xticks([])
         ax_strip.set_yticks([])
+        for spine in ax_strip.spines.values():
+            spine.set_linewidth(0.5)
         if show_module_names:
             longest: dict[Any, tuple[int, int]] = {}
             for label, start, stop in _runs(list(ordered_labels)):
@@ -883,12 +865,10 @@ def plot_clustered_heatmap(
                 keep = not pd.isna(label) and label != unassigned_label
                 if keep and stop - start > best_stop - best_start:
                     longest[label] = (start, stop)
-            row_in = ax_strip.get_position().height * fig_h / n
             for label, (start, stop) in longest.items():
-                if _text_width([label], 7.0) + 0.04 > (stop - start) * row_in:
+                if hl.text_width([label]) + 1.0 > (stop - start) * row_mm:
                     continue  # the name does not fit along the run
-                red, green, blue, _ = to_rgba(module_color_map.get(label, "lightgrey"))
-                dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+                dark = luminance(module_map.get(label, "lightgrey")) < 0.18
                 ax_strip.text(
                     0.0,
                     (start + stop - 1) / 2,
@@ -896,47 +876,199 @@ def plot_clustered_heatmap(
                     rotation=90,
                     ha="center",
                     va="center",
-                    fontsize=7,
+                    fontsize=hl.FONT,
                     color="white" if dark else "black",
                 )
 
-    # Thin lines at the module edges, across every panel that shares the order.
-    if show_module_edges and labels_series is not None:
-        edge_runs = _runs(list(labels_series.loc[order_names]))
+    # 7. The top strips: their titles end on the title line.
+    top_axes: list[Axes] = []
+    for index, (data, color_map) in enumerate(zip(strip_values, strip_maps, strict=True)):
+        ax = axes(f"top{index}")
+        rgba = [
+            to_rgba(color_map.get(c, NO_VALUE_COLOR))
+            if not pd.isna(c)
+            else to_rgba(NO_VALUE_COLOR)
+            for c in data
+        ]
+        ax.imshow(np.array(rgba).reshape(1, n, 4), aspect="auto", interpolation="nearest")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_linewidth(0.5)
+        x, y, w, h = boxes[f"top{index}"]
+        text(grid.title_right, y + h / 2, strip_titles[index], ha="right", va="center")
+        top_axes.append(ax)
+
+    # 8. The bottom tracks: tick text left of the track, titles on the title line.
+    bar_axes: list[Axes] = []
+    for index, (bar, (limits, ticks, tick_text)) in enumerate(zip(bars, scales, strict=True)):
+        ax = axes(f"track{index}")
+        heights = bar.data.reindex(order_names).to_numpy(dtype=float)
+        if bar.color == "by_module" and module_map is not None and ordered_labels is not None:
+            bar_color: Any = [module_map.get(label, "lightgrey") for label in ordered_labels]
+        else:
+            bar_color = bar.color if bar.color != "by_module" else _DEFAULT_BAR_COLOR
+        ax.bar(np.arange(n), heights, width=1.0, color=bar_color, linewidth=0)
+        ax.set_xlim(-0.5, n - 0.5)
+        ax.set_ylim(*limits)
+        references = [] if bar.reference is None else [bar.reference]
+        if bar.symmetric:
+            ax.axhline(0.0, lw=0.5, color="0.3")
+            references += [-reference for reference in references]
+        for reference in references:
+            ax.axhline(reference, ls="--", lw=0.6, color="0.4")
+        ax.set_yticks(ticks, tick_text, fontsize=hl.FONT)
+        ax.tick_params(axis="y", length=2, width=0.5, pad=1)
+        ax.set_xticks([])
+        if index == len(bars) - 1 and names is not None:
+            ax.set_xticks(range(n), names, rotation=90, fontsize=hl.FONT)
+            ax.tick_params(axis="x", length=0, pad=1)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_linewidth(0.5)
+        x, y, w, h = boxes[f"track{index}"]
+        text(grid.title_right, y + h / 2, track_titles[index], ha="right", va="center")
+        bar_axes.append(ax)
+
+    # 9. The correlation panel: the group titles stand on the line of the last top strip.
+    ax_corr: Axes | None = None
+    if corr_panel is not None and panel_values is not None:
+        ax_corr = axes("panel")
+        ax_corr.imshow(
+            panel_values,
+            aspect="auto",
+            cmap=panel_cmap,
+            vmin=corr_panel.vmin,
+            vmax=corr_panel.vmax,
+            interpolation="nearest",
+        )
+        for position, name in enumerate(columns):
+            if name is None:  # an empty column between two groups
+                ax_corr.axvspan(position - 0.5, position + 0.5, color="white", lw=0, zorder=2)
+        ax_corr.set_yticks([])
+        shown = [i for i, name in enumerate(columns) if name is not None]
+        ax_corr.set_xticks(shown, panel_names, rotation=90, fontsize=hl.FONT)
+        ax_corr.tick_params(axis="x", length=0, pad=1.5)
+        for spine in ax_corr.spines.values():
+            spine.set_visible(False)
+        x_panel = boxes["panel"][0]
+        for lines, _, centre in group_titles:
+            for k, line in enumerate(lines):
+                y_line = grid.group_y - (len(lines) - 1 - k) * hl.line_height()
+                text(x_panel + centre, y_line, line, ha="center", va="center")
+
+    # 10. Module edges across every part that shares the order (up to 12 modules).
+    if show_module_edges and ordered_labels is not None and n_modules <= hl.EDGE_LIMIT:
+        edge_runs = _runs(list(ordered_labels))
         edge_lines = [stop - 0.5 for _, _, stop in edge_runs[:-1]]
-        _draw_edges([ax_heat], edge_lines, rows=True, cols=True)
+        _draw_edges([ax_heat], edge_lines, rows=True, cols=True, color=line_on(cmap_obj, 0.3))
         _draw_edges(top_axes + bar_axes, edge_lines, rows=False, cols=True)
-        row_axes = ([ax_strip] if draw_strip else []) + (
-            [ax_corr] if corr_panel is not None else []
-        )
-        _draw_edges(row_axes, edge_lines, rows=True, cols=False)
-
-    # 10. Right-edge stacked legend column (one titled block per categorical track).
-    if has_legend:
-        legend_gs = grid[:, col["legend"]].subgridspec(
-            len(legend_blocks),
-            1,
-            height_ratios=[len(block_map) + 1.5 for _, block_map in legend_blocks],
-        )
-        for block_index, (block_title, color_map) in enumerate(legend_blocks):
-            ax_legend = fig.add_subplot(legend_gs[block_index])
-            handles = [
-                Patch(facecolor=color, edgecolor="0.3", label=str(category))
-                for category, color in color_map.items()
-            ]
-            ax_legend.legend(
-                handles=handles,
-                title=block_title,
-                loc="center left",
-                frameon=False,
-                fontsize=7,
-                title_fontsize=8,
-                handlelength=1.0,
+        if ax_strip is not None:
+            _draw_edges([ax_strip], edge_lines, rows=True, cols=False)
+        if ax_corr is not None and panel_cmap is not None:
+            _draw_edges(
+                [ax_corr], edge_lines, rows=True, cols=False, color=line_on(panel_cmap, 0.5)
             )
-            ax_legend.axis("off")
 
-    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None if final else "tight")
+    # 11. The legend band.
+    for index, block in enumerate(blocks):
+        _draw_block(fig, block, boxes[f"legend{index}"], W, H, cmap_obj)
+
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
+
+
+_UPPER = "__upper__"  # the swatch of the part above the diagonal
+_LOWER = "__lower__"
+
+
+def _draw_block(
+    fig: plt.Figure,
+    block: hl.Block,
+    box: tuple[float, float, float, float],
+    W: float,
+    H: float,
+    heat_cmap: Colormap,
+) -> None:
+    """Draw one legend block: a bold title, then a colour bar or swatches."""
+    from matplotlib.patches import Polygon, Rectangle
+
+    x, y, _, _ = box
+    fig.text(x / W, 1 - y / H, block.title, ha="left", va="top", fontsize=hl.FONT, weight="bold")
+    body = y + hl.line_height() + 0.6
+    q = hl.SWATCH
+
+    def square(sx: float, sy: float, color: Any) -> None:
+        fig.patches.append(
+            Rectangle(
+                (sx / W, 1 - (sy + q) / H),
+                q / W,
+                q / H,
+                transform=fig.transFigure,
+                facecolor=color,
+                edgecolor="0.3",
+                linewidth=0.3,
+            )
+        )
+
+    def label(sx: float, sy: float, content: str, **kwargs: Any) -> None:
+        fig.text(sx / W, 1 - sy / H, content, ha="left", va="center", fontsize=hl.FONT, **kwargs)
+
+    if block.kind == "colorbar":
+        bar_x = x + block.bar_x
+        cax = fig.add_axes(
+            (
+                bar_x / W,
+                1 - (body + hl.CBAR_THICKNESS) / H,
+                hl.CBAR_LENGTH / W,
+                hl.CBAR_THICKNESS / H,
+            )
+        )
+        gradient = np.linspace(block.vmin, block.vmax, 256)[None, :]
+        cax.imshow(
+            gradient,
+            aspect="auto",
+            cmap=block.cmap,
+            vmin=block.vmin,
+            vmax=block.vmax,
+            extent=(block.vmin, block.vmax, 0, 1),
+        )
+        cax.set_xticks(block.ticks, block.tick_labels, fontsize=hl.FONT)
+        cax.set_yticks([])
+        cax.tick_params(axis="x", length=1.5, width=0.4, pad=1)
+        for spine in cax.spines.values():
+            spine.set_linewidth(0.4)
+        if block.no_value:
+            sy = body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
+            square(x, sy, NO_VALUE_COLOR)
+            label(x + q + 1.0, sy + q / 2, "No value")
+        return
+    for k, (name, color) in enumerate(block.items):
+        column, row = divmod(k, block.rows)
+        sx, sy = x + column * block.col_w, body + row * hl.ROW_PITCH
+        if color in (_UPPER, _LOWER):
+            corners = (
+                [(sx, sy), (sx + q, sy), (sx + q, sy + q)]
+                if color == _UPPER
+                else [(sx, sy), (sx, sy + q), (sx + q, sy + q)]
+            )
+            fig.patches.append(
+                Polygon(
+                    [(cx / W, 1 - cy / H) for cx, cy in corners],
+                    closed=True,
+                    transform=fig.transFigure,
+                    facecolor=heat_cmap(0.8),
+                    edgecolor="none",
+                )
+            )
+            square(sx, sy, "none")
+            label(sx + q + 1.0, sy + q / 2, name)
+        elif color is not None:
+            square(sx, sy, color)
+            label(sx + q + 1.0, sy + q / 2, name)
+        else:  # "+ k more"
+            label(sx, sy + q / 2, name, style="italic")
 
 
 def plot_module_composition(
@@ -2205,7 +2337,6 @@ def plot_reproducibility_synteny(
 
     # Build legend blocks and place them in 3 separate columns side-by-side
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
 
     # 1. ICC / Metric thresholds
     cutoff_handles = []

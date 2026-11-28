@@ -1,1 +1,1 @@
-`plot_clustered_heatmap`: `show_module_edges=True` draws thin lines at the module edges across the heatmap, the strips, the bottom tracks and the right panel, and `show_module_names=True` writes each module name at its centre on the module strip.
+`plot_clustered_heatmap`: `show_module_edges=True` draws thin lines at the module edges across the heatmap, the strips, the bottom tracks and the right panel (up to 12 modules; white on dark cells), and `show_module_names=True` writes each module name at its centre on the module strip.

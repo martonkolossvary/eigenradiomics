@@ -1,1 +1,1 @@
-`plot_clustered_heatmap`: `lower=` draws a second matrix of the same features below the diagonal (with `upper_label` and `lower_label`), and `flip=` multiplies the rows and columns by a sign for each feature, so each module block of a signed matrix shows one sign; a thin column marks the flipped features.
+`plot_clustered_heatmap`: `lower=` draws a second matrix of the same features below the diagonal. The heatmap has no text on it: a "Heatmap halves" block in the legend band names the two halves (`upper_label`, `lower_label`).

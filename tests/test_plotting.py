@@ -438,6 +438,28 @@ def test_module_trait_heatmap_options_and_errors():
         plot_module_trait_heatmap({"r": assoc["r"]})
 
 
+def test_titles_and_a_module_name_that_does_not_fit():
+    labels, families = _composition_case()
+    fig = plot_module_composition(labels, families, title="Families")
+    assert fig.axes[0].get_title() == "Families"
+    plt.close(fig)
+    fig = plot_module_trait_heatmap(_associations(), title="Traits")
+    assert fig.axes[0].get_title() == "Traits"
+    plt.close(fig)
+    df, _, lab = _blocks()
+    lab = lab.copy()
+    lab.iloc[0] = "a_long_module_name"  # one row: the name cannot fit along it
+    fig = plot_clustered_heatmap(
+        df, order=list(df.index), cluster_labels=lab, show_module_names=True
+    )
+    strip = [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[:2] == (30, 1)][
+        0
+    ]
+    assert "a_long_module_name" not in [t.get_text() for t in strip.texts]
+    assert "block1" in [t.get_text() for t in strip.texts]
+    plt.close(fig)
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

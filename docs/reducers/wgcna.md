@@ -223,6 +223,16 @@ The older names `wgcna_get_module_assignments()`, `wgcna_get_module_sizes()` and
 
 ---
 
+## Comparison with R
+
+The dynamic tree cut is a port of R dynamicTreeCut `cutreeHybrid` (version
+1.63.1) with `respectSmallClusters = FALSE`. The tests compare its labels with R
+on stored reference data: `deepSplit` 0 to 4, with and without the PAM stage,
+and with `pamRespectsDendro = TRUE`. The labels are equal. The reducer does not
+use the PyWGCNA 2.2.1 `cutreeHybrid`, because its labels are not the R labels.
+
+---
+
 ## References
 
 - Langfelder, P., & Horvath, S. (2008). **WGCNA: an R package for weighted correlation network analysis**. *BMC Bioinformatics*, 9, 559. [PubMed](https://pubmed.ncbi.nlm.nih.gov/19114008/)

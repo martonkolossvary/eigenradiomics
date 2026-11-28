@@ -341,7 +341,7 @@ def _summarise(
     """Medians over groups of features, with percentile bootstrap CIs (see MediationResult)."""
     position = {feature: j for j, feature in enumerate(features)}
     sign = np.sign(point[0])
-    rows = []
+    rows: list[dict[str, Any]] = []
     with warnings.catch_warnings():  # a resample with no valid draw gives an all-NaN median
         warnings.simplefilter("ignore", RuntimeWarning)
         return _summarise_groups(point, draws, position, sign, groups, alpha, rows)

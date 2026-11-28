@@ -792,10 +792,19 @@ def test_volcano_without_threshold_lines():
     fig = plot_volcano(res, color_by=None, marker_by="family_group", threshold_lines=False)
     ax = fig.axes[0]
     assert len(ax.texts) == 0  # no line labels
-    horizontal = [line for line in ax.lines if len(set(line.get_ydata())) == 1 and len(set(line.get_xdata())) > 1]
+    horizontal = [
+        line
+        for line in ax.lines
+        if len(set(line.get_ydata())) == 1 and len(set(line.get_xdata())) > 1
+    ]
     assert horizontal == []  # only the vertical line at 0 remains
-    swatches = {text.get_text(): handle for text, handle in zip(fig.legends[0].get_texts(), fig.legends[0].legend_handles)}
-    assert swatches["FDR < 0.05 (filled)"].get_markerfacecolor() == "#D55E00"  # the colour of the points
+    legend = fig.legends[0]
+    swatches = {
+        text.get_text(): handle
+        for text, handle in zip(legend.get_texts(), legend.legend_handles, strict=True)
+    }
+    # the colour of the points
+    assert swatches["FDR < 0.05 (filled)"].get_markerfacecolor() == "#D55E00"
     plt.close(fig)
 
 
@@ -804,11 +813,12 @@ def test_volcano_one_column_for_colour_and_marker():
     res.table.loc[res.table["family_group"] == "Texture", ["p_value", "p_fdr"]] = [1e-4, 1e-3]
     fig = plot_volcano(res, color_by="family_group", marker_by="family_group")
     texts = [text.get_text() for text in fig.legends[0].get_texts()]
-    assert sorted(texts[:-2]) == ["Intensity", "Morphology", "Texture"]  # each group once, no headings
+    groups = ("Intensity", "Morphology", "Texture")
+    assert sorted(texts[:-2]) == list(groups)  # each group once, no headings
     assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
-    handles = dict(zip(texts, fig.legends[0].legend_handles))
+    handles = dict(zip(texts, fig.legends[0].legend_handles, strict=True))
     assert handles["Texture"].get_markerfacecolor() == "#E69F00"  # the IBSI group colour
-    assert len({handles[group].get_marker() for group in ("Intensity", "Morphology", "Texture")}) == 3
+    assert len({handles[group].get_marker() for group in groups}) == 3
     assert all(text.get_fontweight() != "bold" for text in fig.legends[0].get_texts())
     plt.close(fig)
 

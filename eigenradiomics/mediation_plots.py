@@ -154,7 +154,7 @@ def plot_mediation_example(
     if columns and covariate_data is None:
         raise ValueError("covariate_data is needed for adjust_for.")
     parts = [followup[feature].rename("__y__"), exposure.rename("__x__"), mediator.rename("__m__")]
-    if columns:
+    if columns and covariate_data is not None:  # the second test only narrows the type
         parts.append(covariate_data[columns].reindex(followup.index))
     if baseline is not None:
         parts.append(baseline[feature].rename("__baseline__"))
@@ -574,11 +574,13 @@ def plot_mediation_groups(
 
     if not results:
         raise ValueError("results is empty.")
+    summaries: dict[str, pd.DataFrame] = {}
     for name, result in results.items():
         _check_result(result, f"results[{name!r}]")
         if result.summary is None or result.summary.empty:
             raise ValueError(f"results[{name!r}] has no summary; pass summary_groups.")
-    first = next(iter(results.values())).summary
+        summaries[name] = result.summary
+    first = next(iter(summaries.values()))
     order = list(groups) if groups is not None else list(first["group"])
     labels = dict(group_labels or {})
     apply_science_style(base_size=fontsize)
@@ -591,9 +593,9 @@ def plot_mediation_groups(
         sharey=True,
     )
     offsets = {"total": -0.22, "direct": 0.0, "indirect": 0.22}
-    for i, (name, result) in enumerate(results.items()):
+    for i, (name, frame) in enumerate(summaries.items()):
         ax = axes[0, i]
-        summary = result.summary.set_index("group")
+        summary = frame.set_index("group")
         for row, group in enumerate(order):
             if row % 2 == 0:
                 ax.axhspan(row - 0.5, row + 0.5, color="#F0F0F0", zorder=0, linewidth=0)

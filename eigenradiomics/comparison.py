@@ -310,13 +310,14 @@ def plot_significance_upset(
     matplotlib.figure.Figure
     """
     import matplotlib.pyplot as plt
+    from matplotlib.layout_engine import ConstrainedLayoutEngine
 
     from eigenradiomics._plotting import apply_science_style
 
     tiers = list(tiers)
     _check_results(results, tiers)
     names = list(results)
-    set_labels = {**{name: name for name in names}, **(set_labels or {})}
+    set_labels ={**{name: name for name in names}, **(set_labels or {})}
     tier_labels = tier_labels or {}
     overlaps = {tier: significance_overlap(results, tier, fdr_alpha=fdr_alpha) for tier in tiers}
     combos = [
@@ -340,9 +341,8 @@ def plot_significance_upset(
     apply_science_style(base_size=fontsize)
     fig = plt.figure(
         figsize=figsize or (len(tiers) * (0.45 * len(combos) + 2.4), 2.6 + 0.4 * len(names)),
-        layout="constrained",
+        layout=ConstrainedLayoutEngine(hspace=0.0, h_pad=0.02),
     )
-    fig.get_layout_engine().set(hspace=0.0, h_pad=0.02)
     grid = fig.add_gridspec(2, len(tiers), height_ratios=[3.0, 0.45 * len(names) + 0.2])
     x = np.arange(len(combos))
     top = max(int(counts.to_numpy().max()), 1) * 1.15
@@ -352,7 +352,7 @@ def plot_significance_upset(
         dots = fig.add_subplot(grid[1, index], sharex=bars)
         values = counts[tier].to_numpy()
         bars.bar(x, values, width=0.62, color=_BAR_COLOR, zorder=2)
-        for xi, value in zip(x, values, strict=True):
+        for xi, value in zip(x.tolist(), values, strict=True):
             bars.text(xi, value, f"{value}", ha="center", va="bottom", fontsize=fontsize - 1)
         bars.set_ylim(0, top)
         bars.set_title(tier_labels.get(tier, tier))
@@ -480,7 +480,7 @@ def plot_effect_agreement(
     _check_results(results, tiers)
     names = list(results)
     pairs = (
-        [tuple(pair) for pair in pairs]
+        [(a, b) for a, b in pairs]
         if pairs is not None
         else list(itertools.combinations(names, 2))
     )

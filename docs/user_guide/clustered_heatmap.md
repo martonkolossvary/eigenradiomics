@@ -193,6 +193,7 @@ correlation bottom-right) to keep the central matrix uncluttered.
 | `linkage` | SciPy linkage → dendrogram and leaf ordering |
 | `order` | explicit feature ordering (overrides the linkage leaves) |
 | `cluster_colors` | `{label: colour}` (otherwise the R colours of WGCNA module names, else the `EIGEN_VIBRANT` palette) |
+| `unassigned_label` | the label of the features in no module (default `"grey"`); the Module legend lists the modules from the largest to the smallest, and this label last |
 | `top` | categorical strips above the heatmap (Series or `Strip`) |
 | `bottom` | numeric bars below the heatmap (Series or `Bar`) |
 | `right` | feature × variable correlation panel (DataFrame or `CorrPanel`) |

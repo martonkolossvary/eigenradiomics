@@ -1,0 +1,1 @@
+`plot_clustered_heatmap`: the Module legend lists the modules from the largest to the smallest, with the unassigned label (`unassigned_label`, default `"grey"`) last. Before, it followed the row order. The palette colours also follow this order.

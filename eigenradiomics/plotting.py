@@ -145,6 +145,17 @@ def _r_module_colors(categories: Sequence[Any]) -> dict[Any, Any] | None:
     return dict(zip(categories, values, strict=True)) if all(values) else None
 
 
+def _module_order(labels: pd.Series, unassigned: Any) -> list[Any]:
+    """Return the modules from the largest to the smallest, with *unassigned* last.
+
+    Modules of equal size keep the order in which they first appear.
+    """
+    present = labels.dropna()
+    sizes = present.value_counts()
+    first_seen = list(dict.fromkeys(present))
+    return sorted(first_seen, key=lambda module: (module == unassigned, -int(sizes[module])))
+
+
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
     """Put a pandas *obj* in the row order of *index*, by index label.
 
@@ -203,6 +214,7 @@ def plot_clustered_heatmap(
     linkage: NDArray | None = None,
     order: Sequence[Any] | NDArray | None = None,
     cluster_colors: Mapping[Any, Any] | None = None,
+    unassigned_label: Any = "grey",
     top: Sequence[pd.Series | Strip] | None = None,
     bottom: Sequence[pd.Series | Bar] | None = None,
     right: pd.DataFrame | CorrPanel | None = None,
@@ -248,6 +260,9 @@ def plot_clustered_heatmap(
         ``{label: colour}`` for the module strip/legend/bars. Without it, labels
         that are all R WGCNA module colours (as the ``WGCNAReducer`` modules)
         get their R colours, and other labels get a palette.
+    unassigned_label : default="grey"
+        The label of the features in no module. The legend lists the modules
+        from the largest to the smallest, and this label last.
     top : sequence of Series or Strip, optional
         Categorical annotation strips drawn above the heatmap.
     bottom : sequence of Series or Bar, optional
@@ -383,7 +398,7 @@ def plot_clustered_heatmap(
     legend_blocks: list[tuple[str, dict[Any, Any]]] = []
     if draw_strip:
         assert labels_series is not None
-        module_cats = list(dict.fromkeys(labels_series.loc[order_names].dropna()))
+        module_cats = _module_order(labels_series.loc[order_names], unassigned_label)
         explicit = cluster_colors if cluster_colors is not None else _r_module_colors(module_cats)
         module_color_map = _assign_colors(module_cats, explicit)
         legend_blocks.append(("Module", module_color_map))

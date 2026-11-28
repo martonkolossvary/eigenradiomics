@@ -104,6 +104,28 @@ def test_r_module_colours_are_drawn_with_their_r_values():
     assert drawn == expected  # R "green" is #00FF00, and R "grey" is #BEBEBE
 
 
+def _legend_entries(fig: plt.Figure, title: str) -> list[str]:
+    """The entries of the legend block with this title."""
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is not None and legend.get_title().get_text() == title:
+            return [text.get_text() for text in legend.get_texts()]
+    raise AssertionError(f"no legend titled {title!r}")
+
+
+def test_module_legend_lists_the_largest_module_first_and_unassigned_last():
+    names = [f"f{i}" for i in range(12)]
+    sim = pd.DataFrame(np.eye(12), index=names, columns=names)
+    # Display order: small module first, then unassigned, then the large modules.
+    lab = pd.Series(["c"] * 2 + ["none"] * 3 + ["a"] * 4 + ["b"] * 3, index=names)
+    fig = plot_clustered_heatmap(sim, cluster_labels=lab, order=names, unassigned_label="none")
+    assert _legend_entries(fig, "Module") == ["a", "b", "c", "none"]
+    plt.close(fig)
+    fig = plot_clustered_heatmap(sim, cluster_labels=lab, order=names)  # "none" is a module
+    assert _legend_entries(fig, "Module") == ["a", "none", "b", "c"]  # equal sizes: first seen
+    plt.close(fig)
+
+
 def test_order_from_cluster_labels_only():
     df, _, lab = _blocks()
     fig = plot_clustered_heatmap(df, cluster_labels=lab)  # Series, no linkage/order

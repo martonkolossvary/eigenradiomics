@@ -230,7 +230,7 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
             mean, scale = np.zeros(n_features), np.ones(n_features)
         Z = (X_arr - mean) / scale
 
-        D = np.empty((0, 0))  # k-means with a fixed k needs no distance matrix
+        D: NDArray[np.float64] = np.empty((0, 0))  # k-means with a fixed k needs none
         if self.method == "pam" or self.n_clusters == "auto":
             D = _distances(Z, Z, self.metric)
             np.fill_diagonal(D, 0.0)  # remove the rounding error of a row to itself

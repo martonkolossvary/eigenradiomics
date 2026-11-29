@@ -4,7 +4,7 @@ This page is generated automatically by `dev/generate_docs.py`.
 
 ## Test Coverage
 
-**Status:** ✅ Pass (99.48% Coverage)
+**Status:** ✅ Pass (99.50% Coverage)
 
 ## Static Type Checking (Mypy)
 

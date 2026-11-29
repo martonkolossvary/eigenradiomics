@@ -1,0 +1,1 @@
+`PPCAReducer`: probabilistic PCA fitted by EM on the observed values only, so it fits and scores rows with missing values without imputation; `impute` fills the missing values with the reconstruction. On complete data it gives the maximum-likelihood solution of Tipping and Bishop (1999).

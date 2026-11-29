@@ -26,13 +26,13 @@ class _PamResult(NamedTuple):
     converged: bool  # False when max_iter stopped the swaps
 
 
-def _is_size_range(value: Any) -> bool:
-    """Return True for two integers (low, high) with 2 <= low <= high."""
+def _is_size_range(value: Any, lowest: int = 2) -> bool:
+    """Return True for two integers (low, high) with lowest <= low <= high."""
     return (
         isinstance(value, (tuple, list))
         and len(value) == 2
         and all(_is_integer(v) for v in value)
-        and 2 <= value[0] <= value[1]
+        and lowest <= value[0] <= value[1]
     )
 
 

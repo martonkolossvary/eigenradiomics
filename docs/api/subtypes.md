@@ -10,3 +10,5 @@ describe the clusters.
 ::: eigenradiomics.subtypes.subtype_batch_association
 
 ::: eigenradiomics.subtypes.subtype_null_test
+
+::: eigenradiomics.subtypes.subtype_consensus

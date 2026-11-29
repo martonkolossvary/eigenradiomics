@@ -22,6 +22,16 @@ The reducer framework is centered around a common base class plus reducer-specif
 
 ::: eigenradiomics.reducers.SparsePCAReducer
 
+::: eigenradiomics.reducers.FactorAnalysisReducer
+
+::: eigenradiomics.reducers.ICAReducer
+
+::: eigenradiomics.reducers.PPCAReducer
+
+::: eigenradiomics.reducers.MFAReducer
+
+::: eigenradiomics.reducers.make_groupwise_reducer
+
 ## Reduction artifacts
 
 The structured container returned by `BaseReducer.get_reduction_artifacts()`.

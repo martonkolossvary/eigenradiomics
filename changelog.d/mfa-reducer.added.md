@@ -1,0 +1,1 @@
+`MFAReducer`: multiple factor analysis, a PCA in which each block of features (for example a family, a filter, a region or a modality) has equal weight, with block weights, block contributions and feature correlations. `make_groupwise_reducer` fits one clone of any reducer to each block (a scikit-learn `ColumnTransformer`).

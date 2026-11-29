@@ -799,3 +799,148 @@ def compare_modules(first: Any, second: Any) -> tuple[dict[str, Any], pd.DataFra
         "n_modules_second": len(modules_b),
     }
     return agreement, table.reset_index(drop=True)
+
+
+def _component_loadings(solution: Any, name: str) -> pd.DataFrame:
+    """Return the loadings (features by components) of a fitted reducer or a DataFrame."""
+    if isinstance(solution, pd.DataFrame):
+        loadings = solution.astype(float)
+    elif hasattr(solution, "components_") and hasattr(solution, "feature_names_in_"):
+        loadings = pd.DataFrame(
+            np.asarray(solution.components_, dtype=float).T,
+            index=np.asarray(solution.feature_names_in_),
+            columns=solution.get_feature_names_out(),
+        )
+    else:
+        raise ValueError(
+            f"{name} must be a fitted reducer with components_ or a DataFrame of loadings "
+            f"(features by components), got {type(solution).__name__}."
+        )
+    loadings.index = loadings.index.astype(str)
+    if not loadings.index.is_unique:
+        raise ValueError(f"{name} has repeated feature names.")
+    return loadings
+
+
+def compare_components(first: Any, second: Any) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Match the components of two linear reductions by their loadings.
+
+    A refit can change the sign, the order and the number of the components, so
+    compare them by matching, not by column number. The Tucker congruence of two
+    loading vectors is sum(a b) / sqrt(sum(a^2) sum(b^2)) over the shared
+    features. The Hungarian algorithm pairs the components one to one with the
+    highest total abs(congruence). Lorenzo-Seva and ten Berge (2006) call a
+    congruence of 0.95 or more equal components, and 0.85 to 0.94 fair similarity.
+
+    Parameters
+    ----------
+    first, second : fitted reducer or DataFrame
+        A reducer with ``components_`` (for example PCA, sparse PCA, factor
+        analysis, ICA, PPCA or MFA), or a DataFrame of loadings with the features
+        as rows and the components as columns. Only the shared features count.
+
+    Returns
+    -------
+    agreement : dict
+        ``mean_congruence`` (the mean abs(congruence) of the pairs),
+        ``n_pairs``, ``n_features`` (the shared features), and
+        ``n_components_first`` and ``n_components_second``.
+    table : DataFrame
+        One row for each pair, in the order of *first*: ``first``, ``second``,
+        ``congruence`` (signed: negative when the sign flipped) and
+        ``abs_congruence``.
+    """
+    from scipy.optimize import linear_sum_assignment
+
+    a, b = _component_loadings(first, "first"), _component_loadings(second, "second")
+    shared = a.index.intersection(b.index, sort=False)
+    if shared.empty:
+        raise ValueError("first and second have no feature in common.")
+    n_only = len(a) + len(b) - 2 * len(shared)
+    if n_only:
+        warnings.warn(
+            f"{n_only} feature(s) are in one solution only; they do not count.", stacklevel=2
+        )
+    A, B = a.loc[shared].to_numpy(), b.loc[shared].to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        phi = (A.T @ B) / np.outer(np.linalg.norm(A, axis=0), np.linalg.norm(B, axis=0))
+    rows, cols = linear_sum_assignment(-np.abs(np.nan_to_num(phi)))
+    table = pd.DataFrame(
+        {
+            "first": a.columns[rows],
+            "second": b.columns[cols],
+            "congruence": phi[rows, cols],
+            "abs_congruence": np.abs(phi[rows, cols]),
+        }
+    )
+    agreement = {
+        "mean_congruence": float(table["abs_congruence"].mean()),
+        "n_pairs": len(table),
+        "n_features": len(shared),
+        "n_components_first": a.shape[1],
+        "n_components_second": b.shape[1],
+    }
+    return agreement, table
+
+
+def embedding_quality(
+    X: pd.DataFrame | NDArray, Y: pd.DataFrame | NDArray, *, n_neighbors: int = 10
+) -> pd.Series:
+    """How well an embedding Y keeps the structure of the data X.
+
+    An attractive picture can come from the settings of an embedding (Heiser
+    and Lau 2020), so check the local and the global structure separately:
+
+    - ``trustworthiness``: the neighbours in Y are also near in X (Venna and
+      Kaski 2001); 1 is perfect. A low value means false neighbours in the picture.
+    - ``continuity``: the neighbours in X stay near in Y; a low value means
+      torn neighbourhoods.
+    - ``neighbour_preservation``: the mean share of the ``n_neighbors`` nearest
+      neighbours that X and Y have in common.
+    - ``distance_correlation``: the Spearman correlation of all pairwise
+      distances in X and in Y: the global structure.
+
+    Parameters
+    ----------
+    X : array-like of shape (n_samples, n_features)
+        The data that the embedding got (for example the z-scored features).
+    Y : array-like of shape (n_samples, n_components)
+        The embedding of the same rows.
+    n_neighbors : int, default=10
+        The size of a neighbourhood, below n_samples / 2.
+
+    Returns
+    -------
+    quality : Series
+        The four values above.
+    """
+    from scipy.spatial.distance import pdist
+    from sklearn.manifold import trustworthiness
+    from sklearn.neighbors import NearestNeighbors
+
+    data, embedding = np.asarray(X, dtype=float), np.asarray(Y, dtype=float)
+    if data.ndim != 2 or embedding.ndim != 2 or len(data) != len(embedding):
+        raise ValueError(
+            "X and Y must be 2-D with the same rows, got shapes "
+            f"{data.shape} and {embedding.shape}."
+        )
+    if not (np.isfinite(data).all() and np.isfinite(embedding).all()):
+        raise ValueError("X and Y must have no missing or infinite values.")
+    k = n_neighbors
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or not 1 <= k < len(data) / 2:
+        raise ValueError(
+            f"n_neighbors must be an integer from 1 to below n_samples / 2 ({len(data) / 2:g}); "
+            f"got {k!r}."
+        )
+    near_x = NearestNeighbors(n_neighbors=k).fit(data).kneighbors(return_distance=False)
+    near_y = NearestNeighbors(n_neighbors=k).fit(embedding).kneighbors(return_distance=False)
+    shared = [len(set(a) & set(b)) / k for a, b in zip(near_x, near_y, strict=True)]
+    return pd.Series(
+        {
+            "trustworthiness": float(trustworthiness(data, embedding, n_neighbors=k)),
+            "continuity": float(trustworthiness(embedding, data, n_neighbors=k)),
+            "neighbour_preservation": float(np.mean(shared)),
+            "distance_correlation": float(stats.spearmanr(pdist(data), pdist(embedding))[0]),
+        },
+        name="quality",
+    )

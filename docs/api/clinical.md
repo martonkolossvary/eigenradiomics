@@ -23,3 +23,11 @@ See the [Clustered Heatmap guide](../user_guide/clustered_heatmap.md#right-corre
 ::: eigenradiomics.analysis.compare_modules
 
 ::: eigenradiomics.analysis.effective_number_of_features
+
+## Checks of components, embeddings and new patients
+
+::: eigenradiomics.analysis.compare_components
+
+::: eigenradiomics.analysis.embedding_quality
+
+::: eigenradiomics.novelty.check_new_samples

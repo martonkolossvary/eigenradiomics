@@ -1,0 +1,1 @@
+Patient subtypes: `SubtypeClusterer(method="gmm")` fits a Gaussian mixture, with `predict_proba` and the k with the lowest BIC (`n_clusters_range` can start at 1, so the BIC can choose no subtypes). `subtype_consensus` gives the consensus matrix and the PAC of each k over subsamples (Monti et al. 2003; Şenbabaoğlu et al. 2014).

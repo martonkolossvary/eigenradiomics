@@ -1,0 +1,1 @@
+`compare_components`: matches the components of two linear reductions (PCA, factor analysis, ICA, PPCA, MFA or loading tables) by the Tucker congruence of their loadings with the Hungarian algorithm, free of sign and order.

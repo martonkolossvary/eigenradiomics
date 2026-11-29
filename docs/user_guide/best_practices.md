@@ -56,7 +56,9 @@ list the problems of such data. Each problem has a check:
 
 - **Chance correlations.** With 60 patients and 100 unrelated features, the largest abs(r) is about 0.49. [`spurious_correlation_level`](downstream_analysis.md#chance-correlations) gives this level for your data. Keep the module thresholds above it.
 - **Distances lose contrast.** In many dimensions, the nearest and the farthest patient are at almost the same distance: in a simulation, nearest / farthest was 0.03 in 2 dimensions and 0.71 in 100. Cluster the patients on module scores, not on raw features. kNN imputation uses distances too.
-- **Spurious subtypes.** A silhouette search always finds clusters. Use [`subtype_null_test`](subtypes.md#describe-and-check-the-subtypes) and `silhouette_samples_`.
+- **Spurious subtypes.** A silhouette search always finds clusters. Use [`subtype_null_test`](subtypes.md#describe-and-check-the-subtypes), `silhouette_samples_`, `subtype_consensus`, or a Gaussian mixture whose BIC can choose one group.
+- **New patients outside the model.** Check them with [`check_new_samples`](downstream_analysis.md#check-new-patients) before you trust their scores.
+- **Size modules.** Remove the size, or other known covariates, with [`CovariateAdjuster`](harmonization.md#remove-known-covariates-and-unwanted-variation).
 - **Each preprocessing gives another answer.** Compare the modules of two choices with [`compare_modules`](downstream_analysis.md#compare-two-module-solutions).
 - **Too few events.** Keep about 10 events per variable in the model on the module scores (Peduzzi et al. 1996). With 60 events, use at most 6 scores and covariates together.
 - **Optimistic validation.** The cross-validation score of a pipeline that you also tuned is too high. Use nested cross-validation, and confirm the result in an independent cohort.

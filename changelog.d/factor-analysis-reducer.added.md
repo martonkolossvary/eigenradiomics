@@ -1,0 +1,1 @@
+`FactorAnalysisReducer`: maximum-likelihood factor analysis with a varimax or quartimax rotation, and Horn's parallel analysis (`n_components="parallel"`) for the number of factors. The uniquenesses and the varimax loadings equal R `factanal` and `varimax(normalize = FALSE)` on the stored test data.

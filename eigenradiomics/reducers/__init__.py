@@ -11,10 +11,14 @@ from eigenradiomics.reducers._embeddings import (
     TSNEReducer,
     UMAPReducer,
 )
+from eigenradiomics.reducers._factor import FactorAnalysisReducer
 from eigenradiomics.reducers._hierarchical import HierarchicalModuleReducer
+from eigenradiomics.reducers._ica import ICAReducer
 from eigenradiomics.reducers._medoids import MedoidModuleReducer
+from eigenradiomics.reducers._mfa import MFAReducer, make_groupwise_reducer
 from eigenradiomics.reducers._modules import BaseModuleReducer
 from eigenradiomics.reducers._pca import PCAReducer, SparsePCAReducer
+from eigenradiomics.reducers._ppca import PPCAReducer
 from eigenradiomics.reducers._transitivity import (  # noqa: F401  (experimental: not in __all__)
     TransitivityModuleReducer,
 )
@@ -29,6 +33,11 @@ __all__ = [
     "AffinityModuleReducer",
     "DensityPeakModuleReducer",
     "PCAReducer",
+    "FactorAnalysisReducer",
+    "ICAReducer",
+    "PPCAReducer",
+    "MFAReducer",
+    "make_groupwise_reducer",
     "SparsePCAReducer",
     "TSNEReducer",
     "MDSReducer",

@@ -179,7 +179,8 @@ alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.
 | Winsorize, Yeo-Johnson and z-score (keeps missing values) | `RadiomicsPrepTransformer` |
 | Log of positive features | `FunctionTransformer(np.log1p, feature_names_out="one-to-one")` (scikit-learn) |
 | Batch (scanner or centre) | `ComBatHarmonizer`, with the batch through metadata routing |
-| Size | `SizeAdjuster`, before the pipeline: it needs the size of each row |
+| Size, scanner settings, other known covariates | `CovariateAdjuster`, with the covariates through metadata routing; `control_features` also removes unwanted variation (RUV-2) |
+| Size at paired visits | `SizeAdjuster`, before the pipeline: it fits on a reference set, such as the baseline visit |
 
 ```python
 from sklearn.pipeline import Pipeline
@@ -206,6 +207,10 @@ scores = pipe.fit_transform(X_train)   # X_train can have missing values
 | [`DensityPeakModuleReducer`](density_peaks.md) | Inductive | Feature modules from clustering by density peaks (CDP), with a decision graph and a silhouette search. |
 | [`TransitivityModuleReducer`](transitivity.md) | Inductive (experimental) | Feature modules from transitivity clustering (TC): exact cluster editing for small components, a local search for large ones. |
 | [`PCAReducer`](pca.md) | Inductive | Standard linear Principal Component Analysis with full reconstruction support. |
+| [`FactorAnalysisReducer`](factor_analysis.md) | Inductive | Maximum-likelihood factor analysis with varimax rotation and Horn's parallel analysis. |
+| [`ICAReducer`](ica.md) | Inductive | Independent components (FastICA) with an Icasso-type stability over bootstrap runs. |
+| [`PPCAReducer`](ppca.md) | Inductive | Probabilistic PCA fitted by EM on the observed values; scores and imputes rows with missing values. |
+| [`MFAReducer`](mfa.md) | Inductive | Multiple factor analysis: a PCA in which each block of features (family, filter, region) has equal weight. |
 | [`SparsePCAReducer`](pca.md) | Inductive | Sparse PCA with $L_1$ penalty yielding sparse, interpretable loadings. |
 | [`UMAPReducer`](../user_guide/embeddings.md) | Inductive | Uniform Manifold Approximation and Projection for non-linear manifold learning. |
 | [`IsomapReducer`](../user_guide/embeddings.md) | Inductive | Isometric feature mapping preserving geodesic manifold distances. |

@@ -1,0 +1,1 @@
+`check_new_samples`: flags new patients that do not fit a fitted reducer (Hotelling T² of the scores and the projection residual Q) or a subtype clusterer (distance to the nearest centre), with limits from refits in cross-validation folds of the training data.

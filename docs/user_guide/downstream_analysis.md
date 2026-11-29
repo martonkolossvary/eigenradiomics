@@ -331,3 +331,47 @@ table                              # each module, its best match, and the Jaccar
 A module with a Jaccard index of 0.75 or more has a clear match (as in
 `compute_module_stability`). `compare_modules` also takes a Series of module
 labels indexed by the feature names, for example the modules of another cohort.
+
+---
+
+## Compare two component solutions
+
+PCA, factor analysis, ICA, PPCA and MFA give components with loadings. A refit
+can change their sign, order and number, so compare them by matching:
+
+```python
+from eigenradiomics import FactorAnalysisReducer, compare_components
+
+agreement, table = compare_components(FactorAnalysisReducer().fit(Z_a), FactorAnalysisReducer().fit(Z_b))
+agreement["mean_congruence"]    # mean abs(Tucker congruence) of the matched pairs
+table                           # each pair; a negative congruence means a flipped sign
+```
+
+Lorenzo-Seva and ten Berge (2006) call a congruence of 0.95 or more equal
+components, and 0.85 to 0.94 fair similarity.
+
+---
+
+## Check new patients
+
+A frozen model scores any new patient, also one from a new scanner.
+`check_new_samples` flags the patients that do not fit:
+
+```python
+from eigenradiomics import check_new_samples
+
+checks = check_new_samples(reducer, X_train, X_new)   # reducer fitted on X_train
+checks[checks["outside"]]
+```
+
+- `t2` (Hotelling's T²) is the distance of the scores from the training scores:
+  an extreme patient inside the model.
+- `q` is the mean squared difference between the features and their
+  reconstruction, in training SDs: a patient that the model cannot describe.
+  Reducers without `inverse_transform` give no `q`.
+- For a `SubtypeClusterer`, `distance` is the distance to the nearest centre.
+
+The limits are the 99% quantiles of the same statistics for held-out rows,
+from refits in 5 folds of the training data. In a simulation, a shift of 3 SD
+on every feature of five new patients was flagged by both statistics. A small
+change of a few features can stay below the limits.

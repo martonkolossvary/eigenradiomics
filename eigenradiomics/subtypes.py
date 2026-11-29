@@ -7,6 +7,7 @@
   for example the scanner.
 * :func:`subtype_null_test` tests whether the clusters are stronger than in data
   without subtypes.
+* :func:`subtype_consensus` measures how stable the clusters are over subsamples.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from sklearn.base import BaseEstimator, ClusterMixin, TransformerMixin
 from sklearn.cluster import KMeans
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import silhouette_samples
+from sklearn.mixture import GaussianMixture
+from sklearn.utils.metaestimators import available_if
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from eigenradiomics._stats import _fdr_correct, kruskal_effect
@@ -49,7 +52,7 @@ def _distances(A: NDArray[np.float64], B: NDArray[np.float64], metric: str) -> N
 
 
 class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
-    """Patient subtypes from PAM or k-means on latent scores.
+    """Patient subtypes from PAM, k-means or a Gaussian mixture on latent scores.
 
     Give the clusterer latent scores, for example the module scores of a module
     reducer, not the raw features. Large blocks of correlated raw features control
@@ -62,17 +65,24 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
     and keeps the k with the highest mean silhouette. ``predict`` z-scores new rows
     with the stored mean and SD, and gives the cluster of the nearest centre.
 
+    ``method="gmm"`` fits a Gaussian mixture (scikit-learn ``GaussianMixture``).
+    Each patient then gets a probability for each subtype (``predict_proba``),
+    and ``predict`` gives the most probable subtype. With ``n_clusters="auto"``,
+    the mixture keeps the k with the lowest BIC; with ``n_clusters_range=(1, 8)``
+    the BIC can also choose one group, that is, no subtypes.
+
     Parameters
     ----------
-    method : {"pam", "kmeans"}, default="pam"
+    method : {"pam", "kmeans", "gmm"}, default="pam"
         "pam": partitioning around medoids, as R ``cluster::pam``. "kmeans":
         scikit-learn ``KMeans`` with k-means++ starts (Euclidean distance only).
+        "gmm": a Gaussian mixture (Euclidean distance only).
     n_clusters : int or "auto", default="auto"
         The number of clusters, from 1 to n_samples, or "auto" for the silhouette
         search.
     n_clusters_range : tuple of two int, default=(2, 8)
         The smallest and the largest k for "auto". The clusterer cuts the largest k
-        to n_samples - 1.
+        to n_samples - 1. The smallest k can be 1 for ``method="gmm"``.
     metric : {"euclidean", "correlation"}, default="euclidean"
         The distance between two patients: the Euclidean distance, or 1 - Pearson r
         between the two rows. "correlation" needs ``method="pam"`` and at least 3
@@ -81,26 +91,29 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         z-score each column with the training mean and SD (denominator n - 1).
         With False, the clusterer uses the units of X.
     n_init : int, default=10
-        The number of k-means starts. PAM ignores it.
+        The number of k-means or mixture starts. PAM ignores it.
+    covariance_type : {"full", "tied", "diag", "spherical"}, default="full"
+        The covariance of each mixture component (``method="gmm"`` only).
     random_state : int, RandomState instance or None, default=None
-        The seed of the k-means starts. PAM has no randomness.
+        The seed of the k-means and mixture starts. PAM has no randomness.
 
     Attributes
     ----------
     labels_ : ndarray of shape (n_samples,)
-        The cluster of each training row: the cluster of its nearest centre, by
-        the rule of ``predict``.
+        The cluster of each training row, by the rule of ``predict``.
     cluster_centers_ : ndarray of shape (n_clusters_, n_features)
-        The centre of each cluster in the units of X: the medoid rows (PAM) or the
-        k-means centroids.
+        The centre of each cluster in the units of X: the medoid rows (PAM), the
+        k-means centroids or the mixture means.
     medoid_indices_ : ndarray of shape (n_clusters_,) or None
         PAM: the row position of each medoid, in increasing order. None for k-means.
     n_clusters_ : int
         The number of clusters.
     selection_table_ : DataFrame or None
         For ``n_clusters="auto"``: one row for each k, with the number of groups,
-        the mean silhouette, the fit details and the chosen k. None for a fixed
-        ``n_clusters``.
+        the mean silhouette (the BIC for ``method="gmm"``), the fit details and
+        the chosen k. None for a fixed ``n_clusters``.
+    mixture_ : GaussianMixture or None
+        The fitted mixture for ``method="gmm"``; else None.
     silhouette_samples_ : ndarray of shape (n_samples,) or None
         The silhouette width of each training row in its cluster (Rousseeuw
         1987), by the distance of the fit. A row at or below 0 is as close to
@@ -135,6 +148,7 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         metric: str = "euclidean",
         standardize: bool = True,
         n_init: int = 10,
+        covariance_type: str = "full",
         random_state: int | np.random.RandomState | None = None,
     ) -> None:
         self.method = method
@@ -143,12 +157,13 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         self.metric = metric
         self.standardize = standardize
         self.n_init = n_init
+        self.covariance_type = covariance_type
         self.random_state = random_state
 
     def _check_params(self) -> None:
         """Check the parameters. Each message names the parameter and the value."""
-        if self.method not in ("pam", "kmeans"):
-            raise ValueError(f"method must be 'pam' or 'kmeans'; got {self.method!r}.")
+        if self.method not in ("pam", "kmeans", "gmm"):
+            raise ValueError(f"method must be 'pam', 'kmeans' or 'gmm'; got {self.method!r}.")
         if self.metric not in ("euclidean", "correlation"):
             raise ValueError(f"metric must be 'euclidean' or 'correlation'; got {self.metric!r}.")
         if self.metric == "correlation" and self.method != "pam":
@@ -162,10 +177,16 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
             raise ValueError(
                 f"n_clusters must be 'auto' or a positive integer; got {self.n_clusters!r}."
             )
-        if not _is_size_range(self.n_clusters_range):
+        lowest = 1 if self.method == "gmm" else 2
+        if not _is_size_range(self.n_clusters_range, lowest):
             raise ValueError(
-                "n_clusters_range must be two integers (low, high) with 2 <= low <= high; "
-                f"got {self.n_clusters_range!r}."
+                f"n_clusters_range must be two integers (low, high) with {lowest} <= low <= "
+                f"high; got {self.n_clusters_range!r}."
+            )
+        if self.covariance_type not in ("full", "tied", "diag", "spherical"):
+            raise ValueError(
+                "covariance_type must be 'full', 'tied', 'diag' or 'spherical'; "
+                f"got {self.covariance_type!r}."
             )
         if not isinstance(self.standardize, (bool, np.bool_)):
             raise ValueError(f"standardize must be True or False; got {self.standardize!r}.")
@@ -184,6 +205,19 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
                 "converged": result.converged,
             }
             return result.labels, row, result
+        if self.method == "gmm":
+            mixture = GaussianMixture(
+                n_components=k,
+                covariance_type=self.covariance_type,
+                n_init=self.n_init,
+                random_state=self.random_state,
+            ).fit(Z)
+            row = {
+                "bic": float(mixture.bic(Z)),
+                "converged": bool(mixture.converged_),
+                "n_iter": int(mixture.n_iter_),
+            }
+            return mixture.predict(Z).astype(np.intp), row, mixture
         model = KMeans(n_clusters=k, n_init=self.n_init, random_state=self.random_state).fit(Z)
         row = {"inertia": float(model.inertia_), "n_iter": int(model.n_iter_)}
         return model.labels_.astype(np.intp), row, model
@@ -238,14 +272,25 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
             mean, scale = np.zeros(n_features), np.ones(n_features)
         Z = (X_arr - mean) / scale
 
-        D: NDArray[np.float64] = np.empty((0, 0))  # k-means with a fixed k needs none
-        if self.method == "pam" or self.n_clusters == "auto":
+        D: NDArray[np.float64] = np.empty((0, 0))  # k-means with a fixed k and mixtures need none
+        if self.method == "pam" or (self.method == "kmeans" and self.n_clusters == "auto"):
             D = _distances(Z, Z, self.metric)
             np.fill_diagonal(D, 0.0)  # remove the rounding error of a row to itself
 
         fit_one = partial(self._fit_one, Z, D)
         table: pd.DataFrame | None = None
-        if self.n_clusters == "auto":
+        if self.method == "gmm":
+            fits = [fit_one(k) for k in k_values]
+            best = int(np.argmin([fit[1]["bic"] for fit in fits]))  # equal BIC: smaller k
+            if self.n_clusters == "auto":
+                table = pd.DataFrame(
+                    [
+                        {"n_clusters": k, "n_groups": len(np.unique(labels)), **row}
+                        for k, (labels, row, _) in zip(k_values, fits, strict=True)
+                    ]
+                )
+                table["chosen"] = np.arange(len(table)) == best
+        elif self.n_clusters == "auto":
             best, fits, table = _silhouette_search(D, k_values, fit_one, name="n_clusters")
         else:
             best, fits = 0, [fit_one(k_values[0])]
@@ -263,6 +308,8 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
                 )
             medoids = result.medoids
             centers: NDArray[np.float64] = X_arr[result.medoids]
+        elif self.method == "gmm":
+            centers = result.means_ * scale + mean
         else:
             centers = result.cluster_centers_ * scale + mean
 
@@ -272,7 +319,8 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         self.medoid_indices_ = medoids
         self.n_clusters_ = len(centers)
         self.selection_table_ = table
-        self.labels_ = np.argmin(self._center_distances(X_arr), axis=1)
+        self.mixture_: GaussianMixture | None = result if self.method == "gmm" else None
+        self.labels_ = self._labels(X_arr)
         self.silhouette_samples_: NDArray[np.float64] | None = None
         if 2 <= len(np.unique(self.labels_)) <= n_samples - 1:
             # Without a distance matrix (k-means, fixed k), scikit-learn computes the
@@ -302,8 +350,16 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         X_arr: NDArray[np.float64] = validate_data(self, X, reset=False, dtype=np.float64)
         return self._center_distances(X_arr)
 
+    def _labels(self, X_arr: NDArray[np.float64]) -> NDArray[np.intp]:
+        """Return the cluster of each validated row."""
+        if self.mixture_ is not None:
+            labels = self.mixture_.predict((X_arr - self.mean_) / self.scale_)
+        else:
+            labels = np.argmin(self._center_distances(X_arr), axis=1)
+        return np.asarray(labels, dtype=np.intp)
+
     def predict(self, X: NDArray | pd.DataFrame) -> NDArray[np.intp]:
-        """Give each row the cluster of its nearest centre.
+        """Give each row the cluster of its nearest centre (``method="gmm"``: the most probable).
 
         For equal distances, the lower cluster number wins.
 
@@ -315,8 +371,29 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         -------
         labels : ndarray of shape (n_samples,)
         """
-        labels: NDArray[np.intp] = np.argmin(self.transform(X), axis=1)
-        return labels
+        check_is_fitted(self)
+        X_arr: NDArray[np.float64] = validate_data(self, X, reset=False, dtype=np.float64)
+        return self._labels(X_arr)
+
+    @available_if(lambda self: self.method == "gmm")
+    def predict_proba(self, X: NDArray | pd.DataFrame) -> NDArray[np.float64]:
+        """Return the probability of each cluster for each row (``method="gmm"`` only).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+
+        Returns
+        -------
+        probabilities : ndarray of shape (n_samples, n_clusters_)
+        """
+        check_is_fitted(self)
+        X_arr: NDArray[np.float64] = validate_data(self, X, reset=False, dtype=np.float64)
+        assert self.mixture_ is not None
+        probabilities: NDArray[np.float64] = self.mixture_.predict_proba(
+            (X_arr - self.mean_) / self.scale_
+        )
+        return probabilities
 
 
 def _row_labels(values: Any, name: str, n_rows: int, index: pd.Index | None) -> NDArray:
@@ -554,3 +631,105 @@ def subtype_null_test(
         "n_references": n_references,
     }
     return result, references
+
+
+def subtype_consensus(
+    clusterer: SubtypeClusterer,
+    X: NDArray | pd.DataFrame,
+    *,
+    n_clusters_range: tuple[int, int] | None = None,
+    n_resamples: int = 100,
+    fraction: float = 0.8,
+    random_state: int | None = 42,
+    n_jobs: int | None = None,
+) -> tuple[pd.DataFrame, dict[int, pd.DataFrame]]:
+    """Consensus clustering: how often two patients share a subtype over subsamples.
+
+    For each k, the clusterer (with ``n_clusters=k``) is fitted to
+    ``n_resamples`` subsamples of the rows, drawn without replacement (Monti et
+    al. 2003). The consensus of two patients is the share of the subsamples
+    with both patients in which they share a cluster. The PAC (proportion of
+    ambiguous clustering; Şenbabaoğlu et al. 2014) is the share of the patient
+    pairs with a consensus between 0.1 and 0.9: a low PAC means stable
+    subtypes. Stability is not existence: noise can also cluster stably, so
+    also run :func:`subtype_null_test`.
+
+    Parameters
+    ----------
+    clusterer : SubtypeClusterer
+        A clusterer (fitted or not); only its parameters are used.
+    X : array-like of shape (n_samples, n_features)
+        The latent scores.
+    n_clusters_range : tuple of two int, optional
+        The smallest and the largest k (default: the ``n_clusters_range`` of the
+        clusterer).
+    n_resamples : int, default=100
+        The subsamples for each k.
+    fraction : float, default=0.8
+        The share of the rows in each subsample, in (0, 1).
+    random_state : int, optional, default=42
+        The seed of the subsamples.
+    n_jobs : int, optional
+        Parallel fits (threads).
+
+    Returns
+    -------
+    table : DataFrame
+        One row for each k: ``n_clusters``, ``pac`` and ``chosen`` (the lowest
+        PAC; for equal values, the smaller k).
+    consensus : dict of int to DataFrame
+        The consensus matrix of each k, with the patients as rows and columns.
+    """
+    from joblib import Parallel, delayed
+    from sklearn.base import clone
+
+    if isinstance(n_resamples, bool) or not _is_integer(n_resamples) or n_resamples < 1:
+        raise ValueError(f"n_resamples must be a positive integer; got {n_resamples!r}.")
+    if not isinstance(fraction, (int, float)) or not 0 < fraction < 1:
+        raise ValueError(f"fraction must be a number in (0, 1); got {fraction!r}.")
+    limits = clusterer.n_clusters_range if n_clusters_range is None else n_clusters_range
+    if not _is_size_range(limits):
+        raise ValueError(
+            "n_clusters_range must be two integers (low, high) with 2 <= low <= high; "
+            f"got {limits!r}."
+        )
+    data = np.asarray(X, dtype=float)
+    index = X.index if isinstance(X, pd.DataFrame) else pd.RangeIndex(len(data))
+    n = len(data)
+    size = int(round(fraction * n))
+    if size <= limits[1]:
+        raise ValueError(
+            f"Each subsample has {size} rows, which is not more than the largest k "
+            f"({limits[1]}). Raise fraction or lower n_clusters_range."
+        )
+    rng = np.random.default_rng(random_state)
+    draws = [np.sort(rng.choice(n, size=size, replace=False)) for _ in range(n_resamples)]
+    sampled = np.zeros((n, n))
+    for rows in draws:
+        sampled[np.ix_(rows, rows)] += 1
+
+    def labels_of(k: int, rows: NDArray[np.intp]) -> NDArray[np.intp]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model = clone(clusterer).set_params(n_clusters=k).fit(data[rows])
+        labels: NDArray[np.intp] = model.labels_
+        return labels
+
+    summary, consensus = [], {}
+    for k in range(int(limits[0]), int(limits[1]) + 1):
+        fits = Parallel(n_jobs=n_jobs, prefer="threads")(
+            delayed(labels_of)(k, rows) for rows in draws
+        )
+        together = np.zeros((n, n))
+        for rows, labels in zip(draws, fits, strict=True):
+            together[np.ix_(rows, rows)] += labels[:, None] == labels[None, :]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            matrix = together / sampled
+        np.fill_diagonal(matrix, 1.0)
+        pairs = matrix[np.triu_indices(n, k=1)]
+        pairs = pairs[np.isfinite(pairs)]
+        summary.append({"n_clusters": k, "pac": float(np.mean((pairs > 0.1) & (pairs < 0.9)))})
+        consensus[k] = pd.DataFrame(matrix, index=index, columns=index)
+    table = pd.DataFrame(summary)
+    table["chosen"] = np.arange(len(table)) == int(np.argmin(table["pac"]))
+    return table, consensus

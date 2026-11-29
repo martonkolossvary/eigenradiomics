@@ -66,6 +66,35 @@ pipe = Pipeline([
 pipe.fit(X_train, batch=batch_train)        # batch routed to the harmonizer's fit
 ```
 
+## Remove known covariates and unwanted variation
+
+`ComBatHarmonizer` needs batch labels. `CovariateAdjuster` removes the linear
+effect of continuous or encoded covariates instead, for example the log volume,
+the tube voltage or the slice thickness. Many radiomic features follow the size
+of the region, and modules then describe the size instead of the biology.
+
+```python
+import sklearn
+from sklearn.pipeline import Pipeline
+from eigenradiomics import CovariateAdjuster, HierarchicalModuleReducer
+
+sklearn.set_config(enable_metadata_routing=True)
+
+adjuster = CovariateAdjuster().set_fit_request(covariates=True).set_transform_request(covariates=True)
+pipe = Pipeline([("adjust", adjuster), ("modules", HierarchicalModuleReducer())])
+pipe.fit(X_train, covariates=covariates_train)        # for example log volume and kVp
+scores_new = pipe.transform(X_new, covariates=covariates_new)
+```
+
+Each feature keeps its training mean and its units. With
+`control_features=[...]`, the adjuster also removes unwanted variation (RUV-2,
+Gagnon-Bartsch and Speed 2012): name features that carry no biology, for
+example the features of a reference region that only follow the scanner. Their
+leading principal components (`n_control_factors`) join the covariates. A
+covariate that moves with the biology also removes biology, so compare the
+modules with and without the adjustment
+([`compare_modules`](downstream_analysis.md#compare-two-module-solutions)).
+
 ## Diagnose, then correct
 
 ComBat correction should follow evidence, not be applied by default — see the

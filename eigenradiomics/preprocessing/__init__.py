@@ -1,5 +1,6 @@
 """Preprocessing utilities for radiomics feature tables."""
 
+from eigenradiomics.preprocessing._covariates import CovariateAdjuster
 from eigenradiomics.preprocessing._feature_remover import (
     RadiomicsFeatureRemover,
     RadiomicsFeatureSplit,
@@ -24,4 +25,5 @@ __all__ = [
     "RedundantFeatureRemover",
     "ComBatHarmonizer",
     "SizeAdjuster",
+    "CovariateAdjuster",
 ]

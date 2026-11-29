@@ -94,3 +94,19 @@ umap_reducer.fit(X_train)
 Y_train = umap_reducer.transform(X_train)
 Y_test = umap_reducer.transform(X_test)
 ```
+
+## Check an embedding
+
+An attractive picture can come from the settings of an embedding.
+`embedding_quality` measures the local and the global structure separately:
+
+```python
+from eigenradiomics import embedding_quality
+
+embedding_quality(Z_train, umap_reducer.transform(Z_train), n_neighbors=10)
+# trustworthiness          false neighbours in the picture (1 is perfect)
+# continuity               torn neighbourhoods
+# neighbour_preservation   share of the 10 nearest neighbours kept
+# distance_correlation     Spearman r of all pairwise distances: the global structure
+```
+

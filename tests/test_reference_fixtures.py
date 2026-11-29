@@ -52,7 +52,7 @@ def test_reference_holds_every_set_and_method() -> None:
             "hclust",
             "dynamic",
             "pam",
-        }
+        } | ({"factanal"} if name == "features_a" else set())
         assert set(entry["hclust"]) == {"average", "complete", "single", "mcquitty"}
         assert set(entry["pam"]) == {"original", "f_3"}
         assert len(entry["dynamic"]["labels"]) == 10

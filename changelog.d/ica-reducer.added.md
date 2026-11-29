@@ -1,0 +1,1 @@
+`ICAReducer`: independent component analysis (FastICA) with an Icasso-type stability step. FastICA runs on all rows with several random starts and on bootstrap samples; `stability_` gives, for each component, its mean best Tucker congruence with the bootstrap components, and the reducer keeps the most stable run.

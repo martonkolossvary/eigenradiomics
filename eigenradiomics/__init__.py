@@ -1,10 +1,12 @@
 from eigenradiomics._version import __version__
 from eigenradiomics.analysis import (
+    compare_components,
     compare_modules,
     compute_group_enrichment,
     compute_module_membership,
     compute_module_stability,
     effective_number_of_features,
+    embedding_quality,
     identify_hub_features,
     spurious_correlation_level,
 )
@@ -61,6 +63,7 @@ from eigenradiomics.mediation_plots import (
     plot_mediation_qq,
     plot_mediation_summary,
 )
+from eigenradiomics.novelty import check_new_samples
 from eigenradiomics.pictologics import split_observer_tables
 from eigenradiomics.plotting import (
     Bar,
@@ -79,6 +82,7 @@ from eigenradiomics.plotting import (
 )
 from eigenradiomics.preprocessing import (
     ComBatHarmonizer,
+    CovariateAdjuster,
     FeatureScoreSelector,
     RadiomicsFeatureRemover,
     RadiomicsPrepTransformer,
@@ -90,19 +94,24 @@ from eigenradiomics.reducers import (
     BaseModuleReducer,
     BaseReducer,
     DensityPeakModuleReducer,
+    FactorAnalysisReducer,
     HierarchicalModuleReducer,
+    ICAReducer,
     IsomapReducer,
     LLEReducer,
     MDSReducer,
     MedoidModuleReducer,
+    MFAReducer,
     PaCMAPReducer,
     PCAReducer,
+    PPCAReducer,
     SparsePCAReducer,
     SpectralReducer,
     TriMAPReducer,
     TSNEReducer,
     UMAPReducer,
     WGCNAReducer,
+    make_groupwise_reducer,
 )
 from eigenradiomics.reproducibility import (
     compute_reproducibility,
@@ -114,6 +123,7 @@ from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
+    subtype_consensus,
     subtype_null_test,
 )
 
@@ -127,6 +137,7 @@ __all__ = [
     "FeatureScoreSelector",
     "RedundantFeatureRemover",
     "SizeAdjuster",
+    "CovariateAdjuster",
     "ComBatHarmonizer",
     "WGCNAReducer",
     "HierarchicalModuleReducer",
@@ -134,6 +145,11 @@ __all__ = [
     "AffinityModuleReducer",
     "DensityPeakModuleReducer",
     "PCAReducer",
+    "FactorAnalysisReducer",
+    "ICAReducer",
+    "PPCAReducer",
+    "MFAReducer",
+    "make_groupwise_reducer",
     "SparsePCAReducer",
     "TSNEReducer",
     "MDSReducer",
@@ -162,6 +178,7 @@ __all__ = [
     "describe_subtypes",
     "subtype_batch_association",
     "subtype_null_test",
+    "subtype_consensus",
     "plot_reproducibility_histograms",
     "write_reproducibility_excel",
     "plot_reproducibility",
@@ -209,7 +226,10 @@ __all__ = [
     "compute_module_membership",
     "compute_module_stability",
     "compare_modules",
+    "compare_components",
     "spurious_correlation_level",
+    "embedding_quality",
+    "check_new_samples",
     "effective_number_of_features",
     "identify_hub_features",
     "compute_group_enrichment",

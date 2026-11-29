@@ -147,6 +147,17 @@ for (name in feature_sets) {
     pam = pam_reference(D, 2:8)
   )
 }
+# Maximum-likelihood factor analysis (stats::factanal) of features_a with 4
+# factors: the uniquenesses, and the varimax loadings without Kaiser
+# normalization, as scikit-learn rotates.
+fa <- factanal(read_matrix("features_a"), factors = 4, rotation = "none",
+               control = list(nstart = 1, opt = list(factr = 1e3)))
+result$features$features_a$factanal <- list(
+  factors = 4,
+  uniquenesses = unname(fa$uniquenesses),
+  varimax_loadings = unname(unclass(varimax(loadings(fa), normalize = FALSE, eps = 1e-12)$loadings))
+)
+
 for (name in patient_sets) {
   result$patients[[name]] <- list(pam = pam_reference(read_distance(name), 2:6))
 }

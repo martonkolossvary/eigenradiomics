@@ -1,0 +1,1 @@
+`CovariateAdjuster`: removes the linear effect of known covariates (for example the log volume or the tube voltage) from each feature inside a `Pipeline`, with the covariates through metadata routing; with `control_features` it also removes unwanted variation (RUV-2). For one covariate it equals `SizeAdjuster`.

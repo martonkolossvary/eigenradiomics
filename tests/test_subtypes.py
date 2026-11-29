@@ -26,6 +26,7 @@ from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
+    subtype_consensus,
     subtype_null_test,
 )
 from tests.module_cases import R_REFERENCE, reference_features, same_partition
@@ -296,6 +297,7 @@ TWO_COLUMN_CHECKS = {
         SubtypeClusterer(method="kmeans", n_clusters_range=(2, 4), n_init=2),
         SubtypeClusterer(n_clusters=3, standardize=False),
         SubtypeClusterer(metric="correlation", n_clusters_range=(2, 4)),
+        SubtypeClusterer(method="gmm", n_clusters_range=(1, 3), n_init=2, random_state=0),
     ]
 )
 def test_scikit_learn_estimator_checks(estimator: SubtypeClusterer, check) -> None:
@@ -312,7 +314,7 @@ def test_scikit_learn_estimator_checks(estimator: SubtypeClusterer, check) -> No
 @pytest.mark.parametrize(
     ("params", "message"),
     [
-        ({"method": "ward"}, r"method must be 'pam' or 'kmeans'; got 'ward'"),
+        ({"method": "ward"}, r"method must be 'pam', 'kmeans' or 'gmm'; got 'ward'"),
         ({"metric": "cosine"}, r"metric must be 'euclidean' or 'correlation'; got 'cosine'"),
         (
             {"metric": "correlation", "method": "kmeans"},
@@ -619,3 +621,107 @@ def test_the_null_test_needs_two_or_more_clusters() -> None:
     X, _, _ = _patients(seed=37)
     with pytest.raises(ValueError, match="2 or more clusters"):
         subtype_null_test(SubtypeClusterer(n_clusters=1), X, n_references=3)
+
+
+# ---------------------------------------------------------------------------
+# Gaussian mixture subtypes and consensus clustering
+# ---------------------------------------------------------------------------
+
+
+def test_the_mixture_bic_finds_the_subtypes_and_gives_probabilities() -> None:
+    X, _, truth = _patients(seed=33, separation=8.0)  # three well-separated centres
+    model = SubtypeClusterer(method="gmm", n_clusters_range=(1, 6), random_state=0).fit(X)
+    assert model.n_clusters_ == 3
+    assert same_partition(model.labels_.tolist(), truth.tolist())
+    table = model.selection_table_
+    assert list(table.columns) == [
+        "n_clusters",
+        "n_groups",
+        "bic",
+        "converged",
+        "n_iter",
+        "chosen",
+    ]
+    assert table.loc[table["chosen"], "bic"].iloc[0] == table["bic"].min()
+    probabilities = model.predict_proba(X)
+    np.testing.assert_allclose(probabilities.sum(axis=1), 1.0)
+    np.testing.assert_array_equal(probabilities.argmax(axis=1), model.predict(X))
+    np.testing.assert_array_equal(model.predict(X), model.labels_)
+    centres = model.mixture_.means_ * model.scale_ + model.mean_
+    np.testing.assert_allclose(model.cluster_centers_, centres)
+    assert model.silhouette_samples_ is not None
+
+
+def test_the_mixture_bic_says_one_group_for_one_cloud() -> None:
+    X = np.random.default_rng(41).normal(size=(90, 4))
+    model = SubtypeClusterer(method="gmm", n_clusters_range=(1, 6), random_state=0).fit(X)
+    assert model.n_clusters_ == 1 and model.silhouette_samples_ is None
+    assert (model.labels_ == 0).all()
+
+
+def test_only_the_mixture_has_probabilities() -> None:
+    assert not hasattr(SubtypeClusterer(), "predict_proba")
+    assert hasattr(SubtypeClusterer(method="gmm"), "predict_proba")
+    X, _, _ = _patients(seed=42)
+    assert SubtypeClusterer(method="kmeans", n_clusters=3, random_state=0).fit(X).mixture_ is None
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"method": "gmm", "covariance_type": "free"}, "covariance_type"),
+        ({"n_clusters_range": (1, 4)}, r"2 <= low <= high"),
+        ({"method": "gmm", "n_clusters_range": (0, 4)}, r"1 <= low <= high"),
+        ({"method": "gmm", "metric": "correlation"}, "needs method='pam'"),
+    ],
+)
+def test_mixture_parameter_errors(params: dict, message: str) -> None:
+    X, _, _ = _patients(seed=43)
+    with pytest.raises(ValueError, match=message):
+        SubtypeClusterer(**params).fit(X)
+
+
+def test_consensus_is_clear_at_the_planted_number_of_subtypes() -> None:
+    X, _, _ = _patients(seed=33, separation=8.0)
+    frame = pd.DataFrame(X, index=[f"p{i}" for i in range(len(X))])
+    table, consensus = subtype_consensus(SubtypeClusterer(), frame, n_resamples=20)
+    assert table["n_clusters"].tolist() == list(range(2, 9))
+    assert table.loc[table["chosen"], "n_clusters"].iloc[0] == 3
+    assert table.loc[table["n_clusters"] == 3, "pac"].iloc[0] < 0.01
+    matrix = consensus[3]
+    assert list(matrix.index) == list(frame.index)
+    np.testing.assert_array_equal(matrix.to_numpy(), matrix.to_numpy().T)
+    np.testing.assert_array_equal(np.diag(matrix), 1.0)
+    assert ((matrix >= 0) & (matrix <= 1)).all().all()
+
+
+def test_consensus_of_noise_stays_ambiguous() -> None:
+    noise = np.random.default_rng(45).normal(size=(90, 4))
+    clusterer = SubtypeClusterer(method="kmeans", random_state=0)
+    table, _ = subtype_consensus(clusterer, noise, n_clusters_range=(2, 5), n_resamples=20)
+    assert table["pac"].min() > 0.2
+
+
+def test_consensus_is_reproducible_in_parallel_and_works_with_mixtures() -> None:
+    X, _, _ = _patients(seed=46)
+    clusterer = SubtypeClusterer(method="gmm", random_state=0)
+    first = subtype_consensus(clusterer, X, n_clusters_range=(2, 3), n_resamples=5)
+    second = subtype_consensus(clusterer, X, n_clusters_range=(2, 3), n_resamples=5, n_jobs=2)
+    pd.testing.assert_frame_equal(first[0], second[0])
+    pd.testing.assert_frame_equal(first[1][3], second[1][3])
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"n_resamples": 0}, "n_resamples"),
+        ({"n_resamples": True}, "n_resamples"),
+        ({"fraction": 1.0}, "fraction"),
+        ({"n_clusters_range": (1, 3)}, "n_clusters_range"),
+        ({"fraction": 0.05}, "not more than the largest k"),
+    ],
+)
+def test_consensus_parameter_errors(kwargs: dict, message: str) -> None:
+    X, _, _ = _patients(seed=47)
+    with pytest.raises(ValueError, match=message):
+        subtype_consensus(SubtypeClusterer(), X, **kwargs)

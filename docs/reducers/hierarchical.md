@@ -50,6 +50,7 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 |-----------|---------|----------|
 | `cut` | `"height"` | `"height"` gives a rule that is easy to explain. `"dynamic"` adapts to the tree, so it needs no height. |
 | `min_similarity` | `0.7` | For `cut="height"`. A higher value gives smaller and tighter modules. |
+| `n_modules` | `None` | For `cut="n_modules"`: the number of groups, or `"auto"` for the number in `n_modules_range` (default 2 to 30) with the highest mean silhouette, the guideline of Wiwie et al. (2015). `selection_table_` shows the silhouette of each number. |
 | `deep_split` | `2` | For `cut="dynamic"`: 0 to 4. A higher value gives more and smaller modules. |
 | `pam_stage` | `True` | For `cut="dynamic"`: put each feature that the tree cut leaves out into the nearest module, if it is near enough (as R). Set it to False to keep these features grey. |
 | `pam_respect_dendro` | `True` | For `cut="dynamic"` with the PAM stage: use only the modules on the feature's own branch of the tree, as R does by default. |
@@ -72,10 +73,11 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 - `compute_module_membership(X, reducer=reducer)` gives the correlation of each
   feature with each module score (k_ME).
 - With `store_similarity=True`, `plot_clustered_heatmap(reducer.get_reduction_artifacts())`
-  draws the similarity heatmap with the tree. With `similarity="absolute"` this is `|r|`;
-  for `"signed"` or `"positive"`, pass the correlation `r` with the linkage and the
-  labels of the artifacts, so that the heatmap shows the sign (see
+  draws the heatmap with the tree: `|r|` for `similarity="absolute"`, and `r` (azure to
+  pink) for `"signed"` or `"positive"`, which use the sign (see
   [What the heatmap shows](../user_guide/clustered_heatmap.md#what-the-heatmap-shows)).
+- `plot_dendrogram()` draws the tree with a module colour bar, in the module colours
+  of the heatmap.
 
 ---
 

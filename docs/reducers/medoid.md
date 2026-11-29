@@ -65,8 +65,15 @@ reducer.module_summary_     # size, representative, variance explained, medoid
   data supports more than one k; check the modules with more than one k.
 - `module_summary_["variance_explained"]` gives the share of the module variance
   in the first eigengene.
-- `get_reduction_artifacts().feature_order` puts the modules by size, the
-  members by absolute loading, and the grey features last.
+- PAM has no tree. For the heatmap and `plot_dendrogram()`, the reducer builds
+  one that keeps each module together: a tree inside each module (average
+  linkage), then a tree of the modules by their mean distance, as heatmaps with
+  row groups do (for example ComplexHeatmap). Each module, and the grey
+  features, is one branch, and `get_reduction_artifacts().feature_order` follows
+  the leaves.
+- With `store_similarity=True`, `plot_clustered_heatmap(reducer.get_reduction_artifacts())`
+  draws `|r|` for `similarity="absolute"`, and `r` (azure to pink) for `"signed"` or
+  `"positive"`, which use the sign.
 
 ---
 

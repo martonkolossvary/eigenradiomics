@@ -54,6 +54,9 @@ fig = plot_clustered_heatmap(
 
 A `ReductionArtifacts` with a similarity matrix (`WGCNAReducer(store_tom=True)`
 or `store_similarity=True`) can go in directly: `plot_clustered_heatmap(artifacts)`.
+`HierarchicalModuleReducer` and `MedoidModuleReducer` then give `|r|` or `r` by the
+rule above; `WGCNAReducer` gives its TOM. Every module reducer gives a tree: PAM,
+which has none of its own, a tree inside each module and then a tree of the modules.
 
 ## Bring your own inputs
 

@@ -2251,7 +2251,9 @@ names the two halves.</p>
 <h2 id="top-strips">Top strips</h2>
 <p>Pass categorical strips with <code>top</code>: a pandas Series (its name is the title) or a
 <code>Strip</code> for an explicit title and colours. IBSI family groups get their family
-colours (Intensity orchid, Shape or Morphology chartreuse, Texture mint). Up to
+colours (Intensity orchid, Shape or Morphology chartreuse, Texture mint), and an
+IBSI family (glcm, histogram, ...) the colour of its group; every figure of the
+package colours families this way. Up to
 three other categories get the same three light colours; more categories get
 further light colours that stay apart from the module colours. Above five
 categories, a warning says that colour alone no longer separates them.</p>
@@ -2267,12 +2269,13 @@ categories, a warning says that colour alone no longer separates them.</p>
 <p>A per-feature family strip is hard to read when there are many features. The
 module composition panel shows the same information per module: one stacked bar
 for each module (the largest at the top, the unassigned features last) with the
-share of each family, and the number of features at the end of the bar. Its
-default colours are the colour-blind-safe Okabe-Ito colours:</p>
+share of each family, and the number of features at the end of the bar. Family
+groups and IBSI families get the family-group colours, as in the top strip;
+other categories get the colour-blind-safe Okabe-Ito colours:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_module_composition</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">families</span> <span class="o">=</span> <span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family&quot;</span><span class="p">]</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_composition</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">families</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">&quot;Family&quot;</span><span class="p">))</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">groups</span> <span class="o">=</span> <span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family_group&quot;</span><span class="p">]</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_composition</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">groups</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">&quot;Family group&quot;</span><span class="p">))</span>
 </code></pre></div>
 <p>Pass <code>ax=</code> to draw the panel into an axes of your own figure, <code>shares=False</code> for
 numbers of features, and <code>show_unassigned=False</code> to leave out the unassigned bar.</p>

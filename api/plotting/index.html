@@ -856,6 +856,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -976,6 +1060,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user_guide/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1693,6 +1805,34 @@
     
   
     Clinical & Module-Trait
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
   
 
     
@@ -7336,7 +7476,7 @@ colours keep the space above), a distance of at least 14 from every heatmap
 colour and 10 from the greys of the figure, a distance of at least 8 from the
 family-group colours for any reader, and 1.6:1 contrast to white.</p>
 <p>With the default heatmap scale, the smallest distance for any reader is 9.5
-for up to 8 modules, 9.3 for 10, 7.5 for 12 and 5.9 for 20. Above 12
+for up to 8 modules, 9.0 for 10, 7.7 for 12 and 5.4 for 20. Above 12
 modules, colour alone no longer separates the modules, and a warning says so.</p>
 
 
@@ -7414,29 +7554,7 @@ and cyan). For another scale, only the distance rule applies.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>eigenradiomics/_colors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-271">271</a></span>
-<span class="normal"><a href="#__codelineno-0-272">272</a></span>
-<span class="normal"><a href="#__codelineno-0-273">273</a></span>
-<span class="normal"><a href="#__codelineno-0-274">274</a></span>
-<span class="normal"><a href="#__codelineno-0-275">275</a></span>
-<span class="normal"><a href="#__codelineno-0-276">276</a></span>
-<span class="normal"><a href="#__codelineno-0-277">277</a></span>
-<span class="normal"><a href="#__codelineno-0-278">278</a></span>
-<span class="normal"><a href="#__codelineno-0-279">279</a></span>
-<span class="normal"><a href="#__codelineno-0-280">280</a></span>
-<span class="normal"><a href="#__codelineno-0-281">281</a></span>
-<span class="normal"><a href="#__codelineno-0-282">282</a></span>
-<span class="normal"><a href="#__codelineno-0-283">283</a></span>
-<span class="normal"><a href="#__codelineno-0-284">284</a></span>
-<span class="normal"><a href="#__codelineno-0-285">285</a></span>
-<span class="normal"><a href="#__codelineno-0-286">286</a></span>
-<span class="normal"><a href="#__codelineno-0-287">287</a></span>
-<span class="normal"><a href="#__codelineno-0-288">288</a></span>
-<span class="normal"><a href="#__codelineno-0-289">289</a></span>
-<span class="normal"><a href="#__codelineno-0-290">290</a></span>
-<span class="normal"><a href="#__codelineno-0-291">291</a></span>
-<span class="normal"><a href="#__codelineno-0-292">292</a></span>
-<span class="normal"><a href="#__codelineno-0-293">293</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-293">293</a></span>
 <span class="normal"><a href="#__codelineno-0-294">294</a></span>
 <span class="normal"><a href="#__codelineno-0-295">295</a></span>
 <span class="normal"><a href="#__codelineno-0-296">296</a></span>
@@ -7456,49 +7574,71 @@ and cyan). For another scale, only the distance rule applies.</p>
 <span class="normal"><a href="#__codelineno-0-310">310</a></span>
 <span class="normal"><a href="#__codelineno-0-311">311</a></span>
 <span class="normal"><a href="#__codelineno-0-312">312</a></span>
-<span class="normal"><a href="#__codelineno-0-313">313</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-271" name="__codelineno-0-271"></a><span class="k">def</span><span class="w"> </span><span class="nf">module_palette</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">heatmap</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">Colormap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<a id="__codelineno-0-272" name="__codelineno-0-272"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Return *n* module colours that stay apart for all readers and from the heatmap colours.</span>
-<a id="__codelineno-0-273" name="__codelineno-0-273"></a>
-<a id="__codelineno-0-274" name="__codelineno-0-274"></a><span class="sd">    The brand purple and magenta come first. Each next colour is the candidate</span>
-<a id="__codelineno-0-275" name="__codelineno-0-275"></a><span class="sd">    farthest from the colours before it: the largest smallest OKLab distance over</span>
-<a id="__codelineno-0-276" name="__codelineno-0-276"></a><span class="sd">    normal vision and the three colour-vision deficiencies (Machado et al., 2009).</span>
-<a id="__codelineno-0-277" name="__codelineno-0-277"></a><span class="sd">    The candidates have OKLCH lightness 0.42 to 0.74 (the light family-group</span>
-<a id="__codelineno-0-278" name="__codelineno-0-278"></a><span class="sd">    colours keep the space above), a distance of at least 14 from every heatmap</span>
-<a id="__codelineno-0-279" name="__codelineno-0-279"></a><span class="sd">    colour and 10 from the greys of the figure, a distance of at least 8 from the</span>
-<a id="__codelineno-0-280" name="__codelineno-0-280"></a><span class="sd">    family-group colours for any reader, and 1.6:1 contrast to white.</span>
-<a id="__codelineno-0-281" name="__codelineno-0-281"></a>
-<a id="__codelineno-0-282" name="__codelineno-0-282"></a><span class="sd">    With the default heatmap scale, the smallest distance for any reader is 9.5</span>
-<a id="__codelineno-0-283" name="__codelineno-0-283"></a><span class="sd">    for up to 8 modules, 9.3 for 10, 7.5 for 12 and 5.9 for 20. Above 12</span>
-<a id="__codelineno-0-284" name="__codelineno-0-284"></a><span class="sd">    modules, colour alone no longer separates the modules, and a warning says so.</span>
-<a id="__codelineno-0-285" name="__codelineno-0-285"></a>
-<a id="__codelineno-0-286" name="__codelineno-0-286"></a><span class="sd">    Parameters</span>
-<a id="__codelineno-0-287" name="__codelineno-0-287"></a><span class="sd">    ----------</span>
-<a id="__codelineno-0-288" name="__codelineno-0-288"></a><span class="sd">    n : int</span>
-<a id="__codelineno-0-289" name="__codelineno-0-289"></a><span class="sd">        The number of colours.</span>
-<a id="__codelineno-0-290" name="__codelineno-0-290"></a><span class="sd">    heatmap : sequence of colours or Colormap, optional</span>
-<a id="__codelineno-0-291" name="__codelineno-0-291"></a><span class="sd">        The heatmap scale. The default is :data:`SEQUENTIAL_COLORS`; the module</span>
-<a id="__codelineno-0-292" name="__codelineno-0-292"></a><span class="sd">        colours then also leave out its hues (OKLCH hue 105 to 225: green, teal</span>
-<a id="__codelineno-0-293" name="__codelineno-0-293"></a><span class="sd">        and cyan). For another scale, only the distance rule applies.</span>
-<a id="__codelineno-0-294" name="__codelineno-0-294"></a>
-<a id="__codelineno-0-295" name="__codelineno-0-295"></a><span class="sd">    Returns</span>
-<a id="__codelineno-0-296" name="__codelineno-0-296"></a><span class="sd">    -------</span>
-<a id="__codelineno-0-297" name="__codelineno-0-297"></a><span class="sd">    colors : list of str</span>
-<a id="__codelineno-0-298" name="__codelineno-0-298"></a><span class="sd">        Hex colours.</span>
-<a id="__codelineno-0-299" name="__codelineno-0-299"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-300" name="__codelineno-0-300"></a>    <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
-<a id="__codelineno-0-301" name="__codelineno-0-301"></a>    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-<a id="__codelineno-0-302" name="__codelineno-0-302"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;n must be 0 or more, got </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-303" name="__codelineno-0-303"></a>    <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">12</span><span class="p">:</span>
-<a id="__codelineno-0-304" name="__codelineno-0-304"></a>        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-<a id="__codelineno-0-305" name="__codelineno-0-305"></a>            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> modules: colour alone no longer separates them. The tree, the module &quot;</span>
-<a id="__codelineno-0-306" name="__codelineno-0-306"></a>            <span class="s2">&quot;strip and the module edges show which features belong together.&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-307" name="__codelineno-0-307"></a>            <span class="ne">UserWarning</span><span class="p">,</span>
-<a id="__codelineno-0-308" name="__codelineno-0-308"></a>            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-309" name="__codelineno-0-309"></a>        <span class="p">)</span>
-<a id="__codelineno-0-310" name="__codelineno-0-310"></a>    <span class="n">heat</span> <span class="o">=</span> <span class="n">_heat_colors</span><span class="p">(</span><span class="n">SEQUENTIAL_COLORS</span> <span class="k">if</span> <span class="n">heatmap</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">heatmap</span><span class="p">)</span>
-<a id="__codelineno-0-311" name="__codelineno-0-311"></a>    <span class="n">default</span> <span class="o">=</span> <span class="n">heat</span> <span class="o">==</span> <span class="n">_heat_colors</span><span class="p">(</span><span class="n">SEQUENTIAL_COLORS</span><span class="p">)</span>
-<a id="__codelineno-0-312" name="__codelineno-0-312"></a>    <span class="n">pool</span><span class="p">,</span> <span class="n">views</span> <span class="o">=</span> <span class="n">_pool</span><span class="p">(</span><span class="n">heat</span><span class="p">,</span> <span class="n">light</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">hue_gap</span><span class="o">=</span><span class="n">default</span><span class="p">)</span>
-<a id="__codelineno-0-313" name="__codelineno-0-313"></a>    <span class="k">return</span> <span class="n">_greedy</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">_BRAND</span><span class="p">,</span> <span class="n">pool</span><span class="p">,</span> <span class="n">views</span><span class="p">)</span>
+<span class="normal"><a href="#__codelineno-0-313">313</a></span>
+<span class="normal"><a href="#__codelineno-0-314">314</a></span>
+<span class="normal"><a href="#__codelineno-0-315">315</a></span>
+<span class="normal"><a href="#__codelineno-0-316">316</a></span>
+<span class="normal"><a href="#__codelineno-0-317">317</a></span>
+<span class="normal"><a href="#__codelineno-0-318">318</a></span>
+<span class="normal"><a href="#__codelineno-0-319">319</a></span>
+<span class="normal"><a href="#__codelineno-0-320">320</a></span>
+<span class="normal"><a href="#__codelineno-0-321">321</a></span>
+<span class="normal"><a href="#__codelineno-0-322">322</a></span>
+<span class="normal"><a href="#__codelineno-0-323">323</a></span>
+<span class="normal"><a href="#__codelineno-0-324">324</a></span>
+<span class="normal"><a href="#__codelineno-0-325">325</a></span>
+<span class="normal"><a href="#__codelineno-0-326">326</a></span>
+<span class="normal"><a href="#__codelineno-0-327">327</a></span>
+<span class="normal"><a href="#__codelineno-0-328">328</a></span>
+<span class="normal"><a href="#__codelineno-0-329">329</a></span>
+<span class="normal"><a href="#__codelineno-0-330">330</a></span>
+<span class="normal"><a href="#__codelineno-0-331">331</a></span>
+<span class="normal"><a href="#__codelineno-0-332">332</a></span>
+<span class="normal"><a href="#__codelineno-0-333">333</a></span>
+<span class="normal"><a href="#__codelineno-0-334">334</a></span>
+<span class="normal"><a href="#__codelineno-0-335">335</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-293" name="__codelineno-0-293"></a><span class="k">def</span><span class="w"> </span><span class="nf">module_palette</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">heatmap</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">Colormap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-0-294" name="__codelineno-0-294"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Return *n* module colours that stay apart for all readers and from the heatmap colours.</span>
+<a id="__codelineno-0-295" name="__codelineno-0-295"></a>
+<a id="__codelineno-0-296" name="__codelineno-0-296"></a><span class="sd">    The brand purple and magenta come first. Each next colour is the candidate</span>
+<a id="__codelineno-0-297" name="__codelineno-0-297"></a><span class="sd">    farthest from the colours before it: the largest smallest OKLab distance over</span>
+<a id="__codelineno-0-298" name="__codelineno-0-298"></a><span class="sd">    normal vision and the three colour-vision deficiencies (Machado et al., 2009).</span>
+<a id="__codelineno-0-299" name="__codelineno-0-299"></a><span class="sd">    The candidates have OKLCH lightness 0.42 to 0.74 (the light family-group</span>
+<a id="__codelineno-0-300" name="__codelineno-0-300"></a><span class="sd">    colours keep the space above), a distance of at least 14 from every heatmap</span>
+<a id="__codelineno-0-301" name="__codelineno-0-301"></a><span class="sd">    colour and 10 from the greys of the figure, a distance of at least 8 from the</span>
+<a id="__codelineno-0-302" name="__codelineno-0-302"></a><span class="sd">    family-group colours for any reader, and 1.6:1 contrast to white.</span>
+<a id="__codelineno-0-303" name="__codelineno-0-303"></a>
+<a id="__codelineno-0-304" name="__codelineno-0-304"></a><span class="sd">    With the default heatmap scale, the smallest distance for any reader is 9.5</span>
+<a id="__codelineno-0-305" name="__codelineno-0-305"></a><span class="sd">    for up to 8 modules, 9.0 for 10, 7.7 for 12 and 5.4 for 20. Above 12</span>
+<a id="__codelineno-0-306" name="__codelineno-0-306"></a><span class="sd">    modules, colour alone no longer separates the modules, and a warning says so.</span>
+<a id="__codelineno-0-307" name="__codelineno-0-307"></a>
+<a id="__codelineno-0-308" name="__codelineno-0-308"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-309" name="__codelineno-0-309"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-310" name="__codelineno-0-310"></a><span class="sd">    n : int</span>
+<a id="__codelineno-0-311" name="__codelineno-0-311"></a><span class="sd">        The number of colours.</span>
+<a id="__codelineno-0-312" name="__codelineno-0-312"></a><span class="sd">    heatmap : sequence of colours or Colormap, optional</span>
+<a id="__codelineno-0-313" name="__codelineno-0-313"></a><span class="sd">        The heatmap scale. The default is :data:`SEQUENTIAL_COLORS`; the module</span>
+<a id="__codelineno-0-314" name="__codelineno-0-314"></a><span class="sd">        colours then also leave out its hues (OKLCH hue 105 to 225: green, teal</span>
+<a id="__codelineno-0-315" name="__codelineno-0-315"></a><span class="sd">        and cyan). For another scale, only the distance rule applies.</span>
+<a id="__codelineno-0-316" name="__codelineno-0-316"></a>
+<a id="__codelineno-0-317" name="__codelineno-0-317"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-318" name="__codelineno-0-318"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-319" name="__codelineno-0-319"></a><span class="sd">    colors : list of str</span>
+<a id="__codelineno-0-320" name="__codelineno-0-320"></a><span class="sd">        Hex colours.</span>
+<a id="__codelineno-0-321" name="__codelineno-0-321"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-322" name="__codelineno-0-322"></a>    <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+<a id="__codelineno-0-323" name="__codelineno-0-323"></a>    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-0-324" name="__codelineno-0-324"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;n must be 0 or more, got </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-325" name="__codelineno-0-325"></a>    <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">12</span><span class="p">:</span>
+<a id="__codelineno-0-326" name="__codelineno-0-326"></a>        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+<a id="__codelineno-0-327" name="__codelineno-0-327"></a>            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> modules: colour alone no longer separates them. The tree, the module &quot;</span>
+<a id="__codelineno-0-328" name="__codelineno-0-328"></a>            <span class="s2">&quot;strip and the module edges show which features belong together.&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-329" name="__codelineno-0-329"></a>            <span class="ne">UserWarning</span><span class="p">,</span>
+<a id="__codelineno-0-330" name="__codelineno-0-330"></a>            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-331" name="__codelineno-0-331"></a>        <span class="p">)</span>
+<a id="__codelineno-0-332" name="__codelineno-0-332"></a>    <span class="n">heat</span> <span class="o">=</span> <span class="n">_heat_colors</span><span class="p">(</span><span class="n">SEQUENTIAL_COLORS</span> <span class="k">if</span> <span class="n">heatmap</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">heatmap</span><span class="p">)</span>
+<a id="__codelineno-0-333" name="__codelineno-0-333"></a>    <span class="n">default</span> <span class="o">=</span> <span class="n">heat</span> <span class="o">==</span> <span class="n">_heat_colors</span><span class="p">(</span><span class="n">SEQUENTIAL_COLORS</span><span class="p">)</span>
+<a id="__codelineno-0-334" name="__codelineno-0-334"></a>    <span class="n">pool</span><span class="p">,</span> <span class="n">views</span> <span class="o">=</span> <span class="n">_pool</span><span class="p">(</span><span class="n">heat</span><span class="p">,</span> <span class="n">light</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">hue_gap</span><span class="o">=</span><span class="n">default</span><span class="p">)</span>
+<a id="__codelineno-0-335" name="__codelineno-0-335"></a>    <span class="k">return</span> <span class="n">_greedy</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">_BRAND</span><span class="p">,</span> <span class="n">pool</span><span class="p">,</span> <span class="n">views</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

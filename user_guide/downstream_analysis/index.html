@@ -861,6 +861,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -1131,6 +1215,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#module-stability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module stability
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1155,6 +1250,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1713,6 +1836,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/feature_models/" class="md-nav__link">
         
   
@@ -2149,6 +2300,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#module-stability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Module stability
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2379,6 +2541,20 @@ R WGCNA colours:</p>
 <a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>    <span class="n">groups</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">groups</span><span class="p">,</span>
 <a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>    <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">,</span>
 <a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="p">)</span>
+</code></pre></div>
+<hr />
+<h2 id="module-stability">Module stability</h2>
+<p><code>compute_module_stability</code> refits a module reducer on subsamples of the patients
+and measures how well each module comes back: the Jaccard index with its best
+match in each draw (Hennig 2007). A mean of 0.75 or more is stable, and 0.5 or
+less means that the module dissolves. Wiwie et al. (2015) found that the
+silhouette alone can choose a poor number of modules when groups overlap, so
+check the modules of any method this way.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">MedoidModuleReducer</span><span class="p">,</span> <span class="n">compute_module_stability</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">tables</span> <span class="o">=</span> <span class="n">compute_module_stability</span><span class="p">(</span><span class="n">MedoidModuleReducer</span><span class="p">(),</span> <span class="n">X</span><span class="p">,</span> <span class="n">n_resamples</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">fraction</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;modules&quot;</span><span class="p">]</span>    <span class="c1"># mean and SD of the Jaccard index, share below 0.5 and above 0.75</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">]</span>   <span class="c1"># share of draws in which each feature stays with most of its module</span>
 </code></pre></div>
 
 

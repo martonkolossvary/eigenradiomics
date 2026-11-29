@@ -856,6 +856,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -976,6 +1060,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user_guide/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1519,6 +1631,34 @@
     
   
     Clinical & Module-Trait
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
   
 
     
@@ -4651,7 +4791,7 @@ effect at FDR &lt; <em>fdr_alpha</em> (HC3) are filled.</p>
 <a id="__codelineno-0-432" name="__codelineno-0-432"></a>                <span class="n">marker</span><span class="o">=</span><span class="n">marker</span><span class="p">,</span>
 <a id="__codelineno-0-433" name="__codelineno-0-433"></a>                <span class="n">s</span><span class="o">=</span><span class="mi">14</span><span class="p">,</span>
 <a id="__codelineno-0-434" name="__codelineno-0-434"></a>                <span class="n">facecolor</span><span class="o">=</span><span class="n">colour</span><span class="p">,</span>
-<a id="__codelineno-0-435" name="__codelineno-0-435"></a>                <span class="n">edgecolor</span><span class="o">=</span><span class="n">_EDGE</span><span class="p">,</span>
+<a id="__codelineno-0-435" name="__codelineno-0-435"></a>                <span class="n">edgecolor</span><span class="o">=</span><span class="n">outline_color</span><span class="p">(</span><span class="n">colour</span><span class="p">),</span>
 <a id="__codelineno-0-436" name="__codelineno-0-436"></a>                <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
 <a id="__codelineno-0-437" name="__codelineno-0-437"></a>                <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
 <a id="__codelineno-0-438" name="__codelineno-0-438"></a>            <span class="p">)</span>
@@ -4683,7 +4823,7 @@ effect at FDR &lt; <em>fdr_alpha</em> (HC3) are filled.</p>
 <a id="__codelineno-0-464" name="__codelineno-0-464"></a>                <span class="n">marker</span><span class="o">=</span><span class="n">marker</span><span class="p">,</span>
 <a id="__codelineno-0-465" name="__codelineno-0-465"></a>                <span class="n">s</span><span class="o">=</span><span class="mi">14</span><span class="p">,</span>
 <a id="__codelineno-0-466" name="__codelineno-0-466"></a>                <span class="n">facecolor</span><span class="o">=</span><span class="n">colour</span><span class="p">,</span>
-<a id="__codelineno-0-467" name="__codelineno-0-467"></a>                <span class="n">edgecolor</span><span class="o">=</span><span class="n">_EDGE</span><span class="p">,</span>
+<a id="__codelineno-0-467" name="__codelineno-0-467"></a>                <span class="n">edgecolor</span><span class="o">=</span><span class="n">outline_color</span><span class="p">(</span><span class="n">colour</span><span class="p">),</span>
 <a id="__codelineno-0-468" name="__codelineno-0-468"></a>                <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
 <a id="__codelineno-0-469" name="__codelineno-0-469"></a>            <span class="p">)</span>
 <a id="__codelineno-0-470" name="__codelineno-0-470"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
@@ -4726,7 +4866,7 @@ effect at FDR &lt; <em>fdr_alpha</em> (HC3) are filled.</p>
 <a id="__codelineno-0-507" name="__codelineno-0-507"></a>            <span class="n">marker</span><span class="o">=</span><span class="n">_FEATURE_MARKERS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="s2">&quot;o&quot;</span><span class="p">),</span>
 <a id="__codelineno-0-508" name="__codelineno-0-508"></a>            <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-509" name="__codelineno-0-509"></a>            <span class="n">markerfacecolor</span><span class="o">=</span><span class="n">family_color</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;#4D4D4D&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-510" name="__codelineno-0-510"></a>            <span class="n">markeredgecolor</span><span class="o">=</span><span class="n">_EDGE</span><span class="p">,</span>
+<a id="__codelineno-0-510" name="__codelineno-0-510"></a>            <span class="n">markeredgecolor</span><span class="o">=</span><span class="n">outline_color</span><span class="p">(</span><span class="n">family_color</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;#4D4D4D&quot;</span><span class="p">),</span>
 <a id="__codelineno-0-511" name="__codelineno-0-511"></a>            <span class="n">label</span><span class="o">=</span><span class="n">g</span><span class="p">,</span>
 <a id="__codelineno-0-512" name="__codelineno-0-512"></a>        <span class="p">)</span>
 <a id="__codelineno-0-513" name="__codelineno-0-513"></a>        <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span>

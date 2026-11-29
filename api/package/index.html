@@ -856,6 +856,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -976,6 +1060,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user_guide/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1597,6 +1709,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../feature_models/" class="md-nav__link">
         
   
@@ -1972,7 +2112,7 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Dimensionality reduction</td>
-<td><code>BaseReducer</code>, <code>BaseModuleReducer</code>, <code>WGCNAReducer</code>, <code>HierarchicalModuleReducer</code>, <code>MedoidModuleReducer</code>, <code>PCAReducer</code>, <code>SparsePCAReducer</code>, <code>ReductionArtifacts</code>, <code>PairedReductionResult</code></td>
+<td><code>BaseReducer</code>, <code>BaseModuleReducer</code>, <code>WGCNAReducer</code>, <code>HierarchicalModuleReducer</code>, <code>MedoidModuleReducer</code>, <code>AffinityModuleReducer</code>, <code>DensityPeakModuleReducer</code>, <code>PCAReducer</code>, <code>SparsePCAReducer</code>, <code>ReductionArtifacts</code>, <code>PairedReductionResult</code></td>
 <td><a href="../reducers/">Reducers</a></td>
 </tr>
 <tr>
@@ -1982,8 +2122,13 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Downstream stats</td>
-<td><code>compute_clinical_correlations</code>, <code>compute_module_trait_associations</code>, <code>compute_group_enrichment</code>, <code>identify_hub_features</code>, <code>effective_number_of_features</code>, <code>encode_clinical_series</code></td>
+<td><code>compute_clinical_correlations</code>, <code>compute_module_trait_associations</code>, <code>compute_group_enrichment</code>, <code>identify_hub_features</code>, <code>effective_number_of_features</code>, <code>encode_clinical_series</code>, <code>compute_module_stability</code></td>
 <td><a href="../clinical/">Clinical &amp; Module-Trait</a></td>
+</tr>
+<tr>
+<td>Patient subtypes</td>
+<td><code>SubtypeClusterer</code>, <code>describe_subtypes</code>, <code>subtype_batch_association</code></td>
+<td><a href="../subtypes/">Patient Subtypes</a></td>
 </tr>
 <tr>
 <td>Feature models</td>

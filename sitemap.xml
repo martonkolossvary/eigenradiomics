@@ -65,11 +65,23 @@
          <lastmod>2026-11-29</lastmod>
     </url>
     <url>
+         <loc>https://martonkolossvary.github.io/eigenradiomics/api/subtypes/</loc>
+         <lastmod>2026-11-29</lastmod>
+    </url>
+    <url>
          <loc>https://martonkolossvary.github.io/eigenradiomics/api/utils/</loc>
          <lastmod>2026-11-29</lastmod>
     </url>
     <url>
          <loc>https://martonkolossvary.github.io/eigenradiomics/reducers/</loc>
+         <lastmod>2026-11-29</lastmod>
+    </url>
+    <url>
+         <loc>https://martonkolossvary.github.io/eigenradiomics/reducers/affinity/</loc>
+         <lastmod>2026-11-29</lastmod>
+    </url>
+    <url>
+         <loc>https://martonkolossvary.github.io/eigenradiomics/reducers/density_peaks/</loc>
          <lastmod>2026-11-29</lastmod>
     </url>
     <url>
@@ -82,6 +94,10 @@
     </url>
     <url>
          <loc>https://martonkolossvary.github.io/eigenradiomics/reducers/pca/</loc>
+         <lastmod>2026-11-29</lastmod>
+    </url>
+    <url>
+         <loc>https://martonkolossvary.github.io/eigenradiomics/reducers/transitivity/</loc>
          <lastmod>2026-11-29</lastmod>
     </url>
     <url>
@@ -154,6 +170,10 @@
     </url>
     <url>
          <loc>https://martonkolossvary.github.io/eigenradiomics/user_guide/scalability/</loc>
+         <lastmod>2026-11-29</lastmod>
+    </url>
+    <url>
+         <loc>https://martonkolossvary.github.io/eigenradiomics/user_guide/subtypes/</loc>
          <lastmod>2026-11-29</lastmod>
     </url>
     <url>

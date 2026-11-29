@@ -856,6 +856,90 @@
   
   
     <li class="md-nav__item">
+      <a href="affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="pca/" class="md-nav__link">
         
   
@@ -976,6 +1060,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user_guide/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1658,6 +1770,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/feature_models/" class="md-nav__link">
         
   
@@ -2205,6 +2345,21 @@
 <td style="text-align: left;"><a href="medoid/"><code>MedoidModuleReducer</code></a></td>
 <td style="text-align: left;">Inductive</td>
 <td style="text-align: left;">Feature modules from partitioning around medoids (PAM), with a silhouette search for the number of modules.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="affinity/"><code>AffinityModuleReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Feature modules from affinity propagation (AP), with a silhouette search for the preference.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="density_peaks/"><code>DensityPeakModuleReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Feature modules from clustering by density peaks (CDP), with a decision graph and a silhouette search.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="transitivity/"><code>TransitivityModuleReducer</code></a></td>
+<td style="text-align: left;">Inductive (experimental)</td>
+<td style="text-align: left;">Feature modules from transitivity clustering (TC): exact cluster editing for small components, a local search for large ones.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="pca/"><code>PCAReducer</code></a></td>

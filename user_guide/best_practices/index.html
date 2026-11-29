@@ -856,6 +856,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/affinity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with affinity propagation (AP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/density_peaks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with density peaks (CDP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/transitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with transitivity clustering (TC, experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/pca/" class="md-nav__link">
         
   
@@ -976,6 +1060,34 @@
     
   
     Feature–outcome models &amp; volcano
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find patient subtypes
   
 
     
@@ -1663,6 +1775,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/subtypes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Patient Subtypes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/feature_models/" class="md-nav__link">
         
   
@@ -2120,7 +2260,7 @@ common source of trouble.</p>
 </ul>
 <h2 id="figures">Figures</h2>
 <ul>
-<li>In the clustered heatmap, the sequential scale (<code>|r|</code>) rises in lightness in even steps, and the two arms of the diverging scale (<code>r</code>) have the same lightness at each step. The module colours come from <code>module_palette</code>, which keeps them apart for normal vision and the three colour-vision deficiencies; above 12 modules, colour alone no longer separates them, and the tree and the module strip carry the identity. Family groups and IBSI families get the same three colours in every figure (Intensity orchid, Shape or Morphology chartreuse, Texture mint; a family takes the colour of its group), and filled points get a dark outline, so that the pale colours show. Other categories of volcano points use the package's eight-colour <code>EIGEN_VIBRANT</code> palette, which is not a published colourblind-safe set; beyond <strong>eight</strong> levels it changes to <code>tab20</code>, which is <strong>not</strong> safe. Pass explicit colours (for example, the Okabe-Ito colours) when that matters. See the <a href="../clustered_heatmap/#colours">Clustered Heatmap</a> guide.</li>
+<li>In the clustered heatmap, the sequential scale (<code>|r|</code>) rises in lightness in even steps, and the two arms of the diverging scale (<code>r</code>) have the same lightness at each step. The module colours come from <code>module_palette</code>, which keeps them apart for normal vision and the three colour-vision deficiencies; above 12 modules, colour alone no longer separates them, and the tree and the module strip carry the identity. Family groups and IBSI families get the same three colours in every figure (Intensity orchid, Shape or Morphology chartreuse, Texture mint; a family takes the colour of its group), and a filled point gets an outline in a deeper shade of its own colour, so that it shows on white and on dark backgrounds. Other categories of volcano points use the package's eight-colour <code>EIGEN_VIBRANT</code> palette, which is not a published colourblind-safe set; beyond <strong>eight</strong> levels it changes to <code>tab20</code>, which is <strong>not</strong> safe. Pass explicit colours (for example, the Okabe-Ito colours) when that matters. See the <a href="../clustered_heatmap/#colours">Clustered Heatmap</a> guide.</li>
 </ul>
 <h2 id="performance">Performance</h2>
 <ul>

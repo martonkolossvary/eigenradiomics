@@ -400,7 +400,7 @@ class FeatureAssociationResult:
         """
         from dataclasses import replace
 
-        from eigenradiomics._excel import write_styled_workbook
+        from eigenradiomics._excel import write_workbook
 
         table = self.table
         if tiers is not None:
@@ -437,7 +437,7 @@ class FeatureAssociationResult:
             if name.lower() in ("associations", "top_hits"):
                 raise ValueError(f"the extra sheet {name!r} has the name of a result sheet.")
             sheets[name] = frame
-        write_styled_workbook(sheets, path, _association_number_format)
+        write_workbook(sheets, path)
 
 
 def _fit_ols_hc3(y: NDArray, design: NDArray, feature_idx: int) -> dict[str, Any]:
@@ -1372,12 +1372,6 @@ def _value_column(table: pd.DataFrame, value: str) -> pd.Series:
         "coef, effect, "
         f"statistic, ci_low, ci_high; got {value!r}."
     )
-
-
-def _association_number_format(col_name: str, val: float) -> str | None:
-    if "p_value" in col_name or "p_fdr" in col_name:
-        return "0.00E+00" if val < 1e-4 else "0.0000"
-    return "0.000"
 
 
 def _flag_columns(table: pd.DataFrame, alpha: float) -> pd.DataFrame:

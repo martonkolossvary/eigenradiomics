@@ -1464,7 +1464,9 @@ def plot_module_trait_heatmap(
     cell with an FDR below *alpha*, and its text is bold; the box and the text
     are white on a dark cell and black on a light cell, so they show on every
     cell. The cells are square, and a new figure takes its size from the
-    number of modules and variables.
+    number of modules and variables. For the module-module correlations and
+    several blocks of variables in one figure, use
+    :func:`~eigenradiomics.plot_score_correlations`.
 
     Parameters
     ----------

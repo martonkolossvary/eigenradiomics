@@ -1,3 +1,4 @@
+from eigenradiomics._excel import write_workbook
 from eigenradiomics._version import __version__
 from eigenradiomics.analysis import (
     compare_components,
@@ -127,6 +128,10 @@ from eigenradiomics.reproducibility import (
     plot_reproducibility_histograms,
     write_reproducibility_excel,
 )
+from eigenradiomics.score_correlations import (
+    compute_score_correlations,
+    plot_score_correlations,
+)
 from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
@@ -206,6 +211,9 @@ __all__ = [
     "rename_modules",
     "plot_hub_significance",
     "plot_module_hubs",
+    "compute_score_correlations",
+    "plot_score_correlations",
+    "write_workbook",
     "plot_eigengene_profiles",
     "plot_batch_distributions",
     "plot_reproducibility_synteny",

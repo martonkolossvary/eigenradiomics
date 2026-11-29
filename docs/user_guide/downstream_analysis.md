@@ -84,6 +84,36 @@ from eigenradiomics import plot_module_trait_heatmap
 fig = plot_module_trait_heatmap(mtr, alpha=0.05, title="Module-trait relationships")
 ```
 
+`compute_score_correlations` and `plot_score_correlations` put the scores of
+any reducer (module eigenfeatures, PCA components, factor scores) into one
+table and one figure: the correlations of the scores with each other (the
+eigengene network) and with blocks of variables (the module-trait
+relationships). Above the diagonal of the score block stand the correlations
+at baseline, below it those of the score changes; the diagonal gives the colour
+of each score and its number of features. Each block has its own
+Benjamini-Hochberg FDR (the two halves of the score block are two blocks), and
+each correlation uses the pairwise complete cases:
+
+```python
+from eigenradiomics import (compute_score_correlations, plot_score_correlations,
+                            write_workbook)
+
+table = compute_score_correlations(
+    scores,                                # samples x scores at baseline
+    clinical[["age", "female", "bmi", "plaque_volume", "volume_change"]],
+    change_scores=followup_scores - scores,
+    change_variables=clinical[["volume_change"]],
+    groups={"Clinical": ["age", "female", "bmi"], "Volumes": ["plaque_volume"],
+            "Change": ["volume_change"]},
+)
+fig = plot_score_correlations(table, sizes=labels.value_counts(), score_title="Module scores")
+write_workbook({"Score correlations": table}, "score_correlations.xlsx")
+```
+
+The default `mark="fade"` writes the values with an FDR of `alpha` or more in
+grey; `mark="box"` boxes the significant cells, as the module-trait heatmap
+does. `order="cluster"` orders the scores by the tree of their correlations.
+
 ---
 
 ## Feature Hubness and Module Membership

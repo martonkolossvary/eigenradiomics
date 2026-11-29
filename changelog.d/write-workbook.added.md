@@ -1,0 +1,1 @@
+`write_workbook(sheets, path)`: write tables to a styled workbook, as `FeatureAssociationResult.to_excel` does, which now uses it. p-value columns (`p`, `p_*`, or with `p_value` or `p_fdr` in the name) show 4 decimals (scientific below 1e-4), and count columns (`n`, `n_*`) now show whole numbers instead of 3 decimals.

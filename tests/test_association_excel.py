@@ -13,8 +13,7 @@ from eigenradiomics import (
     compute_exposure_effects,
     compute_feature_associations,
 )
-from eigenradiomics._excel import write_styled_workbook
-from eigenradiomics.feature_models import _association_number_format
+from eigenradiomics._excel import _number_format, write_styled_workbook
 
 TIERS = ["Univariable", "Adjusted"]  # not in alphabetical order
 NAN = np.nan
@@ -74,7 +73,7 @@ def test_the_default_workbook_stays_the_same(tmp_path):
     new, old = tmp_path / "new.xlsx", tmp_path / "old.xlsx"
     result.to_excel(new)
     sheets = {"associations": result.table, "top_hits": result.top_hits(per_panel=50)}
-    write_styled_workbook(sheets, old, _association_number_format)  # the former to_excel
+    write_styled_workbook(sheets, old, _number_format)  # to_excel by hand
 
     def cells(path):
         workbook = openpyxl.load_workbook(path)

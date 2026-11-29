@@ -8,6 +8,10 @@ See the [Clustered Heatmap guide](../user_guide/clustered_heatmap.md#right-corre
 
 ::: eigenradiomics.clinical.compute_module_trait_associations
 
+::: eigenradiomics.score_correlations.compute_score_correlations
+
+::: eigenradiomics.score_correlations.plot_score_correlations
+
 ::: eigenradiomics.clinical.encode_clinical_series
 
 ## Module & Over-Representation Analysis (ORA)

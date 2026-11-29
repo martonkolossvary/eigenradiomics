@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import openpyxl
@@ -15,6 +16,44 @@ from openpyxl.utils import get_column_letter
 # (or None to leave the cell's format unchanged).  Only invoked for finite
 # numeric cells.
 NumberFormat = Callable[[str, float], "str | None"]
+
+
+def _number_format(column: Any, value: float) -> str | None:
+    """The display format of a number in a workbook.
+
+    p-values (a column named ``p``, starting with ``p_``, or with ``p_value`` or
+    ``p_fdr`` in its name) show 4 decimals, or scientific notation below 1e-4;
+    counts (a column named ``n`` or starting with ``n_``) show whole numbers;
+    other numbers show 3 decimals.
+    """
+    name = str(column)
+    if name == "p" or name.startswith("p_") or "p_value" in name or "p_fdr" in name:
+        return "0.00E+00" if value < 1e-4 else "0.0000"
+    if name == "n" or name.startswith("n_"):
+        return "0"
+    return "0.000"
+
+
+def write_workbook(sheets: Mapping[str, pd.DataFrame], path: str | Path) -> None:
+    """Write tables to a styled Excel workbook, one sheet for each table.
+
+    Each sheet gets a dark header row that stays in view, filters, thin borders
+    and column widths that fit the content, as
+    :meth:`~eigenradiomics.FeatureAssociationResult.to_excel` does. p-values (a
+    column named ``p``, starting with ``p_``, or with ``p_value`` or ``p_fdr``
+    in its name) show 4 decimals, or scientific notation below 1e-4; counts (a
+    column named ``n`` or starting with ``n_``) show whole numbers; other
+    numbers show 3 decimals. True and False stay TRUE and FALSE, and a missing
+    value (NaN or ``pd.NA``) gives an empty cell.
+
+    Parameters
+    ----------
+    sheets : mapping of str to DataFrame
+        The sheet name and the table of each sheet, in this order.
+    path : str or Path
+        The ``.xlsx`` file.
+    """
+    write_styled_workbook(sheets, path, _number_format)
 
 
 def write_styled_workbook(

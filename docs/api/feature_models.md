@@ -9,6 +9,8 @@ Per-feature outcome association models and volcano plots. See the
 
 ::: eigenradiomics.feature_models.FeatureAssociationResult
 
+::: eigenradiomics._excel.write_workbook
+
 ::: eigenradiomics.feature_models.plot_volcano
 
 ::: eigenradiomics.feature_models.plot_forest

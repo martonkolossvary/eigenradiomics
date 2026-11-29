@@ -1,10 +1,12 @@
 from eigenradiomics._version import __version__
 from eigenradiomics.analysis import (
+    compare_modules,
     compute_group_enrichment,
     compute_module_membership,
     compute_module_stability,
     effective_number_of_features,
     identify_hub_features,
+    spurious_correlation_level,
 )
 from eigenradiomics.artifacts import PairedReductionResult, ReductionArtifacts
 from eigenradiomics.batch_effects import (
@@ -112,6 +114,7 @@ from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
+    subtype_null_test,
 )
 
 __all__ = [
@@ -158,6 +161,7 @@ __all__ = [
     "SubtypeClusterer",
     "describe_subtypes",
     "subtype_batch_association",
+    "subtype_null_test",
     "plot_reproducibility_histograms",
     "write_reproducibility_excel",
     "plot_reproducibility",
@@ -204,6 +208,8 @@ __all__ = [
     "LinearityResult",
     "compute_module_membership",
     "compute_module_stability",
+    "compare_modules",
+    "spurious_correlation_level",
     "effective_number_of_features",
     "identify_hub_features",
     "compute_group_enrichment",

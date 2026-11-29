@@ -13,8 +13,8 @@ docstrings live on the per-area API pages linked in each row.
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
 | Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `AffinityModuleReducer`, `DensityPeakModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `module_palette`, `module_color_map`, `rename_modules` | [Plotting](plotting.md) |
-| Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability` | [Clinical & Module-Trait](clinical.md) |
-| Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association` | [Patient Subtypes](subtypes.md) |
+| Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability`, `spurious_correlation_level`, `compare_modules` | [Clinical & Module-Trait](clinical.md) |
+| Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test` | [Patient Subtypes](subtypes.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
 | Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement` | [Comparison](comparison.md) |
 | Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |

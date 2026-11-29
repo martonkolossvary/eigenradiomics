@@ -149,6 +149,10 @@ eigengene loadings always use the data that the reducer gets.
 - **Missing values.** With `missing_strategy="pairwise"`, each feature pair
   uses the rows where both features have a value, as R
   `use = "pairwise.complete.obs"`.
+- **Check the choice.** Fit two measures and compare the modules with
+  [`compare_modules`](../user_guide/downstream_analysis.md#compare-two-module-solutions).
+  [`spurious_correlation_level`](../user_guide/downstream_analysis.md#chance-correlations)
+  gives the r that chance reaches for your patients and features.
 
 Not available, and why:
 

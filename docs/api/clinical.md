@@ -18,4 +18,8 @@ See the [Clustered Heatmap guide](../user_guide/clustered_heatmap.md#right-corre
 
 ::: eigenradiomics.analysis.compute_module_stability
 
+::: eigenradiomics.analysis.spurious_correlation_level
+
+::: eigenradiomics.analysis.compare_modules
+
 ::: eigenradiomics.analysis.effective_number_of_features

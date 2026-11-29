@@ -5,6 +5,8 @@
 * :func:`describe_subtypes` tests each feature for a difference between the clusters.
 * :func:`subtype_batch_association` tests whether the clusters follow the batch,
   for example the scanner.
+* :func:`subtype_null_test` tests whether the clusters are stronger than in data
+  without subtypes.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from scipy.spatial.distance import cdist
 from sklearn.base import BaseEstimator, ClusterMixin, TransformerMixin
 from sklearn.cluster import KMeans
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.metrics import silhouette_samples
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from eigenradiomics._stats import _fdr_correct, kruskal_effect
@@ -98,6 +101,11 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         For ``n_clusters="auto"``: one row for each k, with the number of groups,
         the mean silhouette, the fit details and the chosen k. None for a fixed
         ``n_clusters``.
+    silhouette_samples_ : ndarray of shape (n_samples,) or None
+        The silhouette width of each training row in its cluster (Rousseeuw
+        1987), by the distance of the fit. A row at or below 0 is as close to
+        another cluster as to its own, so it sits between subtypes. None with
+        one cluster, or with one cluster for each row.
     mean_ : ndarray of shape (n_features,)
         The training mean of each column. Zeros when ``standardize=False``.
     scale_ : ndarray of shape (n_features,)
@@ -265,6 +273,15 @@ class SubtypeClusterer(ClusterMixin, TransformerMixin, BaseEstimator):
         self.n_clusters_ = len(centers)
         self.selection_table_ = table
         self.labels_ = np.argmin(self._center_distances(X_arr), axis=1)
+        self.silhouette_samples_: NDArray[np.float64] | None = None
+        if 2 <= len(np.unique(self.labels_)) <= n_samples - 1:
+            # Without a distance matrix (k-means, fixed k), scikit-learn computes the
+            # Euclidean distances in chunks.
+            self.silhouette_samples_ = (
+                silhouette_samples(D, self.labels_, metric="precomputed")
+                if D.size
+                else silhouette_samples(Z, self.labels_)
+            )
         return self
 
     def transform(self, X: NDArray | pd.DataFrame) -> NDArray[np.float64]:
@@ -448,3 +465,92 @@ def subtype_batch_association(labels: Any, batch: Any) -> tuple[dict[str, float]
         "n_samples": n,
     }
     return result, table
+
+
+def subtype_null_test(
+    clusterer: SubtypeClusterer,
+    X: NDArray | pd.DataFrame,
+    *,
+    n_references: int = 99,
+    random_state: int | None = 42,
+    n_jobs: int | None = None,
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Test whether the subtypes are stronger than in data without subtypes.
+
+    A silhouette search always finds 2 or more clusters, also in noise, and
+    spurious clusters are a main risk of class discovery (Clarke et al. 2008).
+    The reference data have no subtypes: data sets of the same size from one
+    multivariate normal distribution with the mean and the covariance of X, as
+    in SigClust (Liu et al. 2008).
+
+    1. Fit a clone of *clusterer* on X. The statistic is the mean silhouette of
+       its clusters (with ``n_clusters="auto"``, the highest of the search).
+    2. Fit a clone on each reference data set in the same way, so that the
+       search for k is part of the reference.
+    3. The p-value is (1 + the number of reference silhouettes at or above the
+       observed silhouette) / (n_references + 1).
+
+    A strongly skewed score can also beat the normal reference, so check the
+    subtypes with :func:`describe_subtypes` and over subsamples as well.
+
+    Parameters
+    ----------
+    clusterer : SubtypeClusterer
+        A clusterer (fitted or not); only its parameters are used. It must find
+        2 or more clusters.
+    X : array-like of shape (n_samples, n_features)
+        The latent scores of the fit.
+    n_references : int, default=99
+        The number of reference data sets.
+    random_state : int, optional, default=42
+        The seed of the reference data.
+    n_jobs : int, optional
+        Parallel fits (threads).
+
+    Returns
+    -------
+    result : dict
+        ``silhouette`` (the observed mean silhouette), ``n_clusters`` (the
+        observed k), ``p_value``, ``reference_95`` (the 95% quantile of the
+        reference silhouettes) and ``n_references``.
+    references : DataFrame
+        One row for each reference data set: ``reference``, ``n_clusters`` and
+        ``silhouette``.
+    """
+    from joblib import Parallel, delayed
+    from sklearn.base import clone
+
+    if isinstance(n_references, bool) or not _is_integer(n_references) or n_references < 1:
+        raise ValueError(f"n_references must be a positive integer; got {n_references!r}.")
+
+    def fit(data: NDArray | pd.DataFrame) -> tuple[int, float]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model = clone(clusterer).fit(data)
+        if model.silhouette_samples_ is None:
+            raise ValueError(
+                "subtype_null_test needs a clusterer that finds 2 or more clusters; "
+                f"got n_clusters_ = {model.n_clusters_}."
+            )
+        return int(model.n_clusters_), float(np.mean(model.silhouette_samples_))
+
+    k, silhouette = fit(X)
+    values = np.asarray(X, dtype=float)
+    mean = values.mean(axis=0)
+    covariance = np.atleast_2d(np.cov(values, rowvar=False))
+    rng = np.random.default_rng(random_state)
+    data_sets = [
+        rng.multivariate_normal(mean, covariance, size=len(values)) for _ in range(n_references)
+    ]
+    fits = Parallel(n_jobs=n_jobs, prefer="threads")(delayed(fit)(data) for data in data_sets)
+    references = pd.DataFrame(fits, columns=["n_clusters", "silhouette"])
+    references.insert(0, "reference", np.arange(1, n_references + 1))
+    exceed = int((references["silhouette"] >= silhouette).sum())
+    result = {
+        "silhouette": silhouette,
+        "n_clusters": k,
+        "p_value": (exceed + 1) / (n_references + 1),
+        "reference_95": float(references["silhouette"].quantile(0.95)),
+        "n_references": n_references,
+    }
+    return result, references

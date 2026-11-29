@@ -1,4 +1,5 @@
-"""Tests of SubtypeClusterer, describe_subtypes and subtype_batch_association.
+"""Tests of SubtypeClusterer, describe_subtypes, subtype_batch_association and
+subtype_null_test.
 
 All data are synthetic. The parity tests compare with R 4.5.2 and cluster 2.1.8.3,
 ``pam(diss = TRUE)`` and ``silhouette()``, on the stored patient matrix in
@@ -16,7 +17,7 @@ from scipy import stats
 from scipy.spatial.distance import cdist
 from sklearn.cluster import KMeans
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_samples, silhouette_score
 from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from eigenradiomics import subtypes
@@ -25,6 +26,7 @@ from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
+    subtype_null_test,
 )
 from tests.module_cases import R_REFERENCE, reference_features, same_partition
 
@@ -526,3 +528,94 @@ def test_a_batch_series_aligns_to_a_labels_series() -> None:
 def test_subtype_batch_association_errors(labels: object, batch: object, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         subtype_batch_association(labels, batch)
+
+
+# ---------------------------------------------------------------------------
+# The silhouette of each patient and the null test
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("k", range(2, 7))
+def test_patient_silhouettes_equal_r_on_the_patient_matrix(k: int) -> None:
+    """silhouette_samples_ equals R silhouette()[, "sil_width"] of the R pam fit."""
+    X = reference_features("patients_a")
+    entry = R_REFERENCE["patients"]["patients_a"]["pam"]["original"][str(k)]
+    model = SubtypeClusterer(n_clusters=k, standardize=False).fit(X)
+    np.testing.assert_allclose(model.silhouette_samples_, entry["silhouette_widths"], atol=1e-10)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"n_clusters_range": (2, 5)},
+        {"method": "kmeans", "n_clusters": 3, "random_state": 0},
+        {"metric": "correlation", "n_clusters": 3},
+    ],
+)
+def test_patient_silhouettes_use_the_distance_of_the_fit(params: dict) -> None:
+    X, _, _ = _patients(seed=30)
+    model = SubtypeClusterer(**params).fit(X)
+    metric = params.get("metric", "euclidean")
+    expected = silhouette_samples(_z_scores(X, X), model.labels_, metric=metric)
+    np.testing.assert_allclose(model.silhouette_samples_, expected, atol=1e-12)
+    if model.selection_table_ is not None:
+        table = model.selection_table_
+        chosen = table.loc[table["chosen"], "silhouette"].iloc[0]
+        assert model.silhouette_samples_.mean() == pytest.approx(chosen)
+
+
+def test_a_patient_between_two_subtypes_has_a_silhouette_near_zero() -> None:
+    rng = np.random.default_rng(31)
+    middle = [[0.0, 0.0]]
+    X = np.vstack([rng.normal(-5, 0.5, (20, 2)), rng.normal(5, 0.5, (20, 2)), middle])
+    model = SubtypeClusterer(n_clusters=2, standardize=False).fit(X)
+    assert abs(model.silhouette_samples_[-1]) < 0.1
+    assert (model.silhouette_samples_[:-1] > 0.8).all()
+
+
+def test_one_cluster_has_no_patient_silhouettes() -> None:
+    X, _, _ = _patients(seed=32)
+    assert SubtypeClusterer(n_clusters=1).fit(X).silhouette_samples_ is None
+
+
+def test_the_null_test_finds_clear_subtypes() -> None:
+    X, _, _ = _patients(seed=33, separation=8.0)
+    result, references = subtype_null_test(SubtypeClusterer(), X, n_references=19)
+    assert result["n_clusters"] == 3
+    assert result["p_value"] == pytest.approx(1 / 20)
+    assert (references["silhouette"] < result["silhouette"]).all()
+    assert list(references.columns) == ["reference", "n_clusters", "silhouette"]
+    assert references["reference"].tolist() == list(range(1, 20))
+    assert result["reference_95"] == pytest.approx(references["silhouette"].quantile(0.95))
+    assert result["n_references"] == 19
+
+
+def test_subtypes_in_one_gaussian_cloud_do_not_beat_the_reference() -> None:
+    """The silhouette search still finds clusters in one cloud, but not more than chance."""
+    rng = np.random.default_rng(34)
+    X = rng.multivariate_normal(np.zeros(4), np.eye(4) + 0.4, size=90)
+    result, _ = subtype_null_test(SubtypeClusterer(), X, n_references=19)
+    assert result["n_clusters"] >= 2
+    assert result["p_value"] > 0.2
+
+
+def test_the_null_test_is_reproducible_and_takes_a_dataframe() -> None:
+    X, _, _ = _patients(seed=35)
+    frame = pd.DataFrame(X, columns=list("abcd"))
+    first = subtype_null_test(SubtypeClusterer(n_clusters=3), frame, n_references=5)
+    second = subtype_null_test(SubtypeClusterer(n_clusters=3), X, n_references=5, n_jobs=2)
+    assert first[0] == second[0]
+    pd.testing.assert_frame_equal(first[1], second[1])
+
+
+@pytest.mark.parametrize("n_references", [0, 2.5, True])
+def test_null_test_needs_a_positive_number_of_references(n_references: object) -> None:
+    X, _, _ = _patients(seed=36)
+    with pytest.raises(ValueError, match="n_references must be a positive integer"):
+        subtype_null_test(SubtypeClusterer(), X, n_references=n_references)
+
+
+def test_the_null_test_needs_two_or_more_clusters() -> None:
+    X, _, _ = _patients(seed=37)
+    with pytest.raises(ValueError, match="2 or more clusters"):
+        subtype_null_test(SubtypeClusterer(n_clusters=1), X, n_references=3)

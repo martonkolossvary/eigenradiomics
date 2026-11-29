@@ -632,3 +632,170 @@ def compute_module_stability(
     )
     features = pd.DataFrame(feature_rows, columns=["feature", "module", "share_together"])
     return {"modules": modules, "features": features}
+
+
+def spurious_correlation_level(
+    X: pd.DataFrame | NDArray,
+    *,
+    correlation_method: str = "spearman",
+    n_permutations: int = 100,
+    quantiles: Sequence[float] = (0.5, 0.95, 0.99),
+    random_state: int | None = 42,
+) -> pd.DataFrame:
+    """How high abs(r) can be by chance, for these patients and features.
+
+    High-dimensional data hold many spurious correlations (Clarke et al. 2008).
+    Each permutation shuffles each feature on its own: the values of each
+    feature stay, but no feature is linked to another. The function then
+    computes abs(r) of all feature pairs, as the module reducers do.
+
+    Parameters
+    ----------
+    X : DataFrame or array of shape (n_samples, n_features)
+        The data, with at least 3 rows and 2 features. A pair with missing
+        values uses the rows where both features have a value.
+    correlation_method : str, default="spearman"
+        A correlation of the module reducers: "spearman", "pearson",
+        "kendall", "bicor" or "gaussian_rank".
+    n_permutations : int, default=100
+        The number of shuffled data sets.
+    quantiles : sequence of float, default=(0.5, 0.95, 0.99)
+        The quantiles to report, each in (0, 1).
+    random_state : int, optional, default=42
+        The seed of the shuffles.
+
+    Returns
+    -------
+    levels : DataFrame
+        One row for each quantile: ``quantile``; ``pair``, the quantile of
+        abs(r) over the pairs of a shuffled data set (the mean over the
+        permutations); and ``largest``, the quantile of the largest abs(r) of
+        a shuffled data set. A module rule below ``largest`` can join features
+        that have no link. For ``similarity="signed"``, the matching
+        similarity is (1 + r) / 2.
+    """
+    from eigenradiomics.reducers._modules import CORRELATION_METHODS, _feature_correlation
+
+    if correlation_method not in CORRELATION_METHODS:
+        raise ValueError(
+            f"correlation_method must be one of {list(CORRELATION_METHODS)}, "
+            f"got {correlation_method!r}."
+        )
+    if isinstance(n_permutations, bool) or not isinstance(n_permutations, (int, np.integer)):
+        raise ValueError(f"n_permutations must be a positive integer, got {n_permutations!r}.")
+    if n_permutations < 1:
+        raise ValueError(f"n_permutations must be a positive integer, got {n_permutations!r}.")
+    levels = np.asarray(quantiles, dtype=float)
+    if levels.ndim != 1 or levels.size == 0 or not ((levels > 0) & (levels < 1)).all():
+        raise ValueError(f"quantiles must be numbers in (0, 1), got {quantiles!r}.")
+    values = np.asarray(X, dtype=float)
+    if values.ndim != 2 or values.shape[0] < 3 or values.shape[1] < 2:
+        raise ValueError(f"X must have at least 3 rows and 2 features, got shape {values.shape}.")
+    pairwise = bool(np.isnan(values).any())
+    upper = np.triu_indices(values.shape[1], k=1)
+    rng = np.random.default_rng(random_state)
+    pair_levels, largest = [], []
+    for _ in range(n_permutations):
+        shuffled = rng.permuted(values, axis=0)  # each column on its own
+        r = np.abs(_feature_correlation(shuffled, correlation_method, pairwise)[upper])
+        r = r[np.isfinite(r)]
+        if r.size == 0:
+            raise ValueError("No feature pair has a defined correlation.")
+        pair_levels.append(np.quantile(r, levels))
+        largest.append(r.max())
+    return pd.DataFrame(
+        {
+            "quantile": levels,
+            "pair": np.mean(pair_levels, axis=0),
+            "largest": np.quantile(largest, levels),
+        }
+    )
+
+
+def _module_labels(solution: Any, name: str) -> pd.Series:
+    """Return the module label of each feature of a fitted module reducer or a Series."""
+    if isinstance(solution, pd.Series):
+        labels = solution.where(solution.notna(), "grey").astype(str)
+        labels.index = labels.index.astype(str)
+    elif hasattr(solution, "module_labels_"):
+        names = np.asarray(solution.feature_names_in_).astype(str)
+        labels = pd.Series(solution.module_labels_, index=names, dtype=str)
+    else:
+        raise ValueError(
+            f"{name} must be a fitted module reducer or a Series of module labels, "
+            f"got {type(solution).__name__}."
+        )
+    if not labels.index.is_unique:
+        raise ValueError(f"{name} has repeated feature names.")
+    return labels
+
+
+def compare_modules(first: Any, second: Any) -> tuple[dict[str, Any], pd.DataFrame]:
+    """How well two module solutions agree.
+
+    Each normalization can give another answer from the same data (Clarke et
+    al. 2008). Fit the modules two ways, for example with two correlations or
+    with and without a preprocessing step, and compare them here.
+
+    Parameters
+    ----------
+    first, second : fitted module reducer or Series
+        A fitted module reducer, or a Series of module labels indexed by the
+        feature names ("grey" or a missing value marks an unassigned feature).
+        Only the features in both solutions count.
+
+    Returns
+    -------
+    agreement : dict
+        ``adjusted_rand_index`` of the two labelings over the shared features
+        (grey counts as one label; 1 is the same partition, and about 0 is the
+        agreement of chance), ``n_features`` (the shared features), and
+        ``n_modules_first`` and ``n_modules_second`` (without grey).
+    table : DataFrame
+        One row for each module of *first*, the largest first: ``module``,
+        ``size``, ``match`` (the module of *second* with the highest Jaccard
+        index, or None without overlap), ``match_size``, ``shared``,
+        ``jaccard``, and ``grey`` (the module features that are grey in
+        *second*).
+    """
+    from sklearn.metrics import adjusted_rand_score
+
+    a, b = _module_labels(first, "first"), _module_labels(second, "second")
+    shared = a.index.intersection(b.index, sort=False)
+    if shared.empty:
+        raise ValueError("first and second have no feature in common.")
+    n_only = len(a) + len(b) - 2 * len(shared)
+    if n_only:
+        warnings.warn(
+            f"{n_only} feature(s) are in one solution only; they do not count.", stacklevel=2
+        )
+    a, b = a[shared], b[shared]
+    modules_b = {m: set(b.index[b == m]) for m in pd.unique(b) if m != "grey"}
+    rows = []
+    for module in pd.unique(a):
+        if module == "grey":
+            continue
+        members = set(a.index[a == module])
+        overlap = {m: len(members & others) for m, others in modules_b.items()}
+        jaccard = {m: n / len(members | modules_b[m]) for m, n in overlap.items() if n}
+        match = max(jaccard, key=lambda m: jaccard[m], default=None)
+        rows.append(
+            {
+                "module": module,
+                "size": len(members),
+                "match": match,
+                "match_size": len(modules_b[match]) if match is not None else 0,
+                "shared": overlap[match] if match is not None else 0,
+                "jaccard": jaccard[match] if match is not None else 0.0,
+                "grey": int((b[list(members)] == "grey").sum()),
+            }
+        )
+    columns = ["module", "size", "match", "match_size", "shared", "jaccard", "grey"]
+    table = pd.DataFrame(rows, columns=columns).sort_values("size", ascending=False, kind="stable")
+    agreement = {
+        "adjusted_rand_index": float(adjusted_rand_score(a.to_numpy(), b.to_numpy())),
+        "n_features": len(shared),
+        "n_modules_first": len(table),
+        "n_modules_second": len(modules_b),
+    }
+    return agreement, table.reset_index(drop=True)

@@ -1,0 +1,1 @@
+`compare_modules`: the agreement of two module solutions, for example two correlations or two preprocessing steps. It gives the adjusted Rand index over the shared features and, for each module, its best match by the Jaccard index. It takes fitted module reducers or Series of module labels.

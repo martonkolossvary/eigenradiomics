@@ -13,6 +13,7 @@ from eigenradiomics import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
+    subtype_null_test,
 )
 
 reducer = MedoidModuleReducer().set_output(transform="pandas")
@@ -22,6 +23,8 @@ labels = clusterer.fit_predict(scores)
 new_labels = clusterer.predict(reducer.transform(X_new))  # nearest centre, no refit
 
 clusterer.selection_table_                # the silhouette of each k
+clusterer.silhouette_samples_             # each patient: at or below 0 sits between subtypes
+result, references = subtype_null_test(SubtypeClusterer(), scores)  # stronger than chance?
 drivers = describe_subtypes(X_train, labels)          # which features differ, with FDR
 association, table = subtype_batch_association(labels, scanner)  # does a subtype follow the scanner?
 ```
@@ -53,5 +56,16 @@ association, table = subtype_batch_association(labels, scanner)  # does a subtyp
 - `subtype_batch_association(labels, batch)` gives the chi-square test and
   Cramér's V of subtypes against a batch, for example the scanner. A V near 1
   means that a subtype follows the scanner, not the biology.
+- `subtype_null_test(clusterer, scores)` asks whether the subtypes are stronger
+  than in data without subtypes. A silhouette search always finds 2 or more
+  clusters, also in noise. The test fits the same clusterer on reference data
+  from one normal distribution with the mean and covariance of the scores (as
+  SigClust, Liu et al. 2008), so the search for k is part of the reference. In
+  one simulated normal cloud of 90 patients, the search found 8 "subtypes" with a
+  mean silhouette of 0.26, and the test gave p = 0.23. A strongly skewed score
+  can also beat the normal reference, so use the other checks as well.
+- `silhouette_samples_` gives the silhouette of each patient. A patient at or
+  below 0 is as close to another subtype as to its own. Report how many patients
+  sit between subtypes.
 - Check the subtypes over subsamples, as `compute_module_stability` does for the
   modules: a subtype that does not come back in most draws is not reliable.

@@ -1,0 +1,1 @@
+`spurious_correlation_level`: how high abs(r) gets by chance for the given patients and features. It shuffles each feature on its own (which keeps its values but removes every link) and reports the quantiles of abs(r) for one pair and of the largest abs(r) of all pairs, with any correlation of the module reducers (Clarke et al. 2008).

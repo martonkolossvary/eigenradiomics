@@ -288,3 +288,46 @@ tables = compute_module_stability(MedoidModuleReducer(), X, n_resamples=100, fra
 tables["modules"]    # mean and SD of the Jaccard index, share below 0.5 and above 0.75
 tables["features"]   # share of draws in which each feature stays with most of its module
 ```
+
+---
+
+## Chance correlations
+
+High-dimensional data hold many correlations that come from chance alone
+(Clarke et al. 2008). `spurious_correlation_level` shuffles each feature on its
+own, so that no feature is linked to another, and reports how high abs(r) then
+gets. With 60 patients and 100 unrelated features, the largest abs(Spearman r)
+is about 0.49. A module rule below this level, for example
+`min_similarity=0.5`, can join two features that have no link.
+
+```python
+from eigenradiomics import spurious_correlation_level
+
+levels = spurious_correlation_level(X, correlation_method="spearman", n_permutations=100)
+levels   # one row for each quantile: "pair" (one pair) and "largest" (all pairs)
+```
+
+Keep `min_similarity` (hierarchical) and `threshold` (transitivity) above the
+95% quantile of `largest`. If that is not possible, check the small modules with
+`compute_module_stability`.
+
+---
+
+## Compare two module solutions
+
+Each preprocessing step and each correlation can give other modules from the
+same data (Clarke et al. 2008). Fit the modules both ways and compare them:
+
+```python
+from eigenradiomics import HierarchicalModuleReducer, compare_modules
+
+spearman = HierarchicalModuleReducer().fit(X)
+bicor = HierarchicalModuleReducer(correlation_method="bicor").fit(X)
+agreement, table = compare_modules(spearman, bicor)
+agreement["adjusted_rand_index"]   # 1: the same modules; about 0: chance agreement
+table                              # each module, its best match, and the Jaccard index
+```
+
+A module with a Jaccard index of 0.75 or more has a clear match (as in
+`compute_module_stability`). `compare_modules` also takes a Series of module
+labels indexed by the feature names, for example the modules of another cohort.

@@ -49,6 +49,20 @@ flowchart LR
 - **`min_module_size`** controls granularity; too large yields all-grey (no modules → a `(n, 0)` output, with a warning). Lower it or set `include_grey=True`.
 - **Constant features** can't enter the network (they're left unassigned with a warning) — drop them upstream.
 
+## High-dimensional data
+
+Radiomic tables often have more features than patients. Clarke et al. (2008)
+list the problems of such data. Each problem has a check:
+
+- **Chance correlations.** With 60 patients and 100 unrelated features, the largest abs(r) is about 0.49. [`spurious_correlation_level`](downstream_analysis.md#chance-correlations) gives this level for your data. Keep the module thresholds above it.
+- **Distances lose contrast.** In many dimensions, the nearest and the farthest patient are at almost the same distance: in a simulation, nearest / farthest was 0.03 in 2 dimensions and 0.71 in 100. Cluster the patients on module scores, not on raw features. kNN imputation uses distances too.
+- **Spurious subtypes.** A silhouette search always finds clusters. Use [`subtype_null_test`](subtypes.md#describe-and-check-the-subtypes) and `silhouette_samples_`.
+- **Each preprocessing gives another answer.** Compare the modules of two choices with [`compare_modules`](downstream_analysis.md#compare-two-module-solutions).
+- **Too few events.** Keep about 10 events per variable in the model on the module scores (Peduzzi et al. 1996). With 60 events, use at most 6 scores and covariates together.
+- **Optimistic validation.** The cross-validation score of a pipeline that you also tuned is too high. Use nested cross-validation, and confirm the result in an independent cohort.
+- **Lost signals.** A grey feature, or a weak member of a module, can still relate to the outcome. Test it on its own with the feature models before you drop it.
+- **Self-fulfilling interpretation.** A family enrichment describes a module. It does not prove a mechanism.
+
 ## Figures
 
 - In the clustered heatmap, the sequential scale (`|r|`) rises in lightness in even steps, and the two arms of the diverging scale (`r`) have the same lightness at each step. The module colours come from `module_palette`, which keeps them apart for normal vision and the three colour-vision deficiencies; above 12 modules, colour alone no longer separates them, and the tree and the module strip carry the identity. Family groups and IBSI families get the same three colours in every figure (Intensity orchid, Shape or Morphology chartreuse, Texture mint; a family takes the colour of its group), and a filled point gets an outline in a deeper shade of its own colour, so that it shows on white and on dark backgrounds. Other categories of volcano points use the package's eight-colour `EIGEN_VIBRANT` palette, which is not a published colourblind-safe set; beyond **eight** levels it changes to `tab20`, which is **not** safe. Pass explicit colours (for example, the Okabe-Ito colours) when that matters. See the [Clustered Heatmap](clustered_heatmap.md#colours) guide.

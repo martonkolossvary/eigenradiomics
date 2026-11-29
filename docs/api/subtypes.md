@@ -8,3 +8,5 @@ describe the clusters.
 ::: eigenradiomics.subtypes.describe_subtypes
 
 ::: eigenradiomics.subtypes.subtype_batch_association
+
+::: eigenradiomics.subtypes.subtype_null_test

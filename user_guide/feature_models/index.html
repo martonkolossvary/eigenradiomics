@@ -2522,10 +2522,27 @@ for each family; <code>category_labels</code> replaces the names.</p>
 <a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a>
 <a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="c1"># a styled workbook (all results + a top-hits sheet)</span>
 <a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="s2">&quot;feature_models.xlsx&quot;</span><span class="p">)</span>
+<a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a>
+<a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a><span class="c1"># one clean workbook: one tier, the chosen columns with a flag, sorted by p, and Table 1</span>
+<a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span>
+<a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a>    <span class="s2">&quot;adjusted.xlsx&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-25" name="__codelineno-9-25" href="#__codelineno-9-25"></a>    <span class="n">tiers</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-26" name="__codelineno-9-26" href="#__codelineno-9-26"></a>    <span class="n">flags</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>          <span class="c1"># &quot;FDR &lt; 0.05&quot;; with leave_out_influential also &quot;robust to one patient&quot;</span>
+<a id="__codelineno-9-27" name="__codelineno-9-27" href="#__codelineno-9-27"></a>    <span class="n">sort_by</span><span class="o">=</span><span class="s2">&quot;p_value&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-28" name="__codelineno-9-28" href="#__codelineno-9-28"></a>    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;family&quot;</span><span class="p">,</span> <span class="s2">&quot;effect&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_low&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_high&quot;</span><span class="p">,</span> <span class="s2">&quot;p_value&quot;</span><span class="p">,</span> <span class="s2">&quot;p_fdr&quot;</span><span class="p">,</span> <span class="s2">&quot;FDR &lt; 0.05&quot;</span><span class="p">],</span>
+<a id="__codelineno-9-29" name="__codelineno-9-29" href="#__codelineno-9-29"></a>    <span class="n">top_hits_mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># no top-hits sheet</span>
+<a id="__codelineno-9-30" name="__codelineno-9-30" href="#__codelineno-9-30"></a>    <span class="n">extra_sheets</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Table 1&quot;</span><span class="p">:</span> <span class="n">table_1</span><span class="p">},</span>
+<a id="__codelineno-9-31" name="__codelineno-9-31" href="#__codelineno-9-31"></a><span class="p">)</span>
 </code></pre></div>
 <p>The unsigned <code>-log10 p</code> next to the aligned effect is the recommended pair: the
 aligned effect shows the direction, and a signed <code>-log10 p</code> mixes the directions
 inside a module.</p>
+<p>The options of <code>to_excel</code> act in this order: keep the <code>tiers</code>, add the <code>flags</code>,
+find the top hits, sort by <code>sort_by</code>, then keep the <code>columns</code>. So <code>columns</code> can
+name and place the flags, and <code>sort_by</code> can use a column that the sheet does not
+show. A flag that needs a missing value, for example of a failed fit, gets an
+empty cell. The extra sheets come after the result sheets and get the same
+styling.</p>
 <p>See the <a href="../../api/feature_models/">API reference</a> for the full signatures.</p>
 
 

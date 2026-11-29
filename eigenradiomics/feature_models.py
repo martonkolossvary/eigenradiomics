@@ -343,17 +343,100 @@ class FeatureAssociationResult:
         self,
         path: Any,
         *,
-        top_hits_mode: str = "fdr",
+        top_hits_mode: str | None = "fdr",
         alpha: float = 0.05,
         per_panel: int | None = 50,
+        tiers: str | Sequence[str] | None = None,
+        flags: bool = False,
+        sort_by: str | Sequence[str] | None = None,
+        columns: Sequence[str] | None = None,
+        extra_sheets: Mapping[str, pd.DataFrame] | None = None,
     ) -> None:
-        """Write the full results and a top-hits sheet to a styled Excel workbook."""
+        """Write the results to a styled Excel workbook.
+
+        The default workbook has two sheets: ``associations`` (all rows of the
+        table) and ``top_hits`` (see :meth:`top_hits`). The options make one
+        clean sheet. They act in this order: keep the *tiers*, add the *flags*,
+        find the top hits, sort by *sort_by*, then keep the *columns*.
+
+        Parameters
+        ----------
+        path : str or Path
+            The ``.xlsx`` file.
+        top_hits_mode : {"fdr", "nominal", "ranked"} or None, default="fdr"
+            The rows of the ``top_hits`` sheet (see :meth:`top_hits`). None
+            writes no ``top_hits`` sheet.
+        alpha : float, default=0.05
+            The threshold of the top hits and of the flags.
+        per_panel : int or None, default=50
+            The maximum number of top-hits rows for each tier.
+        tiers : str or sequence of str, optional
+            The model tiers to write (default: all).
+        flags : bool, default=False
+            Add True/False columns after the last column. ``"FDR < {alpha}"``
+            is True when ``p_fdr`` is below *alpha*. With the influence columns
+            of ``leave_out_influential``, ``"robust to one patient"`` is True
+            when ``p_fdr`` and ``p_fdr_without`` are below *alpha* and
+            ``effect`` and ``effect_without`` have the same sign (the name says
+            ``"2 patients"`` when the check left out two units). A flag that
+            needs a missing value, for example of a failed fit, gets an empty
+            cell.
+        sort_by : str or sequence of str, optional
+            The column(s) that sort the ``associations`` sheet, from low to
+            high, with empty values last. ``"model"`` sorts in the order of the
+            tiers.
+        columns : sequence of str, optional
+            The columns of the result sheets, in this order (default: all). The
+            names of the flags are valid here.
+        extra_sheets : mapping of str to DataFrame, optional
+            More sheets, for example a Table 1. They come after the result
+            sheets and get the same styling.
+
+        Raises
+        ------
+        ValueError
+            For an unknown tier or column, or an extra sheet with the name of a
+            result sheet.
+        """
+        from dataclasses import replace
+
         from eigenradiomics._excel import write_styled_workbook
 
-        sheets = {
-            "associations": self.table,
-            "top_hits": self.top_hits(mode=top_hits_mode, alpha=alpha, per_panel=per_panel),
-        }
+        table = self.table
+        if tiers is not None:
+            chosen = [tiers] if isinstance(tiers, str) else list(tiers)
+            unknown = [tier for tier in chosen if tier not in self.tiers]
+            if unknown:
+                raise ValueError(f"unknown tier(s) {unknown}; available: {self.tiers}.")
+            table = table[table["model"].isin(chosen)]
+        if flags:
+            table = _flag_columns(table, alpha)
+
+        def known(names: list[str]) -> list[str]:
+            absent = [name for name in names if name not in table.columns]
+            if absent:
+                raise ValueError(f"column(s) not in the result table: {absent}.")
+            return names
+
+        sheets = {"associations": table}
+        if top_hits_mode is not None:
+            sheets["top_hits"] = replace(self, table=table).top_hits(
+                mode=top_hits_mode, alpha=alpha, per_panel=per_panel
+            )
+        if sort_by is not None:
+            order = {tier: i for i, tier in enumerate(self.tiers)}
+            sheets["associations"] = table.sort_values(
+                known([sort_by] if isinstance(sort_by, str) else list(sort_by)),
+                kind="stable",
+                key=lambda values: values.map(order) if values.name == "model" else values,
+            )
+        if columns is not None:
+            names = known(list(columns))
+            sheets = {name: frame[names] for name, frame in sheets.items()}
+        for name, frame in (extra_sheets or {}).items():
+            if name.lower() in ("associations", "top_hits"):
+                raise ValueError(f"the extra sheet {name!r} has the name of a result sheet.")
+            sheets[name] = frame
         write_styled_workbook(sheets, path, _association_number_format)
 
 
@@ -1295,6 +1378,31 @@ def _association_number_format(col_name: str, val: float) -> str | None:
     if "p_value" in col_name or "p_fdr" in col_name:
         return "0.00E+00" if val < 1e-4 else "0.0000"
     return "0.000"
+
+
+def _flag_columns(table: pd.DataFrame, alpha: float) -> pd.DataFrame:
+    """Add the True/False flags of :meth:`FeatureAssociationResult.to_excel`.
+
+    The flags use three-valued logic: a missing value gives None (an empty
+    cell), but False together with a missing value gives False.
+    """
+
+    def below(values: pd.Series) -> pd.Series:
+        return (values < alpha).astype("boolean").mask(values.isna())
+
+    significant = below(table["p_fdr"])
+    flags = {f"FDR < {alpha:g}": significant}
+    if {"left_out", "effect_without", "p_fdr_without"} <= set(table.columns):
+        effects = table[["effect", "effect_without"]]
+        same_sign = np.sign(effects["effect"]) == np.sign(effects["effect_without"])
+        same_sign = same_sign.astype("boolean").mask(effects.isna().any(axis=1))
+        left_out = table["left_out"].dropna()
+        k = int(left_out.str.count(", ").max()) + 1 if len(left_out) else 1
+        name = "robust to one patient" if k == 1 else f"robust to {k} patients"
+        flags[name] = significant & below(table["p_fdr_without"]) & same_sign
+    return table.assign(
+        **{name: flag.astype(object).where(flag.notna(), None) for name, flag in flags.items()}
+    )
 
 
 def _annotate_catalog(

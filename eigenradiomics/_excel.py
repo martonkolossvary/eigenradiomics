@@ -74,9 +74,9 @@ def write_styled_workbook(
             cell.font = white_bold
             cell.alignment = header_align
 
-        # Write data rows
+        # Write data rows; openpyxl cannot store pd.NA (nullable columns), so it becomes empty
         for _, row in df.iterrows():
-            ws.append(list(row))
+            ws.append([None if value is pd.NA else value for value in row])
 
         # Format data cells
         for row_idx in range(2, ws.max_row + 1):

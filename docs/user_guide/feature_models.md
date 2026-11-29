@@ -245,10 +245,28 @@ panel = result.matrix(value="log2_effect")
 
 # a styled workbook (all results + a top-hits sheet)
 result.to_excel("feature_models.xlsx")
+
+# one clean workbook: one tier, the chosen columns with a flag, sorted by p, and Table 1
+result.to_excel(
+    "adjusted.xlsx",
+    tiers="Adjusted",
+    flags=True,          # "FDR < 0.05"; with leave_out_influential also "robust to one patient"
+    sort_by="p_value",
+    columns=["feature", "family", "effect", "ci_low", "ci_high", "p_value", "p_fdr", "FDR < 0.05"],
+    top_hits_mode=None,  # no top-hits sheet
+    extra_sheets={"Table 1": table_1},
+)
 ```
 
 The unsigned `-log10 p` next to the aligned effect is the recommended pair: the
 aligned effect shows the direction, and a signed `-log10 p` mixes the directions
 inside a module.
+
+The options of `to_excel` act in this order: keep the `tiers`, add the `flags`,
+find the top hits, sort by `sort_by`, then keep the `columns`. So `columns` can
+name and place the flags, and `sort_by` can use a column that the sheet does not
+show. A flag that needs a missing value, for example of a failed fit, gets an
+empty cell. The extra sheets come after the result sheets and get the same
+styling.
 
 See the [API reference](../api/feature_models.md) for the full signatures.

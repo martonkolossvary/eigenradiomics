@@ -1524,6 +1524,28 @@ def test_a_module_gets_the_same_colour_in_every_figure():
     assert branches <= lines and len(branches & lines) >= len(modules)  # the tree as the heatmap
 
 
+def test_each_component_row_gets_the_colour_of_its_module():
+    """With two scores per module, both rows of a module take the module colour."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_hex
+
+    from eigenradiomics import module_color_map, plot_module_trait_heatmap
+    from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
+
+    X_fit, _ = make_case_data("clear")
+    r = WGCNAReducer(**CASE_PARAMS["clear"], n_module_components=2).fit(X_fit)
+    scores = list(r.get_feature_names_out())  # wgcna_blue_0, wgcna_blue_1, ...
+    assert scores[0].endswith("_0") and len(scores) > len(r.module_names_)
+    table = pd.DataFrame(0.1, index=scores, columns=["trait"])
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_module_trait_heatmap({"r": table, "p_fdr": table})
+    swatches = [to_hex(line.get_markerfacecolor()) for line in fig.axes[0].get_lines()]
+    plt.close(fig)
+    colors = module_color_map(r.module_colors_)  # the colours of the other figures
+    expected = [to_hex(colors[score.removeprefix("wgcna_").rsplit("_", 1)[0]]) for score in scores]
+    assert swatches == expected
+
+
 def test_score_names_follow_the_modules():
     """transform columns are named by module, so a join by name cannot mix modules up."""
     from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data

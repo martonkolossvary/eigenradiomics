@@ -32,7 +32,7 @@ from eigenradiomics import (  # noqa: E402
 )
 from eigenradiomics._colors import DIVERGING_CMAP, line_color  # noqa: E402
 from eigenradiomics._r_colors import STANDARD_COLORS  # noqa: E402
-from eigenradiomics.plotting import _module_color_map  # noqa: E402
+from eigenradiomics.plotting import _module_color_map, _module_keys  # noqa: E402
 
 
 def _values(n: int) -> np.ndarray:
@@ -678,6 +678,38 @@ def test_module_trait_rows_with_a_score_prefix_find_their_modules():
     plt.close(fig)
     fig = plot_module_trait_heatmap(assoc, module_colors="r")
     assert _swatches(fig) == ["#0000ff", "#40e0d0", "#bebebe"]
+    plt.close(fig)
+
+
+def test_module_keys_read_prefixes_component_numbers_and_r_eigengene_names():
+    components = ["wgcna_turquoise_0", "wgcna_turquoise_1", "wgcna_blue_0", "wgcna_brown_0"]
+    assert _module_keys(components) == ["turquoise", "turquoise", "blue", "brown"]
+    assert _module_keys(["hc_1_0", "hc_1_1", "hc_2_0"]) == ["1", "1", "2"]
+    assert _module_keys(["MEturquoise", "MEgrey", "MEDIUM"]) == ["turquoise", "grey", "MEDIUM"]
+    assert _module_keys(["x_1", "y_1"]) == ["x_1", "y_1"]  # no component 0: module names
+    assert _module_keys(["M1", "M2"]) == ["M1", "M2"] and _module_keys([0, 1]) == [0, 1]
+
+
+def _trait_table(rows: list[str]) -> dict[str, pd.DataFrame]:
+    table = pd.DataFrame(0.1, index=rows, columns=["trait"])
+    return {"r": table, "p_fdr": table}
+
+
+def test_module_trait_rows_of_one_module_share_its_colour():
+    first, second, third = _palette(3)
+    eigengenes = ["MEturquoise", "MEblue", "MEbrown", "MEgrey"]  # R eigengene names
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_module_trait_heatmap(_trait_table(eigengenes))
+    assert _swatches(fig) == [first, second, third, "#dddddd"]  # R order, as the other figures
+    plt.close(fig)
+    rows = ["wgcna_turquoise_0", "wgcna_turquoise_1", "wgcna_blue_0", "wgcna_blue_1"]
+    with pytest.warns(UserWarning, match="rename_modules"):  # two components per module
+        fig = plot_module_trait_heatmap(_trait_table(rows))
+    assert _swatches(fig) == [first, first, second, second]
+    plt.close(fig)
+    by_row = {"turquoise": "#111111", "wgcna_turquoise_1": "#000000"}  # a row name wins
+    fig = plot_module_trait_heatmap(_trait_table(rows), module_colors=by_row)
+    assert _swatches(fig) == ["#111111", "#000000", "#d3d3d3", "#d3d3d3"]  # lightgrey: no colour
     plt.close(fig)
 
 

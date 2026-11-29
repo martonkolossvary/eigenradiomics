@@ -500,16 +500,27 @@ def _warn_color_names(modules: Iterable[Any], explicit: Any, unassigned: Any, op
 
 
 def _module_keys(names: Sequence[Any]) -> list[Any]:
-    """Return the module of each score name: the name without the prefix that all names share.
+    """Return the module of each score name.
 
-    The module reducers name their scores ``{prefix}_{module}``, for example
-    ``wgcna_turquoise``.
+    The module reducers name their scores ``{prefix}_{module}`` (for example
+    ``wgcna_turquoise``), or ``{prefix}_{module}_0``, ``_1``, ... with more than
+    one component; R WGCNA names them ``ME{module}`` (``MEturquoise``). So the
+    rule leaves out a prefix that all names share, a component number when every
+    module numbers its rows 0, 1, ..., and "ME" before an R colour name.
     """
     texts = [str(name) for name in names]
-    heads = {text.partition("_")[0] for text in texts}
-    if texts and len(heads) == 1 and all("_" in text for text in texts):
-        return [text.partition("_")[2] for text in texts]
-    return list(names)
+    keys = texts
+    if keys and all("_" in key for key in keys) and len({k.partition("_")[0] for k in keys}) == 1:
+        keys = [key.partition("_")[2] for key in keys]
+    parts = [re.fullmatch(r"(.+)_(\d+)", key) for key in keys]
+    numbers: dict[str, set[int]] = {}
+    for part in parts:
+        if part is not None:
+            numbers.setdefault(part[1], set()).add(int(part[2]))
+    if keys and all(parts) and all(n == set(range(len(n))) for n in numbers.values()):
+        keys = [part[1] for part in parts if part is not None]
+    keys = [key[2:] if key.startswith("ME") and color_hex(key[2:]) else key for key in keys]
+    return list(names) if keys == texts else keys
 
 
 def rename_modules(
@@ -1426,9 +1437,11 @@ def plot_module_trait_heatmap(
         ``{module: colour}`` of the colour swatch left of each row, or ``"r"``
         for the R colours of R WGCNA colour names. By default, the modules get
         the colours of :func:`plot_clustered_heatmap`: :func:`module_palette`
-        colours in name order. A prefix that all rows share (``wgcna_`` in
-        ``wgcna_turquoise``) is left out to find the module of a row, so the
-        mapping can also use the module names.
+        colours in name order. To find the module of a row, the rule leaves out
+        a prefix that all rows share (``wgcna_`` in ``wgcna_turquoise``), a
+        component number (``wgcna_turquoise_0``, ``_1``) and "ME" before an R
+        colour name (``MEturquoise``). So all rows of one module get its colour,
+        and the mapping can also use the module names; a row name wins.
     unassigned_label : default="grey"
         The module of the features in no module: a light grey swatch.
     colorbar_label : str, default="Correlation"
@@ -1503,16 +1516,16 @@ def plot_module_trait_heatmap(
     ax.set_yticks(range(n_rows))
     ax.set_yticklabels([str(name) for name in r.index], fontsize=7)
     keys = _module_keys(list(r.index))
-    explicit = module_colors
     if isinstance(module_colors, Mapping):  # by row name, else by module name
-        given = [
-            module_colors.get(row, module_colors.get(key))
+        empty = {unassigned_label: NOT_ASSIGNED_COLOR}
+        colors = [
+            module_colors.get(row, module_colors.get(key, empty.get(key, "lightgrey")))
             for row, key in zip(r.index, keys, strict=True)
         ]
-        pairs = zip(keys, given, strict=True)
-        explicit = {key: color for key, color in pairs if color is not None}
-    _warn_color_names(keys, explicit, unassigned_label, "module_colors")
-    colors = _module_color_map(keys, explicit, unassigned_label)
+    else:
+        _warn_color_names(keys, module_colors, unassigned_label, "module_colors")
+        by_key = _module_color_map(keys, module_colors, unassigned_label)
+        colors = [by_key[key] for key in keys]
     if n_rows:
         from matplotlib.transforms import ScaledTranslation, blended_transform_factory
 
@@ -1520,14 +1533,14 @@ def plot_module_trait_heatmap(
         # names, which end 12 pt left of the axes, whatever the cell width.
         left = ScaledTranslation(-7 / 72, 0, fig.dpi_scale_trans)
         place = blended_transform_factory(ax.transAxes, ax.transData) + left
-        for row, key in enumerate(keys):
+        for row, color in enumerate(colors):
             ax.plot(
                 [0.0],
                 [row],
                 linestyle="none",
                 marker="s",
                 markersize=6,
-                markerfacecolor=colors[key],
+                markerfacecolor=color,
                 markeredgecolor="0.3",
                 markeredgewidth=0.4,
                 transform=place,

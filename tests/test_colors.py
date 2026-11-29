@@ -25,13 +25,16 @@ from eigenradiomics._colors import (
 )
 
 # The palette that the figure review chose (lime glow heatmap, 28 November 2026).
+# From colour 11 on, it keeps apart from the family-group colours: the old colour
+# 11, sky blue #1BBBF0, looked like the Intensity orchid to a reader with protanopia.
 REVIEW_PALETTE = [
     "#7B2CBF", "#D6339F", "#C6A848", "#901211", "#2794FB", "#9C7B31", "#F075A8", "#9A4F51",
-    "#791582", "#6351FB", "#1BBBF0", "#7D73C3", "#C87A70", "#C21919", "#B31E7D", "#BC5F6D",
-    "#8F4BD1", "#7D8ED0", "#FD2C29", "#882E9B", "#E05B9E", "#8B3655", "#E2947F", "#DC5EF8",
-    "#AC1730", "#592EDC", "#B94377", "#9A42AE", "#86155C", "#BA76B7", "#CA9159", "#C099D9",
-    "#5E0EB3", "#2D88E2", "#9D6450", "#F4741E", "#795089", "#B158B0", "#CF50EB", "#700E99",
+    "#791582", "#6351FB", "#7D73C3", "#C87A70", "#C21919", "#B31E7D", "#A890D4", "#BC5F6D",
+    "#8F4BD1", "#FD2C29", "#882E9B", "#DC5EF8", "#E05B9E", "#8B3655", "#E2947F", "#C452DD",
+    "#AC1730", "#592EDC", "#B94377", "#9A42AE", "#86155C", "#CA9159", "#BA76B7", "#5E0EB3",
+    "#2D88E2", "#9D6450", "#CD43BF", "#F4741E", "#795089", "#700E99", "#9662AA", "#7E4738",
 ]  # fmt: skip
+FAMILY = ["#FB9EF3", "#DBDD4F", "#8AFDE7"]
 
 
 def _worst(colors: list[str]) -> float:
@@ -63,7 +66,8 @@ def test_module_palette_keeps_its_rules() -> None:
     greys = _oklab(_rgb(["#DDDDDD", "#B0B0B0", "#8C8C8C"]))
     assert 100 * np.linalg.norm(lab[:, None] - greys[None], axis=2).min() >= 10
     worst = {k: round(_worst(colors[:k]), 1) for k in (8, 10, 12, 20)}
-    assert worst == {8: 9.5, 10: 9.3, 12: 8.1, 20: 5.9}
+    assert worst == {8: 9.5, 10: 9.3, 12: 7.5, 20: 5.9}
+    assert _distance(_views(colors), _views(FAMILY)).min() >= 8  # for any reader
 
 
 def test_module_palette_warns_above_12_and_follows_another_heatmap() -> None:
@@ -81,7 +85,7 @@ def test_module_palette_warns_above_12_and_follows_another_heatmap() -> None:
 def test_strip_palette_starts_with_the_family_colours_and_stays_light() -> None:
     assert strip_palette(2) == ["#FB9EF3", "#DBDD4F"]
     colors = strip_palette(5)
-    assert colors[:3] == ["#FB9EF3", "#DBDD4F", "#8AFDE7"]
+    assert colors[:3] == FAMILY
     assert _worst(colors) >= 8.7
     assert _oklab(_rgb(colors[3:]))[:, 0].min() >= 0.80 - 1e-3
     modules = _views(REVIEW_PALETTE[:12])

@@ -767,7 +767,7 @@ def test_four_categories_get_light_colours_apart_from_the_modules():
         to_hex(c)
         for c in np.asarray(_image_axes(fig, (1, 30))[0].images[0].get_array()).reshape(-1, 4)
     ]
-    assert drawn[:4] == ["#fb9ef3", "#dbdd4f", "#8afde7", "#92d7a4"]
+    assert drawn[:4] == ["#fb9ef3", "#dbdd4f", "#8afde7", "#8cd19e"]
     assert _legend_entries(fig, "Four") == ["c0", "c1", "c2", "c3"]
     plt.close(fig)
 

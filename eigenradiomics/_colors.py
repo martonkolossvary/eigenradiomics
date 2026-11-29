@@ -159,7 +159,8 @@ def _pool(heat: tuple[str, ...], light: bool, hue_gap: bool) -> tuple[tuple[str,
 
     Module candidates (``light=False``) have OKLCH lightness 0.42 to 0.74, chroma
     0.08 to 0.24, a distance of at least 14 from every heatmap colour and 10 from
-    the greys, and 1.6:1 contrast to white. Light candidates (top strips) have
+    the greys, a distance of at least 8 from the family-group colours for any
+    reader, and 1.6:1 contrast to white. Light candidates (top strips) have
     lightness 0.80 to 0.94, chroma 0.04 to 0.16, a distance of at least 10 from
     the heatmap colours and the greys, and of at least 8 from the first 12 module
     colours for any reader.
@@ -189,6 +190,7 @@ def _pool(heat: tuple[str, ...], light: bool, hue_gap: bool) -> tuple[tuple[str,
     else:
         luminance = _to_linear(_rgb(candidates)) @ np.array([0.2126, 0.7152, 0.0722])
         keep &= 1.05 / (luminance + 0.05) >= 1.6
+        keep &= _distance(views, _views(_FAMILY_TRIO)).min(axis=1) >= 8
     if hue_gap:  # leave out green, teal and cyan: the hues of the default heatmap scale
         hue = np.degrees(np.arctan2(normal[:, 2], normal[:, 1])) % 360
         keep &= ~((hue >= 105) & (hue <= 225)) | (np.hypot(normal[:, 1], normal[:, 2]) < 0.03)
@@ -227,10 +229,11 @@ def module_palette(n: int, heatmap: Sequence[Any] | Colormap | None = None) -> l
     normal vision and the three colour-vision deficiencies (Machado et al., 2009).
     The candidates have OKLCH lightness 0.42 to 0.74 (the light family-group
     colours keep the space above), a distance of at least 14 from every heatmap
-    colour and 10 from the greys of the figure, and 1.6:1 contrast to white.
+    colour and 10 from the greys of the figure, a distance of at least 8 from the
+    family-group colours for any reader, and 1.6:1 contrast to white.
 
     With the default heatmap scale, the smallest distance for any reader is 9.5
-    for up to 8 modules, 9.3 for 10, 8.1 for 12 and 5.9 for 20. Above 12
+    for up to 8 modules, 9.3 for 10, 7.5 for 12 and 5.9 for 20. Above 12
     modules, colour alone no longer separates the modules, and a warning says so.
 
     Parameters
@@ -269,7 +272,7 @@ def strip_palette(n: int) -> list[str]:
     The three family-group colours come first. More colours follow the greedy
     rule of :func:`module_palette`, with OKLCH lightness 0.80 to 0.94 and a
     distance of at least 8 from the first 12 module colours, so that a strip does
-    not look like a module. The smallest distance for any reader is 10.6 for 4
+    not look like a module. The smallest distance for any reader is 10.8 for 4
     colours and 8.7 for 5. Above 5 categories a warning says that colour alone no
     longer separates them.
     """

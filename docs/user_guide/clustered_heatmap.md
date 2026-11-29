@@ -220,10 +220,10 @@ in R order) with the unassigned label last, and more than 12 entries end with
 - **Modules**: without `cluster_colors`, the modules get `module_palette` colours,
   from the largest module: the brand purple and magenta first, then colours that
   stay apart for normal vision and the three colour-vision deficiencies, and away
-  from the heatmap colours. Above 12 modules, a warning says that colour alone no
-  longer separates them. Module names that are all R WGCNA colours (the
-  `WGCNAReducer` modules) keep their R colours, so that each name matches its
-  colour. The unassigned features are light grey.
+  from the heatmap colours and the family colours. Above 12 modules, a warning
+  says that colour alone no longer separates them. Module names that are all R
+  WGCNA colours (the `WGCNAReducer` modules) keep their R colours, so that each
+  name matches its colour. The unassigned features are light grey.
 - **Tree**: a branch whose features are all in one module takes a darker line
   version of the module colour; branches that join modules are grey, and branches
   of unassigned features light grey.

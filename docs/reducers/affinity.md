@@ -50,6 +50,7 @@ reducer.selection_table_    # the silhouette of each preference, and the chosen 
 | `damping` | `0.9` | Raise it (up to 0.99) when the fit does not converge. |
 | `max_iter`, `convergence_iter` | `1000`, `50` | As in scikit-learn. |
 | `random_state` | `None` | Fix it for the same result on every run. |
+| `correlation_method` | `"spearman"` | The correlation behind S. Use `"kendall"`, `"bicor"` or `"gaussian_rank"` when outliers can drive a correlation. See [Choose the correlation](index.md#choose-the-correlation). |
 | `similarity` | `"absolute"` | `"absolute"` keeps anti-correlated features in one module. |
 
 ---

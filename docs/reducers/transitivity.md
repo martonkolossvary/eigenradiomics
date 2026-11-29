@@ -14,7 +14,9 @@ in the comparison of Wiwie et al. (2015). For a threshold T, two features with a
 similarity above T tend to share a module, and two features below T tend to be
 apart. TC finds the partition with the lowest editing cost: the sum of s − T
 over the split pairs above T, plus the sum of T − s over the joined pairs below
-T. The threshold is a correlation level, which is easy to explain.
+T. The threshold is a correlation level, which is easy to explain. With
+`correlation_method="kendall"`, use lower thresholds: Kendall's tau is smaller
+than r for the same link (see [Choose the correlation](index.md#choose-the-correlation)).
 
 ```python
 from eigenradiomics.reducers import TransitivityModuleReducer

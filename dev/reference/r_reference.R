@@ -8,8 +8,10 @@
 # tests/data/reference/r_reference.json. Labels, medoids and clusterings are
 # 1-based, as in R. The tests read the JSON file, so CI does not need R.
 # The clustering methods use the stored distance matrices (1 - abs(Pearson r),
-# without ties). The Pearson and Spearman distances computed here from the data
-# are for the test of the similarity helper.
+# without ties). The Pearson, Spearman, Kendall and biweight midcorrelation
+# distances computed here from the data are for the test of the similarity
+# helper. The "missing" versions remove fixed values first and use the pairwise
+# complete rows.
 
 suppressPackageStartupMessages({
   library(cluster)
@@ -30,6 +32,20 @@ read_distance <- function(name) {
   D <- read_matrix(paste0(name, "_distance"))
   rownames(D) <- colnames(D)
   D
+}
+
+# The missing values of the "missing" distances (1-based rows and columns). The
+# test removes the same values.
+with_missing <- function(X) {
+  X[c(2, 9, 30), 1] <- NA
+  X[c(4, 9), 4] <- NA
+  X[11, 6] <- NA
+  X
+}
+
+# The biweight midcorrelation with maxPOutliers = 0.05, as the WGCNA FAQ advises.
+bicor_distance <- function(X, use = "all.obs") {
+  unname(1 - abs(WGCNA::bicor(X, maxPOutliers = 0.05, use = use)))
 }
 
 hc_heights <- c(0.3, 0.5, 0.7)
@@ -106,6 +122,7 @@ result <- list(
     cluster = as.character(packageVersion("cluster")),
     dynamicTreeCut = as.character(packageVersion("dynamicTreeCut")),
     jsonlite = as.character(packageVersion("jsonlite")),
+    WGCNA = as.character(packageVersion("WGCNA")),
     input_md5 = md5,
     note = "Labels, medoids and clusterings are 1-based."
   ),
@@ -119,6 +136,12 @@ for (name in feature_sets) {
   result$features[[name]] <- list(
     pearson_distance = unname(1 - abs(cor(X, method = "pearson"))),
     spearman_distance = unname(1 - abs(cor(X, method = "spearman"))),
+    kendall_distance = unname(1 - abs(cor(X, method = "kendall"))),
+    bicor_distance = bicor_distance(X),
+    kendall_missing_distance = unname(
+      1 - abs(cor(with_missing(X), method = "kendall", use = "pairwise.complete.obs"))
+    ),
+    bicor_missing_distance = bicor_distance(with_missing(X), use = "pairwise.complete.obs"),
     hclust = hclust_reference(D),
     dynamic = dynamic_reference(D, 4),
     pam = pam_reference(D, 2:8)

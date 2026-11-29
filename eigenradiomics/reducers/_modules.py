@@ -13,6 +13,7 @@ import numbers
 import warnings
 from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
+from itertools import combinations
 from typing import Any, cast
 
 import numpy as np
@@ -20,6 +21,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy.cluster.hierarchy import cut_tree, leaves_list, linkage
 from scipy.spatial.distance import squareform
+from scipy.special import ndtri
 from scipy.stats import rankdata
 from sklearn.utils.validation import check_is_fitted
 
@@ -34,6 +36,12 @@ from eigenradiomics.reducers._wgcna_utils import (
 logger = logging.getLogger(__name__)
 
 GREY = "grey"  # the label of the unassigned features
+
+# The correlations behind the feature similarity. The rank methods merge close
+# modules on the ranks of the data.
+CORRELATION_METHODS = ("spearman", "pearson", "kendall", "bicor", "gaussian_rank")
+RANK_METHODS = ("spearman", "kendall", "gaussian_rank")
+_KENDALL_BLOCK = 2**20  # the most sign values in one block of the Kendall product
 
 
 def _is_integer(value: Any) -> bool:
@@ -52,20 +60,101 @@ def _check_option(name: str, value: Any, options: Sequence[Any]) -> None:
         raise ValueError(f"{name} must be one of {list(options)}, got {value!r}.")
 
 
+def _kendall_tau_b(X: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return Kendall's tau-b of the columns of X, which has no missing values.
+
+    tau-b is the cosine of the signs of the differences of all row pairs (a
+    tie gives 0), so a matrix product gives all column pairs at once. The row
+    pairs go in blocks of ``_KENDALL_BLOCK`` values, to limit the memory.
+    """
+    first, second = np.triu_indices(len(X), k=1)
+    gram = np.zeros((X.shape[1], X.shape[1]))
+    step = max(1, _KENDALL_BLOCK // X.shape[1])
+    for start in range(0, first.size, step):
+        signs = np.sign(X[first[start : start + step]] - X[second[start : start + step]])
+        gram += signs.T @ signs
+    norms = np.sqrt(np.diag(gram))
+    tau: NDArray[np.float64] = gram / np.outer(norms, norms)
+    return tau
+
+
+def _bicor_scores(X: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return the unit biweight score of each column of X, as R WGCNA ``bicor``.
+
+    A value gets the weight (1 - u^2)^2 for |u| < 1 (else 0), with
+    u = (x - median) / (9 MAD). As R with ``maxPOutliers = 0.05``, the weight
+    widens on a side of the median when the 5% quantile of u on that side is
+    beyond 0.5, so that the quantile falls at 0.5. A column with a MAD of 0
+    uses the Pearson score x - mean (R ``pearsonFallback = "individual"``).
+    """
+    median = np.median(X, axis=0)
+    deviation = X - median
+    mad = np.median(np.abs(deviation), axis=0)
+    u = deviation / (9.0 * mad)
+    low = np.minimum(np.quantile(u, 0.05, axis=0), -0.5)
+    high = np.maximum(np.quantile(u, 0.95, axis=0), 0.5)
+    u = np.where(u < 0, u * 0.5 / -low, u * 0.5 / high)
+    scores = deviation * (1.0 - np.minimum(np.abs(u), 1.0) ** 2) ** 2
+    flat = mad == 0
+    scores[:, flat] = X[:, flat] - X[:, flat].mean(axis=0)
+    unit: NDArray[np.float64] = scores / np.linalg.norm(scores, axis=0)
+    return unit
+
+
+def _complete_correlation(X: NDArray[np.float64], method: str) -> NDArray[np.float64]:
+    """Return the correlation of the columns of X, which has no missing values.
+
+    A column without variation gives NaN.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if method == "kendall":
+            return _kendall_tau_b(X)
+        if method == "bicor":
+            scores = _bicor_scores(X)
+            corr: NDArray[np.float64] = scores.T @ scores
+            return corr
+        data = X if method == "pearson" else rankdata(X, axis=0)
+        if method == "gaussian_rank":  # the normal scores of the ranks
+            data = ndtri(data / (len(X) + 1))
+        return np.asarray(np.corrcoef(data, rowvar=False))
+
+
+def _pairwise_correlation(X: NDArray[np.float64], method: str) -> NDArray[np.float64]:
+    """Return the correlation of each column pair on the rows where both have a value.
+
+    A pair with fewer than 3 such rows gets NaN. The complete columns share
+    one computation; a pair with a missing value gets its own, on its shared
+    rows (as R ``use = "pairwise.complete.obs"``).
+    """
+    observed = ~np.isnan(X)
+    missing = np.asarray(~observed.all(axis=0))
+    complete = np.flatnonzero(~missing)
+    r = np.full((X.shape[1], X.shape[1]), np.nan)
+    if complete.size:
+        r[np.ix_(complete, complete)] = _complete_correlation(X[:, complete], method)
+    for j, k in combinations(range(X.shape[1]), 2):
+        rows = observed[:, j] & observed[:, k]
+        if (missing[j] or missing[k]) and rows.sum() >= 3:
+            r[j, k] = r[k, j] = _complete_correlation(X[rows][:, [j, k]], method)[0, 1]
+    return r
+
+
 def _feature_correlation(
     X: NDArray[np.float64], method: str, pairwise: bool
 ) -> NDArray[np.float64]:
     """Return the feature correlation r, with NaN for a pair without a defined correlation.
 
-    Without missing values, the correlation is ``np.corrcoef`` of the data
-    (Pearson) or of its average ranks (Spearman). With ``pairwise=True``, it is
-    ``DataFrame.corr`` with ``min_periods=3``. The diagonal is 1.
+    Without missing values, Pearson and Spearman are ``np.corrcoef`` of the
+    data or of its average ranks. With ``pairwise=True``, they are
+    ``DataFrame.corr`` with ``min_periods=3``, and the other methods use
+    :func:`_pairwise_correlation`. The diagonal is 1.
     """
-    if pairwise:
+    if not pairwise:
+        corr = _complete_correlation(X, method)
+    elif method in ("pearson", "spearman"):
         corr = pd.DataFrame(X).corr(method=method, min_periods=3).to_numpy(dtype=float)
     else:
-        data = rankdata(X, axis=0) if method == "spearman" else X
-        corr = np.corrcoef(data, rowvar=False)
+        corr = _pairwise_correlation(X, method)
     undefined = ~np.isfinite(corr)
     undefined |= undefined.T
     r: NDArray[np.float64] = np.where(undefined, np.nan, corr)
@@ -847,7 +936,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
 
     def _validate_module_params(self) -> None:
         """Check the shared parameters. Each message names the parameter and the value."""
-        _check_option("correlation_method", self.correlation_method, ("spearman", "pearson"))
+        _check_option("correlation_method", self.correlation_method, CORRELATION_METHODS)
         _check_option("similarity", self.similarity, ("absolute", "signed", "positive"))
         if not _is_integer(self.min_module_size) or self.min_module_size < 1:
             raise ValueError(
@@ -956,7 +1045,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         if self.me_diss_threshold is not None:
             X_merge = (
                 pd.DataFrame(X_imputed).rank(axis=0).to_numpy()
-                if self.correlation_method == "spearman"
+                if self.correlation_method in RANK_METHODS
                 else X_imputed
             )
             labels = _name_by_size(self._merge_close_modules(X_merge, labels, protect=GREY))

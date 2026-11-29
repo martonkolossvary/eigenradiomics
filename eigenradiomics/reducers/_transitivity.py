@@ -252,8 +252,12 @@ class TransitivityModuleReducer(_SimilarityModuleReducer):
         features has p(p - 1)/2 variables and p(p - 1)(p - 2)/2 constraints.
     max_passes : int, default=100
         The largest number of local-search passes from each start.
-    correlation_method : {"spearman", "pearson"}, default="spearman"
-        The correlation behind the similarity.
+    correlation_method : str, default="spearman"
+        The correlation behind the similarity: "spearman", "pearson", "kendall"
+        (Kendall's tau-b), "bicor" (the biweight midcorrelation of R WGCNA) or
+        "gaussian_rank" (the Pearson r of the normal scores of the ranks). The
+        last three resist outliers. See "Choose the correlation" in the reducer
+        guide.
     similarity : {"absolute", "signed", "positive"}, default="absolute"
         "absolute": abs(r), so anti-correlated features can share a module;
         "signed": (1 + r) / 2; "positive": max(r, 0).

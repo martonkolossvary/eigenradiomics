@@ -7,10 +7,13 @@ import pickle
 import subprocess
 import sys
 import textwrap
+import warnings
 
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import ndtri
+from scipy.stats import rankdata
 from sklearn.feature_selection import VarianceThreshold
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
@@ -321,7 +324,7 @@ class TestWGCNAReducerParameterValidation:
             ("n_module_components", "invalid", "n_module_components must be a positive integer"),
             ("n_jobs", 0, "n_jobs must be a non-zero integer"),
             ("n_jobs", 1.5, "n_jobs must be a non-zero integer"),
-            ("correlation_method", "kendall", "correlation_method must be one of"),
+            ("correlation_method", "distance", "correlation_method must be one of"),
             ("power_min", 0, "power_min must be a positive integer"),
             ("power_max", 0, "power_max must be an integer >= power_min"),
         ],
@@ -885,6 +888,39 @@ class TestWGCNAReducerCorrelationMethod:
         p = WGCNAReducer(correlation_method="pearson", **common).fit(small_feature_matrix)
         s = WGCNAReducer(correlation_method="spearman", **common).fit(small_feature_matrix)
         assert not np.allclose(p.tom_, s.tom_)
+
+    @pytest.mark.parametrize("network_type", ["unsigned", "signed", "signed hybrid"])
+    def test_an_own_correlation_gives_the_network_of_its_r(
+        self, small_feature_matrix, network_type
+    ):
+        """The Gaussian rank r is the Pearson r of the normal scores of the ranks, so its
+        network (given to PyWGCNA as a similarity) equals the Pearson network of the scores.
+        """
+        common = dict(
+            soft_power=6, min_module_size=20, store_tom=True, verbose=0, network_type=network_type
+        )
+        X = small_feature_matrix
+        own = WGCNAReducer(correlation_method="gaussian_rank", **common).fit(X)
+        scores = ndtri(rankdata(X, axis=0) / (len(X) + 1))
+        pearson = WGCNAReducer(correlation_method="pearson", **common).fit(scores)
+        np.testing.assert_allclose(own.tom_, pearson.tom_, atol=1e-10)
+        assert own.module_labels_ == pearson.module_labels_
+
+    @pytest.mark.parametrize("method", ["kendall", "bicor", "gaussian_rank"])
+    def test_robust_correlations_fit_with_missing_values(self, small_feature_df, method):
+        X = small_feature_df.mask(np.random.default_rng(0).random(small_feature_df.shape) < 0.05)
+        r = WGCNAReducer(
+            soft_power="auto",
+            min_module_size=20,
+            correlation_method=method,
+            missing_strategy="pairwise",
+            verbose=0,
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            Y = r.fit_transform(X)
+        assert len([m for m in r.get_module_assignments() if m != "grey"]) == 5
+        assert np.isfinite(Y).all()
 
 
 class TestWGCNAReducerPowerRange:

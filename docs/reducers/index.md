@@ -117,6 +117,80 @@ artifacts.similarity     # feature × feature DataFrame, or None
 
 ---
 
+## Choose the correlation
+
+The module reducers (WGCNA, hierarchical, medoid, affinity, density peak and
+transitivity) share `correlation_method`. It sets the correlation r behind the
+feature similarity S (`similarity`: |r|, (1 + r)/2 or max(r, 0)). It changes
+how the reducer finds the modules. It does not change the scores: the
+eigengene loadings always use the data that the reducer gets.
+
+| `correlation_method` | What it measures | Resists outliers | Use it when |
+|---|---|---|---|
+| `"spearman"` (default; WGCNA: `"pearson"`) | The Pearson r of the ranks | Partly | Links of any monotone shape. A safe default. |
+| `"pearson"` | The linear link | No | The features are clean and close to normal, for example after `RadiomicsPrepTransformer`. |
+| `"kendall"` | Kendall's tau-b: concordant minus discordant patient pairs | Yes, the most of the rank measures (Croux & Dehon 2010) | Small samples, many ties, or outliers. |
+| `"bicor"` | The biweight midcorrelation: a Pearson-type r that gives outliers less weight | Yes | Linear links with some outliers. It is the robust choice of the WGCNA authors. |
+| `"gaussian_rank"` | The Pearson r of the normal scores of the ranks (Boudt et al. 2012) | Yes | As Spearman, but as precise as Pearson for normal data. |
+
+- **Kendall's tau is smaller than r** for the same link. For normal data,
+  tau = (2/π) arcsin(r): r = 0.7 gives tau = 0.49, and r = 0.9 gives
+  tau = 0.71. Use a lower `min_similarity` (hierarchical) or `threshold`
+  (transitivity) with Kendall. The other measures are close to r for normal
+  data.
+- **`"bicor"` is R WGCNA `bicor(x, maxPOutliers = 0.05)`**, the setting that
+  the [WGCNA FAQ](https://horvath.genetics.ucla.edu/html/CoexpressionNetwork/Rpackages/WGCNA/faq.html)
+  advises. The results equal R within 1e-12. A feature with more than half of
+  its values equal has a median absolute deviation (MAD) of 0. bicor then
+  uses the Pearson score for it, as R does.
+- **Kendall takes more time.** The time grows with the square of the number of
+  patients: about 1 second for 500 patients and 1,000 features, against
+  0.03 seconds for the other measures.
+- **Missing values.** With `missing_strategy="pairwise"`, each feature pair
+  uses the rows where both features have a value, as R
+  `use = "pairwise.complete.obs"`.
+
+Not available, and why:
+
+- **Distance correlation, mutual information and MIC** measure any link, but
+  they have no sign. A module of features with a link that is not monotone has
+  no shared first principal component, so its eigengene is poor. They are also
+  slow for many features.
+- **Shepherd's pi and skipped correlations** remove the outliers of each pair
+  with a robust fit. Thousands of pairs need thousands of fits, which is too
+  slow.
+- **Percentage bend and winsorized correlations** are close to bicor. A
+  winsorized correlation is Pearson after
+  `RadiomicsPrepTransformer(skip_yeo_johnson=True)`.
+
+### Preprocess before the correlation
+
+To change the data of both the modules and the scores, put a transformer
+before the reducer in a `Pipeline`. The pipeline fits the transformer on the
+training rows only, so cross-validation stays free of leakage. A z-score
+alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.
+
+| Step | Transformer |
+|---|---|
+| Winsorize, Yeo-Johnson and z-score (keeps missing values) | `RadiomicsPrepTransformer` |
+| Log of positive features | `FunctionTransformer(np.log1p, feature_names_out="one-to-one")` (scikit-learn) |
+| Batch (scanner or centre) | `ComBatHarmonizer`, with the batch through metadata routing |
+| Size | `SizeAdjuster`, before the pipeline: it needs the size of each row |
+
+```python
+from sklearn.pipeline import Pipeline
+
+from eigenradiomics import HierarchicalModuleReducer, RadiomicsPrepTransformer
+
+pipe = Pipeline([
+    ("prep", RadiomicsPrepTransformer().set_output(transform="pandas")),
+    ("modules", HierarchicalModuleReducer(correlation_method="bicor", missing_strategy="pairwise")),
+])
+scores = pipe.fit_transform(X_train)   # X_train can have missing values
+```
+
+---
+
 ## Reducers Directory
 
 | Reducer | Category | Description |

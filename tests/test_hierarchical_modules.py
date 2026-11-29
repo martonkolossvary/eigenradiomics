@@ -153,15 +153,34 @@ def test_features_that_the_dynamic_cut_leaves_out_are_grey_with_a_warning() -> N
 
 
 @pytest.mark.parametrize("name", FEATURE_SETS)
-@pytest.mark.parametrize("method", ["pearson", "spearman"])
+@pytest.mark.parametrize("method", ["pearson", "spearman", "kendall", "bicor"])
 @pytest.mark.parametrize("pairwise", [False, True])
 def test_similarity_equals_r_cor(name: str, method: str, pairwise: bool) -> None:
-    """D = 1 - S equals R 1 - abs(cor(X, method)) within 1e-12, on both code paths."""
+    """D = 1 - S equals the R distance within 1e-12, on both code paths.
+
+    R gives 1 - abs(cor(X, method)), and for "bicor" 1 - abs(WGCNA::bicor(X,
+    maxPOutliers = 0.05)). Every third feature is skewed, so the weight of bicor
+    widens on one side.
+    """
     X = reference_features(name).to_numpy()
     S, D, n_undefined = _feature_similarity(X, method, "absolute", pairwise)
     expected = np.asarray(R_REFERENCE["features"][name][f"{method}_distance"])
     np.testing.assert_allclose(D, expected, rtol=0, atol=1e-12)
     np.testing.assert_allclose(S, 1.0 - expected, rtol=0, atol=1e-12)
+    assert n_undefined == 0
+
+
+@pytest.mark.parametrize("name", FEATURE_SETS)
+@pytest.mark.parametrize("method", ["kendall", "bicor"])
+def test_pairwise_similarity_with_missing_values_equals_r(name: str, method: str) -> None:
+    """Each pair uses its shared rows, as R with use = "pairwise.complete.obs"."""
+    X = reference_features(name).to_numpy()
+    X[[1, 8, 29], 0] = np.nan  # the values that with_missing() in r_reference.R removes
+    X[[3, 8], 3] = np.nan
+    X[10, 5] = np.nan
+    _, D, n_undefined = _feature_similarity(X, method, "absolute", True)
+    expected = np.asarray(R_REFERENCE["features"][name][f"{method}_missing_distance"])
+    np.testing.assert_allclose(D, expected, rtol=0, atol=1e-12)
     assert n_undefined == 0
 
 

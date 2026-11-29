@@ -31,6 +31,7 @@ import eigenradiomics.reducers  # noqa: E402
 from eigenradiomics.analysis import compute_module_membership, identify_hub_features  # noqa: E402
 from eigenradiomics.artifacts import PairedReductionResult  # noqa: E402
 from eigenradiomics.plotting import module_color_map, plot_clustered_heatmap  # noqa: E402
+from eigenradiomics.preprocessing import RadiomicsPrepTransformer  # noqa: E402
 from eigenradiomics.reducers import (  # noqa: E402
     BaseModuleReducer,
     HierarchicalModuleReducer,
@@ -38,6 +39,7 @@ from eigenradiomics.reducers import (  # noqa: E402
 )
 from eigenradiomics.reducers._affinity import AffinityModuleReducer  # noqa: E402
 from eigenradiomics.reducers._density_peaks import DensityPeakModuleReducer  # noqa: E402
+from eigenradiomics.reducers._modules import CORRELATION_METHODS  # noqa: E402
 from eigenradiomics.reducers._transitivity import TransitivityModuleReducer  # noqa: E402
 from tests.module_cases import fit_quietly, module_data, partition  # noqa: E402
 
@@ -149,6 +151,43 @@ def test_pipeline_and_grid_search(make: Callable[..., BaseModuleReducer]) -> Non
         warnings.simplefilter("ignore")
         search.fit(X, y)
     assert search.best_params_["modules__min_module_size"] in (2, 3)
+
+
+@pytest.mark.parametrize("method", CORRELATION_METHODS)
+def test_every_correlation_method_finds_the_same_clear_modules(
+    make: Callable[..., BaseModuleReducer], method: str
+) -> None:
+    """The planted features group the same way.
+
+    Some methods put the noise features into the nearest module, and a small change of
+    a similarity can change that module, so only the planted features count. On many
+    seeds, CDP with its default dc puts two centres into one planted module with every
+    correlation (also Spearman); this seed is one that CDP solves.
+    """
+    X, _, truth = module_data(seed=21)
+    planted = frozenset(X.columns[truth >= 0])
+
+    def groups(reducer: BaseModuleReducer) -> set[frozenset[str]]:
+        return {members & planted for members in partition(reducer)} - {frozenset()}
+
+    expected = groups(fit_quietly(make(), X))
+    assert groups(fit_quietly(make(correlation_method=method), X)) == expected
+
+
+def test_preprocessing_in_a_pipeline_feeds_the_correlation(
+    make: Callable[..., BaseModuleReducer],
+) -> None:
+    """A transformer before the reducer changes the data of the modules and of the scores."""
+    X, _, _ = module_data(seed=17)
+    X = X.mask(np.random.default_rng(1).random(X.shape) < 0.05)
+    prep = RadiomicsPrepTransformer().set_output(transform="pandas")
+    pipe = Pipeline([("prep", prep), ("modules", make(missing_strategy="pairwise"))])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        scores = pipe.fit_transform(X)
+        direct = make(missing_strategy="pairwise").fit(clone(prep).fit_transform(X))
+    assert partition(pipe.named_steps["modules"]) == partition(direct)
+    assert np.isfinite(scores).all()
 
 
 def test_parallel_jobs_give_the_same_scores(make: Callable[..., BaseModuleReducer]) -> None:
@@ -272,7 +311,7 @@ def test_three_samples_by_three_features(make: Callable[..., BaseModuleReducer])
 @pytest.mark.parametrize(
     ("params", "name"),
     [
-        ({"correlation_method": "kendall"}, "correlation_method"),
+        ({"correlation_method": "distance"}, "correlation_method"),
         ({"similarity": "cosine"}, "similarity"),
         ({"min_module_size": 0}, "min_module_size"),
         ({"include_grey": "yes"}, "include_grey"),

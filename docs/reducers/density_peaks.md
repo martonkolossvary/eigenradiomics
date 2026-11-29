@@ -50,6 +50,7 @@ reducer.rho_, reducer.delta_, reducer.gamma_
 | `n_modules` | `"auto"` | Give an integer when the decision graph shows a clear gap. |
 | `dc`, `dc_quantile` | `"auto"`, `0.02` | About 2% of the pairs closer than dc (Rodriguez and Laio). |
 | `kernel` | `"gaussian"` | `"cutoff"` counts the neighbours; it gives more ties. |
+| `correlation_method` | `"spearman"` | The correlation behind S. Use `"kendall"`, `"bicor"` or `"gaussian_rank"` when outliers can drive a correlation. See [Choose the correlation](index.md#choose-the-correlation). |
 | `min_module_size` | `2` | A noise feature can become a centre; this makes its module grey. |
 
 ---

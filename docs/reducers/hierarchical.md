@@ -55,6 +55,7 @@ reducer.module_summary_      # size, representative, variance explained, mean si
 | `pam_stage` | `True` | For `cut="dynamic"`: put each feature that the tree cut leaves out into the nearest module, if it is near enough (as R). Set it to False to keep these features grey. |
 | `pam_respect_dendro` | `True` | For `cut="dynamic"` with the PAM stage: use only the modules on the feature's own branch of the tree, as R does by default. |
 | `linkage_method` | `"average"` | `"average"` is a good default. `"complete"` gives tight modules. `"single"` can chain features into one large module. |
+| `correlation_method` | `"spearman"` | The correlation behind S. Use `"kendall"`, `"bicor"` or `"gaussian_rank"` when outliers can drive a correlation. See [Choose the correlation](index.md#choose-the-correlation). |
 | `similarity` | `"absolute"` | `"absolute"` keeps anti-correlated features in one module, because the sign of a radiomics feature is often arbitrary. `"signed"` and `"positive"` split them. |
 | `min_module_size` | `2` | Raise it to keep only larger modules. |
 | `summary` | `"eigengene"` | `"medoid"` scores each module by its z-scored representative feature, which is easy to report. |

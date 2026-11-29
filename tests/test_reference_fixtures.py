@@ -42,7 +42,17 @@ def test_reference_holds_every_set_and_method() -> None:
     """The JSON file holds the results that the parity tests read."""
     for name in ("features_a", "features_b"):
         entry = R_REFERENCE["features"][name]
-        assert set(entry) == {"pearson_distance", "spearman_distance", "hclust", "dynamic", "pam"}
+        assert set(entry) == {
+            "pearson_distance",
+            "spearman_distance",
+            "kendall_distance",
+            "bicor_distance",
+            "kendall_missing_distance",
+            "bicor_missing_distance",
+            "hclust",
+            "dynamic",
+            "pam",
+        }
         assert set(entry["hclust"]) == {"average", "complete", "single", "mcquitty"}
         assert set(entry["pam"]) == {"original", "f_3"}
         assert len(entry["dynamic"]["labels"]) == 10

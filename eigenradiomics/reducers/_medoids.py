@@ -41,8 +41,12 @@ class MedoidModuleReducer(_SimilarityModuleReducer):
     max_iter : int, default=100
         The largest number of swap rounds. Each round makes the best swap. PAM
         stops earlier when no swap lowers the mean distance.
-    correlation_method : {"spearman", "pearson"}, default="spearman"
-        The correlation behind the similarity.
+    correlation_method : str, default="spearman"
+        The correlation behind the similarity: "spearman", "pearson", "kendall"
+        (Kendall's tau-b), "bicor" (the biweight midcorrelation of R WGCNA) or
+        "gaussian_rank" (the Pearson r of the normal scores of the ranks). The
+        last three resist outliers. See "Choose the correlation" in the reducer
+        guide.
     similarity : {"absolute", "signed", "positive"}, default="absolute"
         "absolute": abs(r), so anti-correlated features can share a module;
         "signed": (1 + r) / 2; "positive": max(r, 0).

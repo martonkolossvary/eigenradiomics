@@ -49,6 +49,7 @@ reducer.module_summary_     # size, representative, variance explained, medoid
 |-----------|---------|----------|
 | `n_modules` | `"auto"` | Give an integer when you know the number of modules. "auto" uses the silhouette. |
 | `n_modules_range` | `(2, 30)` | The k values for "auto". The reducer stops at the number of non-constant features minus 1. |
+| `correlation_method` | `"spearman"` | The correlation behind S. Use `"kendall"`, `"bicor"` or `"gaussian_rank"` when outliers can drive a correlation. See [Choose the correlation](index.md#choose-the-correlation). |
 | `similarity` | `"absolute"` | `"absolute"` keeps anti-correlated features in one module. `"signed"` and `"positive"` split them. |
 | `min_module_size` | `2` | PAM gives every feature a module. Raise this value to make small clusters grey. |
 | `representative_candidates` | `None` | Give, for example, the features with a good ICC, so that a reproducible feature represents each module. |

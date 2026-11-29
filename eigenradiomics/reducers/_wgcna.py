@@ -23,7 +23,13 @@ from sklearn.utils.validation import check_is_fitted
 
 from eigenradiomics import _r_colors
 from eigenradiomics.reducers._dynamic_tree_cut import _MAX_CORE_SCATTER, cutree_hybrid
-from eigenradiomics.reducers._modules import BaseModuleReducer, _is_integer
+from eigenradiomics.reducers._modules import (
+    CORRELATION_METHODS,
+    RANK_METHODS,
+    BaseModuleReducer,
+    _feature_correlation,
+    _is_integer,
+)
 
 if TYPE_CHECKING:
     import matplotlib.figure
@@ -97,10 +103,13 @@ class WGCNAReducer(BaseModuleReducer):
     tom_type : str
         ``"signed"`` | ``"unsigned"``.
     correlation_method : str
-        ``"pearson"`` (default) or ``"spearman"``.  Spearman rank-transforms the
-        features for network construction (adjacency, TOM, clustering, merging),
-        making the network robust to monotone non-linearities; the stored
-        eigengene loadings are computed on the original scale so ``transform``
+        ``"pearson"`` (default), ``"spearman"``, ``"kendall"`` (Kendall's
+        tau-b), ``"bicor"`` (the biweight midcorrelation of R WGCNA, with
+        ``maxPOutliers = 0.05``) or ``"gaussian_rank"`` (the Pearson r of the
+        normal scores of the ranks). The last three resist outliers. The
+        method sets the network (adjacency, TOM, clustering); the rank methods
+        (Spearman, Kendall, Gaussian rank) also merge the modules on the ranks.
+        The stored eigengene loadings use the original scale, so ``transform``
         of unseen data stays leakage-safe.
     soft_power : int or ``"auto"``
         Soft-thresholding power.  ``"auto"`` selects via scale-free topology:
@@ -296,10 +305,9 @@ class WGCNAReducer(BaseModuleReducer):
         valid_tom_types = {"signed", "unsigned"}
         if self.tom_type not in valid_tom_types:
             raise ValueError(f"tom_type must be one of {valid_tom_types}, got {self.tom_type!r}.")
-        valid_correlation_methods = {"pearson", "spearman"}
-        if self.correlation_method not in valid_correlation_methods:
+        if self.correlation_method not in CORRELATION_METHODS:
             raise ValueError(
-                f"correlation_method must be one of {valid_correlation_methods}, "
+                f"correlation_method must be one of {list(CORRELATION_METHODS)}, "
                 f"got {self.correlation_method!r}."
             )
         if not _is_integer(self.power_min) or self.power_min < 1:
@@ -354,16 +362,26 @@ class WGCNAReducer(BaseModuleReducer):
         n_net = self.network_features_.size
         net_names = feature_names[self.network_features_]
 
-        if self.correlation_method == "spearman":
+        if self.correlation_method in RANK_METHODS:
             X_net = pd.DataFrame(X_imputed).rank(axis=0).to_numpy()
         else:
             X_net = X_imputed
         X_topo = X_net[:, self.network_features_]
+        # PyWGCNA computes Pearson r from the data itself; the other
+        # correlations come in as a similarity matrix.
+        own_correlation = self.correlation_method not in ("pearson", "spearman")
 
         with self._capture_output(), _pywgcna_settings():
-            if self.missing_strategy == "pairwise":
-                df_net = pd.DataFrame(X_topo, columns=net_names)
-                corr = df_net.corr(method="pearson", min_periods=3).to_numpy()
+            if self.missing_strategy == "pairwise" or own_correlation:
+                if own_correlation:
+                    corr = _feature_correlation(
+                        X_imputed[:, self.network_features_],
+                        self.correlation_method,
+                        self.missing_strategy == "pairwise",
+                    )
+                else:
+                    df_net = pd.DataFrame(X_topo, columns=net_names)
+                    corr = df_net.corr(method="pearson", min_periods=3).to_numpy()
                 undefined = ~np.isfinite(corr)
                 np.fill_diagonal(undefined, False)
                 corr_mat = np.nan_to_num(corr, nan=0.0)
@@ -416,7 +434,7 @@ class WGCNAReducer(BaseModuleReducer):
                 self.soft_power_criteria_met_ = None
 
             # --- 2. Adjacency matrix ---
-            if self.missing_strategy == "pairwise":
+            if not data_is_expr:
                 adj: Any = (sim_mat**self.soft_power_).astype(float)
                 np.fill_diagonal(adj, 1.0)
             else:

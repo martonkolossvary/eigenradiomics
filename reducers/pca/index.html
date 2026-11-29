@@ -18,7 +18,7 @@
         <link rel="prev" href="../transitivity/">
       
       
-        <link rel="next" href="../factor_analysis/">
+        <link rel="next" href="../robust_pca/">
       
       
         
@@ -1086,6 +1086,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../robust_pca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with robust PCA (outliers)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2338,7 +2366,12 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">Y</span> <span class="o">=</span> <span class="n">pca</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># output columns are named &#39;pca_0&#39;, &#39;pca_1&#39;, ...</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># Or let Horn&#39;s parallel analysis choose (give z-scored features)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">pca</span> <span class="o">=</span> <span class="n">PCAReducer</span><span class="p">(</span><span class="n">n_components</span><span class="o">=</span><span class="s2">&quot;parallel&quot;</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">pca</span><span class="o">.</span><span class="n">parallel_table_</span>  <span class="c1"># each eigenvalue against its 95% threshold</span>
 </code></pre></div>
+<p>For outlying patients, see <a href="../robust_pca/">robust PCA</a>.</p>
 <hr />
 <h2 id="sparse-pca-sparsepcareducer">Sparse PCA (<code>SparsePCAReducer</code>)</h2>
 <p><code>SparsePCAReducer</code> wraps <code>sklearn.decomposition.SparsePCA</code>. It introduces an <span class="arithmatex">\(L_1\)</span> penalty to find sparse components, where each component is a linear combination of only a small subset of the original features.</p>

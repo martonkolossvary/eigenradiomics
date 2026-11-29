@@ -968,6 +968,34 @@
   
   
     <li class="md-nav__item">
+      <a href="robust_pca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with robust PCA (outliers)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="factor_analysis/" class="md-nav__link">
         
   
@@ -2664,9 +2692,14 @@ alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.</p>
 <td style="text-align: left;">Standard linear Principal Component Analysis with full reconstruction support.</td>
 </tr>
 <tr>
+<td style="text-align: left;"><a href="robust_pca/"><code>RobustPCAReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Spherical PCA (Locantore et al. 1999): a few outlying patients cannot turn the axes.</td>
+</tr>
+<tr>
 <td style="text-align: left;"><a href="factor_analysis/"><code>FactorAnalysisReducer</code></a></td>
 <td style="text-align: left;">Inductive</td>
-<td style="text-align: left;">Maximum-likelihood factor analysis with varimax rotation and Horn's parallel analysis.</td>
+<td style="text-align: left;">Maximum-likelihood factor analysis with a varimax, quartimax or promax rotation and Horn's parallel analysis.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="ica/"><code>ICAReducer</code></a></td>

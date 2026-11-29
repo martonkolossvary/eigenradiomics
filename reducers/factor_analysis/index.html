@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://martonkolossvary.github.io/eigenradiomics/reducers/factor_analysis/">
       
       
-        <link rel="prev" href="../pca/">
+        <link rel="prev" href="../robust_pca/">
       
       
         <link rel="next" href="../ica/">
@@ -953,6 +953,34 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../robust_pca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with robust PCA (outliers)
   
 
     
@@ -2217,7 +2245,8 @@ The factors z are independent with unit variance, and each feature has a noise
 variance of its own (its uniqueness). PCA puts all variance of a feature into
 the components; factor analysis keeps the variance that a feature does not
 share apart. A varimax rotation then makes each feature load on few factors, so
-that a factor is easier to name.</p>
+that a factor is easier to name. Radiomic factors often correlate (size moves
+texture); the oblique promax rotation allows this.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FactorAnalysisReducer</span><span class="p">,</span> <span class="n">RadiomicsPrepTransformer</span>
@@ -2240,15 +2269,21 @@ that a factor is easier to name.</p>
    feature correlation matrix that exceed the 95% quantile of the same
    eigenvalue in data with each feature shuffled on its own.</li>
 <li>scikit-learn <code>FactorAnalysis</code> fits the loadings and the uniquenesses.</li>
-<li>The rotation (<code>"varimax"</code>, <code>"quartimax"</code> or None) turns the loadings. It
-   changes neither the fit nor the uniquenesses.</li>
+<li>The rotation (<code>"varimax"</code>, <code>"quartimax"</code>, <code>"promax"</code> or None) turns the
+   loadings. It changes neither the fit nor the uniquenesses. Promax is R's
+   <code>promax</code> with m = 4: a varimax with Kaiser normalization, then a fit to the
+   fourth power of its loadings. The loadings are then the pattern (the weight
+   of each factor in a feature), and <code>factor_correlations_</code> holds the
+   correlations of the factors.</li>
 <li>The factors are sorted by their sum of squared loadings, and each factor has
    its largest abs(loading) positive.</li>
-<li><code>transform</code> gives the posterior mean of the factors of each row;
-   <code>inverse_transform</code> gives Y W + mean.</li>
+<li><code>transform</code> gives the posterior mean of the factors of each row, with the
+   factor correlations as their prior; <code>inverse_transform</code> gives Y W + mean.</li>
 </ol>
 <p>On the stored test data, the uniquenesses and the varimax loadings equal R
-<code>factanal</code> and <code>varimax(normalize = FALSE)</code> within 1e-4 and 1e-3.</p>
+<code>factanal</code> and <code>varimax(normalize = FALSE)</code> within 1e-4 and 1e-3. The promax
+loadings and factor correlations equal R <code>promax</code> within 1e-3 (with a varimax
+stop rule of 1e-12 in R instead of its default 1e-5).</p>
 <hr />
 <h2 id="choose-the-parameters">Choose the parameters</h2>
 <table>
@@ -2268,7 +2303,7 @@ that a factor is easier to name.</p>
 <tr>
 <td><code>rotation</code></td>
 <td><code>"varimax"</code></td>
-<td><code>"varimax"</code> spreads the variance over the factors; <code>"quartimax"</code> favours one general factor; None keeps the unrotated fit.</td>
+<td><code>"varimax"</code> spreads the variance over the factors; <code>"quartimax"</code> favours one general factor; <code>"promax"</code> lets the factors correlate and gives simpler loadings; None keeps the unrotated fit.</td>
 </tr>
 <tr>
 <td><code>n_permutations</code></td>

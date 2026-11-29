@@ -973,6 +973,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/robust_pca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with robust PCA (outliers)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reducers/factor_analysis/" class="md-nav__link">
         
   
@@ -2584,10 +2612,12 @@ over correlated features (<code>0.05 / M_eff</code>):</p>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">m_eff</span> <span class="o">=</span> <span class="n">effective_number_of_features</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">))</span>
 </code></pre></div>
 <p><code>plot_module_trait_heatmap</code> draws it as the classic WGCNA figure: modules ×
-traits, r printed in each cell, and a black box (with bold text) on each cell
-with an FDR below <code>alpha</code>. Each row gets a colour swatch in the module colours of
-the clustered heatmap; pass <code>module_colors=</code> for other colours, or <code>"r"</code> for the
-R WGCNA colours:</p>
+traits, r printed in each cell, and a box (with bold text) on each cell with an
+FDR below <code>alpha</code>. The cells are square and use the azure-to-pink scale of the
+correlation panels; the box and the text are white on a dark cell and black on a
+light one. Each row gets a colour swatch in the module colours of the clustered
+heatmap; pass <code>module_colors=</code> for other colours, or <code>"r"</code> for the R WGCNA
+colours:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_module_trait_heatmap</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_trait_heatmap</span><span class="p">(</span><span class="n">mtr</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Module-trait relationships&quot;</span><span class="p">)</span>
@@ -2611,42 +2641,64 @@ R WGCNA colours:</p>
 <a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">)</span>
 <a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="nb">print</span><span class="p">(</span><span class="n">hubs_df</span><span class="p">)</span>  <span class="c1"># Columns: cluster, feature, k_ME, rank</span>
 </code></pre></div>
-<p>You can plot this relationship dynamically and accessibly (complying with OUP science figure guidelines):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_hub_significance</span>
+<p><code>plot_module_hubs</code> shows the hubs of all modules in one figure: a square panel
+for each module with the membership (|kME|) against -log10 p of its members, a
+strip in the module colour, a grey band for the hub zone (|kME| ≥ 0.8), and the
+Spearman rho of each module. The top features (in the hub zone, at FDR &lt; 0.05,
+with the lowest p) get numbers in the panel, and their names stand under it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_module_hubs</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># clinical_assoc: a Series of feature name -&gt; association with a trait (e.g. |r|)</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># PyWGCNA chooses the module names, so read them from the fitted reducer</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">target</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">module_names_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># Plot k_ME vs. raw association strength</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_hub_significance</span><span class="p">(</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="n">k_me</span><span class="p">,</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">feature_significance</span><span class="o">=</span><span class="n">clinical_assoc</span><span class="p">,</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="n">cluster_labels</span><span class="o">=</span><span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">()</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>    <span class="n">target_cluster</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;accessible_hub_plot.png&quot;</span><span class="p">,</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="p">)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">labels</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">()</span><span class="o">.</span><span class="n">cluster_labels</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_hubs</span><span class="p">(</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">k_me</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">labels</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="n">result</span><span class="p">,</span>                  <span class="c1"># a FeatureAssociationResult, or a table with p_value and p_fdr</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="n">one_per</span><span class="o">=</span><span class="s2">&quot;feature_name&quot;</span><span class="p">,</span>  <span class="c1"># one top feature for each base feature</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;module_hubs.png&quot;</span><span class="p">,</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">)</span>
+</code></pre></div>
+<p>The strips take the module colours of <code>module_color_map</code>; after a signed heatmap,
+pass <code>module_colors=module_color_map(labels, heatmap=DIVERGING_CMAP)</code>, so that a
+module keeps its colour.</p>
+<p>The page is 180 mm wide and at most 170 mm high; more modules make the panels
+smaller, and below 30 mm the figure grows and warns. <code>signed=True</code> shows kME with
+its sign. The older single-module figure stays available:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_hub_significance</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1"># clinical_assoc: a Series of feature name -&gt; association with a trait (e.g. |r|)</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># PyWGCNA chooses the module names, so read them from the fitted reducer</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">target</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">module_names_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># Plot k_ME vs. raw association strength</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_hub_significance</span><span class="p">(</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="n">k_me</span><span class="p">,</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>    <span class="n">feature_significance</span><span class="o">=</span><span class="n">clinical_assoc</span><span class="p">,</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>    <span class="n">cluster_labels</span><span class="o">=</span><span class="n">reducer</span><span class="o">.</span><span class="n">get_reduction_artifacts</span><span class="p">()</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>    <span class="n">target_cluster</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;accessible_hub_plot.png&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="radiomics-feature-group-over-representation-analysis-ora">Radiomics Feature Group Over-Representation Analysis (ORA)</h2>
 <p>Over-Representation Analysis determines whether features belonging to a particular functional family, filter class, or anatomical compartment are statistically enriched within discovered co-expression modules.</p>
 <h3 id="using-reducerget_catalog_enrichment">Using <code>reducer.get_catalog_enrichment()</code></h3>
 <p>You can query enrichment directly from a fitted reducer or a <a href="../../reducers/#reduction-artifacts"><code>ReductionArtifacts</code></a>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeatureCatalog</span><span class="p">,</span> <span class="n">WGCNAReducer</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">reducer</span> <span class="o">=</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">reducer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_df</span><span class="p">)</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">catalog</span> <span class="o">=</span> <span class="n">FeatureCatalog</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span><span class="s2">&quot;feature_catalog.csv&quot;</span><span class="p">)</span>   <span class="c1"># Pictologics describe_features() table</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># Test enrichment across multiple catalog columns:</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="n">enrichment_df</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">get_catalog_enrichment</span><span class="p">(</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>    <span class="n">catalog</span><span class="p">,</span>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;family&quot;</span><span class="p">,</span> <span class="s2">&quot;family_group&quot;</span><span class="p">],</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>    <span class="n">method</span><span class="o">=</span><span class="s2">&quot;fisher&quot;</span><span class="p">,</span>         <span class="c1"># &quot;fisher&quot; | &quot;chi2&quot; | &quot;hypergeometric&quot;</span>
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>    <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;greater&quot;</span><span class="p">,</span>   <span class="c1"># &quot;greater&quot; (enrichment) | &quot;less&quot; (depletion) | &quot;two-sided&quot;</span>
-<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="p">)</span>
-<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="nb">print</span><span class="p">(</span><span class="n">enrichment_df</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeatureCatalog</span><span class="p">,</span> <span class="n">WGCNAReducer</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">reducer</span> <span class="o">=</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">reducer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_df</span><span class="p">)</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">catalog</span> <span class="o">=</span> <span class="n">FeatureCatalog</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span><span class="s2">&quot;feature_catalog.csv&quot;</span><span class="p">)</span>   <span class="c1"># Pictologics describe_features() table</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="c1"># Test enrichment across multiple catalog columns:</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="n">enrichment_df</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">get_catalog_enrichment</span><span class="p">(</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;family&quot;</span><span class="p">,</span> <span class="s2">&quot;family_group&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">method</span><span class="o">=</span><span class="s2">&quot;fisher&quot;</span><span class="p">,</span>         <span class="c1"># &quot;fisher&quot; | &quot;chi2&quot; | &quot;hypergeometric&quot;</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;greater&quot;</span><span class="p">,</span>   <span class="c1"># &quot;greater&quot; (enrichment) | &quot;less&quot; (depletion) | &quot;two-sided&quot;</span>
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="p">)</span>
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="nb">print</span><span class="p">(</span><span class="n">enrichment_df</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </code></pre></div>
 <h3 id="statistical-methods-group-wise-fdr-correction">Statistical Methods &amp; Group-Wise FDR Correction</h3>
 <ul>
@@ -2658,89 +2710,89 @@ R WGCNA colours:</p>
 <hr />
 <h2 id="eigengene-profiles-across-target-groups">Eigengene Profiles across Target Groups</h2>
 <p>To display the level or trajectory of module co-expression throughout disease progression or patient grades:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_eigengene_profiles</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="c1"># Grouped Boxplot (with accessible hatching and strip overlay)</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">fig_box</span> <span class="o">=</span> <span class="n">plot_eigengene_profiles</span><span class="p">(</span><span class="n">eigengenes</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;Grade&quot;</span><span class="p">],</span> <span class="n">trait_name</span><span class="o">=</span><span class="s2">&quot;Grade&quot;</span><span class="p">)</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="c1"># Continuous Scatter (with regression fit line and Pearson r score annotation)</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="n">fig_scatter</span> <span class="o">=</span> <span class="n">plot_eigengene_profiles</span><span class="p">(</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">eigengenes</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;SurvivalTime&quot;</span><span class="p">],</span> <span class="n">trait_name</span><span class="o">=</span><span class="s2">&quot;Survival Days&quot;</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_eigengene_profiles</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1"># Grouped Boxplot (with accessible hatching and strip overlay)</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">fig_box</span> <span class="o">=</span> <span class="n">plot_eigengene_profiles</span><span class="p">(</span><span class="n">eigengenes</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;Grade&quot;</span><span class="p">],</span> <span class="n">trait_name</span><span class="o">=</span><span class="s2">&quot;Grade&quot;</span><span class="p">)</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="c1"># Continuous Scatter (with regression fit line and Pearson r score annotation)</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">fig_scatter</span> <span class="o">=</span> <span class="n">plot_eigengene_profiles</span><span class="p">(</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="n">eigengenes</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;SurvivalTime&quot;</span><span class="p">],</span> <span class="n">trait_name</span><span class="o">=</span><span class="s2">&quot;Survival Days&quot;</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="reproducibility-synteny-plot">Reproducibility Synteny Plot</h2>
 <p>To visually compare feature reproducibility (e.g. ICC or correlation) between two observers/readers, you can use <code>plot_reproducibility_synteny</code>. It displays features along parallel vertical axes with color-coded connection lines representing reproducibility scores:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_reproducibility_synteny</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_reproducibility_synteny</span><span class="p">(</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">reproducibility_results</span><span class="p">,</span>    <span class="c1"># DataFrame from compute_reproducibility</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>            <span class="c1"># FeatureCatalog for family grouping</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="n">metric</span><span class="o">=</span><span class="s2">&quot;icc&quot;</span><span class="p">,</span>               <span class="c1"># Inferred metric to plot</span>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">order</span><span class="o">=</span><span class="n">custom_order_names</span><span class="p">,</span>   <span class="c1"># Optional custom ordering</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Reproducibility Synteny&quot;</span><span class="p">,</span>
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_reproducibility_synteny</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_reproducibility_synteny</span><span class="p">(</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">reproducibility_results</span><span class="p">,</span>    <span class="c1"># DataFrame from compute_reproducibility</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>            <span class="c1"># FeatureCatalog for family grouping</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">metric</span><span class="o">=</span><span class="s2">&quot;icc&quot;</span><span class="p">,</span>               <span class="c1"># Inferred metric to plot</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">order</span><span class="o">=</span><span class="n">custom_order_names</span><span class="p">,</span>   <span class="c1"># Optional custom ordering</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Reproducibility Synteny&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="rwas-manhattan-plot">RWAS Manhattan Plot</h2>
 <p>The Radiomics Wide Association Study (RWAS) Manhattan plot displays association p-values (<span class="arithmatex">\(-\log_{10} p\)</span>) on the vertical axis against features grouped by their family on the horizontal axis:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.feature_models</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_rwas_manhattan</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span> <span class="n">Strip</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># Prepare optional annotation tracks</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">strip</span> <span class="o">=</span> <span class="n">Strip</span><span class="p">(</span><span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family_group&quot;</span><span class="p">])</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">bar</span> <span class="o">=</span> <span class="n">Bar</span><span class="p">(</span><span class="n">reproducibility_results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">],</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;ICC&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="n">corr_panel</span> <span class="o">=</span> <span class="n">CorrPanel</span><span class="p">(</span><span class="n">correlations_df</span><span class="p">)</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="c1"># Render Manhattan plot with bottom tracks</span>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_rwas_manhattan</span><span class="p">(</span>
-<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>    <span class="n">association_result</span><span class="p">,</span>
-<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
-<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>    <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Univariable&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>    <span class="n">strips</span><span class="o">=</span><span class="p">[</span><span class="n">strip</span><span class="p">],</span>
-<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>    <span class="n">bars</span><span class="o">=</span><span class="p">[</span><span class="n">bar</span><span class="p">],</span>
-<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a>    <span class="n">corr_panel</span><span class="o">=</span><span class="n">corr_panel</span><span class="p">,</span>
-<a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;RWAS Manhattan Plot&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.feature_models</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_rwas_manhattan</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span> <span class="n">Strip</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># Prepare optional annotation tracks</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="n">strip</span> <span class="o">=</span> <span class="n">Strip</span><span class="p">(</span><span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family_group&quot;</span><span class="p">])</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="n">bar</span> <span class="o">=</span> <span class="n">Bar</span><span class="p">(</span><span class="n">reproducibility_results</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">],</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;ICC&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="n">corr_panel</span> <span class="o">=</span> <span class="n">CorrPanel</span><span class="p">(</span><span class="n">correlations_df</span><span class="p">)</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="c1"># Render Manhattan plot with bottom tracks</span>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_rwas_manhattan</span><span class="p">(</span>
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>    <span class="n">association_result</span><span class="p">,</span>
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>    <span class="n">catalog</span><span class="o">=</span><span class="n">catalog</span><span class="p">,</span>
+<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>    <span class="n">tier</span><span class="o">=</span><span class="s2">&quot;Univariable&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>    <span class="n">strips</span><span class="o">=</span><span class="p">[</span><span class="n">strip</span><span class="p">],</span>
+<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>    <span class="n">bars</span><span class="o">=</span><span class="p">[</span><span class="n">bar</span><span class="p">],</span>
+<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="n">corr_panel</span><span class="o">=</span><span class="n">corr_panel</span><span class="p">,</span>
+<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;RWAS Manhattan Plot&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="qc-driven-feature-selection-in-a-pipeline">QC-Driven Feature Selection in a Pipeline</h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">FeatureScoreSelector</span><span class="p">,</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">WGCNAReducer</span><span class="p">,</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">compute_reproducibility</span><span class="p">,</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">)</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="n">repro</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">([</span><span class="n">reader1</span><span class="p">,</span> <span class="n">reader2</span><span class="p">])</span>          <span class="c1"># per-feature ICC</span>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="n">icc</span> <span class="o">=</span> <span class="n">repro</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span>                                            <span class="c1"># has &#39;feature&#39; + &#39;icc_2_1&#39;</span>
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="n">pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>    <span class="p">(</span><span class="s2">&quot;prep&quot;</span><span class="p">,</span> <span class="n">RadiomicsPrepTransformer</span><span class="p">()</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)),</span>
-<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>    <span class="p">(</span><span class="s2">&quot;reliable&quot;</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">(</span><span class="n">icc</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.80</span><span class="p">,</span> <span class="n">score_column</span><span class="o">=</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">)),</span>
-<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>    <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
-<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="p">])</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="n">FeatureScoreSelector</span><span class="p">,</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    <span class="n">WGCNAReducer</span><span class="p">,</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    <span class="n">compute_reproducibility</span><span class="p">,</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="p">)</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="n">repro</span> <span class="o">=</span> <span class="n">compute_reproducibility</span><span class="p">([</span><span class="n">reader1</span><span class="p">,</span> <span class="n">reader2</span><span class="p">])</span>          <span class="c1"># per-feature ICC</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="n">icc</span> <span class="o">=</span> <span class="n">repro</span><span class="p">[</span><span class="s2">&quot;ICC&quot;</span><span class="p">]</span>                                            <span class="c1"># has &#39;feature&#39; + &#39;icc_2_1&#39;</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="n">pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>    <span class="p">(</span><span class="s2">&quot;prep&quot;</span><span class="p">,</span> <span class="n">RadiomicsPrepTransformer</span><span class="p">()</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)),</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>    <span class="p">(</span><span class="s2">&quot;reliable&quot;</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">(</span><span class="n">icc</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.80</span><span class="p">,</span> <span class="n">score_column</span><span class="o">=</span><span class="s2">&quot;icc_2_1&quot;</span><span class="p">)),</span>
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>    <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="p">])</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="feeding-eigengenes-into-a-model-leakage-safe-cv">Feeding Eigengenes into a Model (Leakage-Safe CV)</h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.linear_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">LogisticRegression</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupKFold</span><span class="p">,</span> <span class="n">cross_val_score</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">WGCNAReducer</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="n">X</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">to_pipeline_input</span><span class="p">()</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="n">cv</span> <span class="o">=</span> <span class="n">GroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span>
-<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>    <span class="n">Pipeline</span><span class="p">([</span>
-<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>        <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
-<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>        <span class="p">(</span><span class="s2">&quot;clf&quot;</span><span class="p">,</span> <span class="n">LogisticRegression</span><span class="p">()),</span>
-<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>    <span class="p">]),</span>
-<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>    <span class="n">X</span><span class="p">,</span>
-<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>    <span class="n">y</span><span class="p">,</span>
-<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>    <span class="n">groups</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">groups</span><span class="p">,</span>
-<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>    <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">,</span>
-<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.linear_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">LogisticRegression</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupKFold</span><span class="p">,</span> <span class="n">cross_val_score</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">WGCNAReducer</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="n">X</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">to_pipeline_input</span><span class="p">()</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="n">cv</span> <span class="o">=</span> <span class="n">GroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>    <span class="n">Pipeline</span><span class="p">([</span>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>        <span class="p">(</span><span class="s2">&quot;reduce&quot;</span><span class="p">,</span> <span class="n">WGCNAReducer</span><span class="p">(</span><span class="n">soft_power</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="n">min_module_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>        <span class="p">(</span><span class="s2">&quot;clf&quot;</span><span class="p">,</span> <span class="n">LogisticRegression</span><span class="p">()),</span>
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>    <span class="p">]),</span>
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>    <span class="n">X</span><span class="p">,</span>
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>    <span class="n">y</span><span class="p">,</span>
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>    <span class="n">groups</span><span class="o">=</span><span class="n">dataset</span><span class="o">.</span><span class="n">groups</span><span class="p">,</span>
+<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>    <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">,</span>
+<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="module-stability">Module stability</h2>
@@ -2750,11 +2802,11 @@ match in each draw (Hennig 2007). A mean of 0.75 or more is stable, and 0.5 or
 less means that the module dissolves. Wiwie et al. (2015) found that the
 silhouette alone can choose a poor number of modules when groups overlap, so
 check the modules of any method this way.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">MedoidModuleReducer</span><span class="p">,</span> <span class="n">compute_module_stability</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">tables</span> <span class="o">=</span> <span class="n">compute_module_stability</span><span class="p">(</span><span class="n">MedoidModuleReducer</span><span class="p">(),</span> <span class="n">X</span><span class="p">,</span> <span class="n">n_resamples</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">fraction</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;modules&quot;</span><span class="p">]</span>    <span class="c1"># mean and SD of the Jaccard index, share below 0.5 and above 0.75</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">]</span>   <span class="c1"># share of draws in which each feature stays with most of its module</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">MedoidModuleReducer</span><span class="p">,</span> <span class="n">compute_module_stability</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">tables</span> <span class="o">=</span> <span class="n">compute_module_stability</span><span class="p">(</span><span class="n">MedoidModuleReducer</span><span class="p">(),</span> <span class="n">X</span><span class="p">,</span> <span class="n">n_resamples</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">fraction</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;modules&quot;</span><span class="p">]</span>    <span class="c1"># mean and SD of the Jaccard index, share below 0.5 and above 0.75</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">tables</span><span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">]</span>   <span class="c1"># share of draws in which each feature stays with most of its module</span>
 </code></pre></div>
 <hr />
 <h2 id="chance-correlations">Chance correlations</h2>
@@ -2764,10 +2816,10 @@ own, so that no feature is linked to another, and reports how high abs(r) then
 gets. With 60 patients and 100 unrelated features, the largest abs(Spearman r)
 is about 0.49. A module rule below this level, for example
 <code>min_similarity=0.5</code>, can join two features that have no link.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">spurious_correlation_level</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">levels</span> <span class="o">=</span> <span class="n">spurious_correlation_level</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="n">n_permutations</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">levels</span>   <span class="c1"># one row for each quantile: &quot;pair&quot; (one pair) and &quot;largest&quot; (all pairs)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">spurious_correlation_level</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">levels</span> <span class="o">=</span> <span class="n">spurious_correlation_level</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="n">n_permutations</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">levels</span>   <span class="c1"># one row for each quantile: &quot;pair&quot; (one pair) and &quot;largest&quot; (all pairs)</span>
 </code></pre></div>
 <p>Keep <code>min_similarity</code> (hierarchical) and <code>threshold</code> (transitivity) above the
 95% quantile of <code>largest</code>. If that is not possible, check the small modules with
@@ -2776,13 +2828,13 @@ is about 0.49. A module rule below this level, for example
 <h2 id="compare-two-module-solutions">Compare two module solutions</h2>
 <p>Each preprocessing step and each correlation can give other modules from the
 same data (Clarke et al. 2008). Fit the modules both ways and compare them:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">HierarchicalModuleReducer</span><span class="p">,</span> <span class="n">compare_modules</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">spearman</span> <span class="o">=</span> <span class="n">HierarchicalModuleReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">bicor</span> <span class="o">=</span> <span class="n">HierarchicalModuleReducer</span><span class="p">(</span><span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;bicor&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">agreement</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">compare_modules</span><span class="p">(</span><span class="n">spearman</span><span class="p">,</span> <span class="n">bicor</span><span class="p">)</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">agreement</span><span class="p">[</span><span class="s2">&quot;adjusted_rand_index&quot;</span><span class="p">]</span>   <span class="c1"># 1: the same modules; about 0: chance agreement</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="n">table</span>                              <span class="c1"># each module, its best match, and the Jaccard index</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">HierarchicalModuleReducer</span><span class="p">,</span> <span class="n">compare_modules</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">spearman</span> <span class="o">=</span> <span class="n">HierarchicalModuleReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">bicor</span> <span class="o">=</span> <span class="n">HierarchicalModuleReducer</span><span class="p">(</span><span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;bicor&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">agreement</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">compare_modules</span><span class="p">(</span><span class="n">spearman</span><span class="p">,</span> <span class="n">bicor</span><span class="p">)</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">agreement</span><span class="p">[</span><span class="s2">&quot;adjusted_rand_index&quot;</span><span class="p">]</span>   <span class="c1"># 1: the same modules; about 0: chance agreement</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">table</span>                              <span class="c1"># each module, its best match, and the Jaccard index</span>
 </code></pre></div>
 <p>A module with a Jaccard index of 0.75 or more has a clear match (as in
 <code>compute_module_stability</code>). <code>compare_modules</code> also takes a Series of module
@@ -2791,11 +2843,11 @@ labels indexed by the feature names, for example the modules of another cohort.<
 <h2 id="compare-two-component-solutions">Compare two component solutions</h2>
 <p>PCA, factor analysis, ICA, PPCA and MFA give components with loadings. A refit
 can change their sign, order and number, so compare them by matching:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FactorAnalysisReducer</span><span class="p">,</span> <span class="n">compare_components</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">agreement</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">compare_components</span><span class="p">(</span><span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_a</span><span class="p">),</span> <span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_b</span><span class="p">))</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">agreement</span><span class="p">[</span><span class="s2">&quot;mean_congruence&quot;</span><span class="p">]</span>    <span class="c1"># mean abs(Tucker congruence) of the matched pairs</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">table</span>                           <span class="c1"># each pair; a negative congruence means a flipped sign</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FactorAnalysisReducer</span><span class="p">,</span> <span class="n">compare_components</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">agreement</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">compare_components</span><span class="p">(</span><span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_a</span><span class="p">),</span> <span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_b</span><span class="p">))</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">agreement</span><span class="p">[</span><span class="s2">&quot;mean_congruence&quot;</span><span class="p">]</span>    <span class="c1"># mean abs(Tucker congruence) of the matched pairs</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">table</span>                           <span class="c1"># each pair; a negative congruence means a flipped sign</span>
 </code></pre></div>
 <p>Lorenzo-Seva and ten Berge (2006) call a congruence of 0.95 or more equal
 components, and 0.85 to 0.94 fair similarity.</p>
@@ -2803,10 +2855,10 @@ components, and 0.85 to 0.94 fair similarity.</p>
 <h2 id="check-new-patients">Check new patients</h2>
 <p>A frozen model scores any new patient, also one from a new scanner.
 <code>check_new_samples</code> flags the patients that do not fit:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_new_samples</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">checks</span> <span class="o">=</span> <span class="n">check_new_samples</span><span class="p">(</span><span class="n">reducer</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">X_new</span><span class="p">)</span>   <span class="c1"># reducer fitted on X_train</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">checks</span><span class="p">[</span><span class="n">checks</span><span class="p">[</span><span class="s2">&quot;outside&quot;</span><span class="p">]]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_new_samples</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">checks</span> <span class="o">=</span> <span class="n">check_new_samples</span><span class="p">(</span><span class="n">reducer</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">X_new</span><span class="p">)</span>   <span class="c1"># reducer fitted on X_train</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="n">checks</span><span class="p">[</span><span class="n">checks</span><span class="p">[</span><span class="s2">&quot;outside&quot;</span><span class="p">]]</span>
 </code></pre></div>
 <ul>
 <li><code>t2</code> (Hotelling's T²) is the distance of the scores from the training scores:

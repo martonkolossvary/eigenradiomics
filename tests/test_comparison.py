@@ -499,3 +499,99 @@ def test_a_title_too_long_for_its_letter_warns():
     with pytest.warns(UserWarning, match="touches its title"):
         fig = plot_agreement_overview(results, "M3", set_labels=long_names, page=120)
     plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# Tick labels of narrow panels
+# ---------------------------------------------------------------------------
+
+LONG_LABELS = {
+    "Result 0": "First exposure\nagainst none (SD)",
+    "Result 1": "Second exposure\nagainst control (SD)",
+    "Result 2": "Third exposure\n(SD per 1 unit)",
+}
+
+
+def _wide_range(scale=0.45, n=80, seed=0):
+    """Three results whose effects reach about +-scale: symmetric limits near +-0.49."""
+    from scipy import stats
+
+    rng = np.random.default_rng(seed)
+    results = {}
+    for k in range(3):
+        effect = np.linspace(-scale, scale, n) * (1 - 0.02 * k) + rng.normal(scale=0.01, size=n)
+        effect[0], effect[-1] = -scale, scale
+        p = 2 * stats.norm.sf(np.abs(effect / 0.05))
+        table = pd.DataFrame(
+            {
+                "feature": [f"f{i}" for i in range(n)],
+                "model": "M3",
+                "coef": effect,
+                "effect": effect,
+                "p_value": p,
+                "p_fdr": np.minimum(1.0, p * 5),
+                "status": "ok",
+                "family_group": ["Intensity", "Texture"] * (n // 2),
+            }
+        )
+        results[f"Result {k}"] = FeatureAssociationResult(
+            table=table, outcome_type="continuous", tiers=["M3"]
+        )
+    return results
+
+
+def _tick_labels(fig, ax, axis):
+    """The visible tick labels in view and the gaps (mm) between their boxes."""
+    from eigenradiomics.comparison import _labelled_ticks
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    ticks = _labelled_ticks(ax.xaxis if axis == "x" else ax.yaxis)
+    start, end = ("x0", "x1") if axis == "x" else ("y0", "y1")
+    boxes = sorted(
+        (tick.label1.get_window_extent(renderer) for tick in ticks),
+        key=lambda box: getattr(box, start),
+    )
+    gaps = [
+        (getattr(b, start) - getattr(a, end)) * 25.4 / fig.dpi
+        for a, b in zip(boxes, boxes[1:], strict=False)
+    ]
+    return [tick.label1.get_text() for tick in ticks], gaps
+
+
+def test_narrow_pair_panels_thin_their_tick_labels():
+    fig = plot_agreement_overview(_wide_range(), "M3", fontsize=11, axis_labels=LONG_LABELS)
+    for ax in fig.axes[2:]:
+        assert ax.get_window_extent().width * 25.4 / fig.dpi < 40  # narrow panels
+        for axis in ("x", "y"):
+            labels, gaps = _tick_labels(fig, ax, axis)
+            assert min(gaps) >= 1.0  # no two labels touch
+            values = [float(label.replace("\N{MINUS SIGN}", "-")) for label in labels]
+            assert 0.0 in values and sorted(values) == sorted(-value for value in values)
+        low, high = ax.get_xlim()
+        marks = [value for value in ax.get_xticks() if low <= value <= high]
+        assert len(marks) > len(_tick_labels(fig, ax, "x")[0])  # the marks stay
+    plt.close(fig)
+
+
+def test_a_wide_panel_keeps_its_ticks():
+    pair = [("Result 0", "Result 1")]
+    fig = plot_effect_agreement(_wide_range(), ["M3"], pairs=pair, fontsize=11, figsize=(8, 8))
+    labels, gaps = _tick_labels(fig, fig.axes[0], "x")
+    assert labels == ["\N{MINUS SIGN}0.4", "\N{MINUS SIGN}0.2", "0.0", "0.2", "0.4"]
+    assert min(gaps) >= 1.0
+    plt.close(fig)
+
+
+def test_effect_agreement_thins_crowded_tick_labels():
+    fig = plot_effect_agreement(
+        _wide_range(), ["M3"], fontsize=11, axis_labels=LONG_LABELS, figsize=(6.0, 2.8)
+    )
+    counts = []
+    for ax in fig.axes:
+        for axis in ("x", "y"):
+            labels, gaps = _tick_labels(fig, ax, axis)
+            assert not gaps or min(gaps) >= 1.0
+            counts.append(len(labels))
+    assert min(counts) < 5  # some axis was thinned
+    plt.close(fig)

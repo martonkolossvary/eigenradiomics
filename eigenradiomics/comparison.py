@@ -87,6 +87,60 @@ def _line_handle(kind: str) -> Any:
     return Line2D([0], [0], color="black", label="Least-squares line (solid)")
 
 
+def _labelled_ticks(axis: Any) -> list[Any]:
+    """The major ticks of an axis inside its view, with a visible label."""
+    low, high = sorted(axis.get_view_interval())
+    margin = 1e-9 * (high - low)
+    return [
+        tick
+        for tick in axis.get_major_ticks()
+        if low - margin <= tick.get_loc() <= high + margin
+        and tick.label1.get_visible()
+        and tick.label1.get_text()
+    ]
+
+
+def _clear_tick_labels(fig: Any, axes: Sequence[Any], gap_mm: float = 1.0) -> None:
+    """Thin the tick labels of the axes until no two neighbours are closer than *gap_mm*.
+
+    A coarser 1-2-5 step often leaves only the tick at 0 inside symmetric limits
+    (a step of 0.5 inside +-0.49), so the tick marks stay. Each round removes
+    every second label, counted from 0: 0 keeps its label, and the labels stay
+    symmetric.
+    """
+    from matplotlib.ticker import FixedFormatter, FixedLocator
+
+    renderer = fig.canvas.get_renderer()
+    gap = gap_mm * fig.dpi / 25.4
+    for _ in range(6):
+        fig.canvas.draw()
+        changed = False
+        for ax in axes:
+            for axis, start, end in ((ax.xaxis, "x0", "x1"), (ax.yaxis, "y0", "y1")):
+                ticks = _labelled_ticks(axis)
+                boxes = sorted(
+                    (tick.label1.get_window_extent(renderer) for tick in ticks),
+                    key=lambda box: getattr(box, start),
+                )
+                if all(
+                    getattr(b, start) - getattr(a, end) >= gap
+                    for a, b in zip(boxes, boxes[1:], strict=False)
+                ):
+                    continue
+                changed = True
+                zero = int(np.argmin([abs(tick.get_loc()) for tick in ticks]))
+                hidden = {tick for i, tick in enumerate(ticks) if (i - zero) % 2}
+                every = axis.get_major_ticks()
+                axis.set_major_locator(FixedLocator([tick.get_loc() for tick in every]))
+                axis.set_major_formatter(
+                    FixedFormatter(
+                        ["" if tick in hidden else tick.label1.get_text() for tick in every]
+                    )
+                )
+        if not changed:
+            return
+
+
 def _check_pairs(
     pairs: Sequence[tuple[str, str]] | None, names: list[str]
 ) -> list[tuple[str, str]]:
@@ -788,6 +842,7 @@ def plot_effect_agreement(
         columns=legend_columns,
     )
     _place_legend(fig, legend)
+    _clear_tick_labels(fig, list(axes.ravel()))
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1062,6 +1117,7 @@ def plot_agreement_overview(
         )
     else:
         legend = make_legend(anchor=(0.5, margin / height))
+    _clear_tick_labels(fig, axes)
 
     if panel_letters:
         fig.canvas.draw()

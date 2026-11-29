@@ -809,15 +809,30 @@ def test_volcano_without_threshold_lines():
     plt.close(fig)
 
 
+def _legend_entries(fig):
+    """The (text, handle) pairs of the figure legend in reading order, without the blanks."""
+    legend = fig.legends[0]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    pairs = [
+        (t.get_window_extent(renderer), t.get_text(), h)
+        for t, h in zip(legend.get_texts(), legend.legend_handles, strict=True)
+        if t.get_text()
+    ]
+    rows = sorted(pairs, key=lambda item: (-round(item[0].y0), item[0].x0))
+    return [(text, handle) for _, text, handle in rows]
+
+
 def test_volcano_one_column_for_colour_and_marker():
     res = _volcano_result(n_tiers=1)
     res.table.loc[res.table["family_group"] == "Texture", ["p_value", "p_fdr"]] = [1e-4, 1e-3]
     fig = plot_volcano(res, color_by="family_group", marker_by="family_group")
-    texts = [text.get_text() for text in fig.legends[0].get_texts()]
+    entries = _legend_entries(fig)
+    texts = [text for text, _ in entries]
     groups = ("Intensity", "Morphology", "Texture")
     assert texts[:-2] == list(groups)  # each group once, in the group order, no headings
     assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
-    handles = dict(zip(texts, fig.legends[0].legend_handles, strict=True))
+    handles = dict(entries)
     assert handles["Texture"].get_markerfacecolor() == "#5FECD4"  # the family-group colour
     assert handles["Texture"].get_markeredgecolor() == outline_color("#5FECD4")  # its outline
     assert len({handles[group].get_marker() for group in groups}) == 3
@@ -842,7 +857,7 @@ def test_volcano_and_manhattan_colour_families_by_their_group():
     res.table.loc[res.table["family"] == "glrlm", ["p_value", "p_fdr"]] = [1e-5, 1e-4]
     group = {"#ee84e6", "#c9ca15", "#5fecd4"}
     fig = plot_volcano(res, color_by="family", marker_by=None)
-    handles = fig.legends[0].legend_handles[:-2]  # the families, then the two FDR entries
+    handles = [h for text, h in _legend_entries(fig) if not text.startswith("FDR")]
     assert {to_hex(h.get_markerfacecolor()) for h in handles} <= group
     plt.close(fig)
     fig = plot_rwas_manhattan(res, group_by="family")
@@ -857,6 +872,36 @@ def test_volcano_and_manhattan_colour_families_by_their_group():
     legend = next(ax.get_legend() for ax in fig.axes if ax.get_legend() is not None)
     colours = {to_hex(h.get_facecolor()) for h in legend.legend_handles}
     assert colours == group  # eight families, three colours
+    plt.close(fig)
+
+
+_MANY_FAMILIES = [
+    "intensity", "histogram", "ivh", "local_intensity", "spatial_intensity", "morphology",
+    "glcm", "glrlm", "glszm", "gldzm", "ngtdm", "ngldm",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("n_tiers", [1, 2, 3])
+@pytest.mark.parametrize(
+    ("color_by", "marker_by"),
+    [("family_group", "family"), ("family_group", "family_group"), (None, "family")],
+)
+def test_the_volcano_legend_fits_the_figure(n_tiers, color_by, marker_by):
+    """A legend wider than the figure wraps into more rows, for 1 to 3 panels."""
+    from eigenradiomics import IBSI_FAMILY_GROUPS
+
+    group_of = {fam: grp for grp, fams in IBSI_FAMILY_GROUPS.items() for fam in fams}
+    res = _volcano_result(n_tiers=n_tiers, n_features=14)
+    names = sorted(res.table["feature"].unique())
+    families = dict(zip(names, _MANY_FAMILIES * 2, strict=False))
+    res.table["family"] = res.table["feature"].map(families)
+    res.table["family_group"] = res.table["family"].map(group_of)
+    res.table["p_fdr"] = 0.001  # every family has a filled point
+    fig = plot_volcano(res, color_by=color_by, marker_by=marker_by)
+    entries = _legend_entries(fig)
+    box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
+    assert box.x0 >= 0 and box.x1 <= fig.bbox.width  # nothing is cut off
+    assert len(entries) >= 5
     plt.close(fig)
 
 

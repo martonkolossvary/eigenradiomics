@@ -1521,10 +1521,7 @@ def plot_volcano(
     )
     if title:
         fig.suptitle(title, weight="bold")
-    fig.tight_layout()
-    fig.canvas.draw()
-    legend_height = legend.get_window_extent().height / fig.bbox.height
-    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
+    _place_legend(fig, legend)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1608,7 +1605,9 @@ def _volcano_legend(
 
     *significance_labels* replaces the texts of the filled and the open marker,
     *extra* adds handles (for example lines) after them, and *columns* sets the
-    number of legend columns.
+    number of legend columns. Without *columns*, a legend wider than the figure
+    wraps into more rows, and a group of entries (a family heading with its
+    families) stays in one column.
     """
     from matplotlib.lines import Line2D
 
@@ -1661,7 +1660,8 @@ def _volcano_legend(
             for c in marker_cats
         ]
         handles += significance[1:]
-        ncol = len(handles)
+        blocks = [[handle] for handle in handles]
+        ncol = len(blocks)
     elif nested:
         groups = []
         for category in _in_order(
@@ -1685,9 +1685,8 @@ def _volcano_legend(
             )
             headings.append(category)
         groups.append(significance)
-        depth = max(len(group) for group in groups)
-        handles = [h for group in groups for h in group + [blank()] * (depth - len(group))]
-        ncol = len(groups)
+        blocks = groups
+        ncol = len(blocks)
     else:
         handles = [
             point("o", colour, outline_color(colour), str(category))
@@ -1698,20 +1697,62 @@ def _volcano_legend(
             for c, marker in marker_map.items()
         ]
         handles += significance[1:]
-        ncol = min(len(handles), 5)
-    legend = fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=columns or ncol,
-        frameon=False,
-        fontsize=fontsize - 1,
-        handletextpad=0.4,
-        columnspacing=1.6,
-    )
+        blocks = [[handle] for handle in handles]
+        ncol = min(len(blocks), 5)
+
+    def draw(n_columns: int) -> Any:
+        """The legend with the blocks packed into *n_columns* columns, row by row.
+
+        The blocks of one row of blocks get the same depth, so that the columns
+        line up; a blank row separates two rows of groups.
+        """
+        bands = [blocks[i : i + n_columns] for i in range(0, len(blocks), n_columns)]
+        gap = 1 if max(len(block) for block in blocks) > 1 else 0
+        cells: list[list[Any]] = [[] for _ in range(n_columns)]
+        for k, band in enumerate(bands):
+            depth = max(len(block) for block in band) + (gap if k < len(bands) - 1 else 0)
+            for j in range(n_columns):
+                block = band[j] if j < len(band) else []
+                cells[j] += block + [blank()] * (depth - len(block))
+        packed = [handle for column in cells for handle in column]
+        return fig.legend(
+            handles=packed,
+            loc="lower center",
+            ncol=n_columns,
+            frameon=False,
+            fontsize=fontsize - 1,
+            handletextpad=0.4,
+            columnspacing=1.6,
+        )
+
+    legend = draw(columns or ncol)
+    if columns is None:  # wrap a legend that is wider than the figure
+        renderer = fig.canvas.get_renderer()
+        n_columns = ncol
+        while n_columns > 1 and legend.get_window_extent(renderer).width > 0.98 * fig.bbox.width:
+            legend.remove()
+            n_columns -= 1
+            legend = draw(n_columns)
     for text in legend.get_texts():
         if text.get_text() in headings:
             text.set_fontweight("bold")
     return legend
+
+
+def _place_legend(fig: Any, legend: Any) -> None:
+    """Fit the panels above a figure legend at the bottom.
+
+    A legend taller than a third of the figure makes the figure taller by its own
+    height, so that the panels keep their size and the legend never covers them.
+    """
+    fig.tight_layout()
+    fig.canvas.draw()
+    share = legend.get_window_extent().height / fig.bbox.height
+    if share > 1 / 3:
+        width, height = fig.get_size_inches()
+        fig.set_size_inches(width, height * (1 + share))
+        share /= 1 + share
+    fig.tight_layout(rect=(0, share + 0.01, 1, 1))
 
 
 def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:
@@ -2405,9 +2446,6 @@ def plot_forest(
     )
     if title:
         ax.set_title(title, weight="bold")
-    fig.tight_layout()
-    fig.canvas.draw()
-    legend_height = legend.get_window_extent().height / fig.bbox.height
-    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
+    _place_legend(fig, legend)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

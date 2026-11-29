@@ -1,0 +1,1 @@
+`plot_volcano`, `plot_volcano_grid`, `plot_effect_agreement` and the mediation plots: a legend wider than the figure (for example with one panel) wraps into more rows instead of being cut off at both ends, and a family heading stays in one column with its families. A legend taller than a third of the figure makes the figure taller, so that it never covers the panels.

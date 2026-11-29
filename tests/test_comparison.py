@@ -182,3 +182,18 @@ def test_figures_are_saved(tmp_path):
         "agreement.png",
     }
     plt.close("all")
+
+
+@pytest.mark.parametrize("marker_by", [None, "family"])
+def test_one_panel_legends_fit_the_figure(marker_by):
+    """With one or two panels, the legend wraps into more rows instead of being cut off."""
+    results = _results()
+    figures = [
+        plot_volcano_grid({"A": results["A"], "B": results["B"]}, TIERS[:1], marker_by=marker_by),
+        plot_effect_agreement(results, TIERS[:1], pairs=[("A", "B")], marker_by=marker_by),
+    ]
+    for fig in figures:
+        fig.canvas.draw()
+        box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
+        assert box.x0 >= 0 and box.x1 <= fig.bbox.width
+        plt.close(fig)

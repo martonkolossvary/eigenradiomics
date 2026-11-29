@@ -34,6 +34,7 @@ from eigenradiomics.feature_models import (
     FeatureAssociationResult,
     _check_outlier_strategy,
     _draw_volcano_panel,
+    _place_legend,
     _symmetric_xlim,
     _volcano_encodings,
     _volcano_legend,
@@ -68,14 +69,6 @@ def _letter(ax: Any, index: int, lines: int = 1) -> None:
     ax.set_title(
         _LETTERS[index % len(_LETTERS)] + "\n" * (lines - 1), loc="left", fontweight="bold"
     )
-
-
-def _place_legend(fig: Any, legend: Any) -> None:
-    """Fit the panels above a figure legend at the bottom."""
-    fig.tight_layout()
-    fig.canvas.draw()
-    legend_height = legend.get_window_extent().height / fig.bbox.height
-    fig.tight_layout(rect=(0, legend_height + 0.01, 1, 1))
 
 
 def significance_overlap(
@@ -317,7 +310,7 @@ def plot_significance_upset(
     tiers = list(tiers)
     _check_results(results, tiers)
     names = list(results)
-    set_labels ={**{name: name for name in names}, **(set_labels or {})}
+    set_labels = {**{name: name for name in names}, **(set_labels or {})}
     tier_labels = tier_labels or {}
     overlaps = {tier: significance_overlap(results, tier, fdr_alpha=fdr_alpha) for tier in tiers}
     combos = [
@@ -480,9 +473,7 @@ def plot_effect_agreement(
     _check_results(results, tiers)
     names = list(results)
     pairs = (
-        [(a, b) for a, b in pairs]
-        if pairs is not None
-        else list(itertools.combinations(names, 2))
+        [(a, b) for a, b in pairs] if pairs is not None else list(itertools.combinations(names, 2))
     )
     unknown = sorted({name for pair in pairs for name in pair} - set(names))
     if unknown:

@@ -968,6 +968,118 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embeddings/" class="md-nav__link">
         
   
@@ -2286,7 +2398,9 @@ list the problems of such data. Each problem has a check:</p>
 <ul>
 <li><strong>Chance correlations.</strong> With 60 patients and 100 unrelated features, the largest abs(r) is about 0.49. <a href="../downstream_analysis/#chance-correlations"><code>spurious_correlation_level</code></a> gives this level for your data. Keep the module thresholds above it.</li>
 <li><strong>Distances lose contrast.</strong> In many dimensions, the nearest and the farthest patient are at almost the same distance: in a simulation, nearest / farthest was 0.03 in 2 dimensions and 0.71 in 100. Cluster the patients on module scores, not on raw features. kNN imputation uses distances too.</li>
-<li><strong>Spurious subtypes.</strong> A silhouette search always finds clusters. Use <a href="../subtypes/#describe-and-check-the-subtypes"><code>subtype_null_test</code></a> and <code>silhouette_samples_</code>.</li>
+<li><strong>Spurious subtypes.</strong> A silhouette search always finds clusters. Use <a href="../subtypes/#describe-and-check-the-subtypes"><code>subtype_null_test</code></a>, <code>silhouette_samples_</code>, <code>subtype_consensus</code>, or a Gaussian mixture whose BIC can choose one group.</li>
+<li><strong>New patients outside the model.</strong> Check them with <a href="../downstream_analysis/#check-new-patients"><code>check_new_samples</code></a> before you trust their scores.</li>
+<li><strong>Size modules.</strong> Remove the size, or other known covariates, with <a href="../harmonization/#remove-known-covariates-and-unwanted-variation"><code>CovariateAdjuster</code></a>.</li>
 <li><strong>Each preprocessing gives another answer.</strong> Compare the modules of two choices with <a href="../downstream_analysis/#compare-two-module-solutions"><code>compare_modules</code></a>.</li>
 <li><strong>Too few events.</strong> Keep about 10 events per variable in the model on the module scores (Peduzzi et al. 1996). With 60 events, use at most 6 scores and covariates together.</li>
 <li><strong>Optimistic validation.</strong> The cross-validation score of a pipeline that you also tuned is too high. Use nested cross-validation, and confirm the result in an independent cohort.</li>

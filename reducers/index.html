@@ -968,6 +968,118 @@
   
   
     <li class="md-nav__item">
+      <a href="factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../user_guide/embeddings/" class="md-nav__link">
         
   
@@ -2486,8 +2598,12 @@ alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.</p>
 <td><code>ComBatHarmonizer</code>, with the batch through metadata routing</td>
 </tr>
 <tr>
-<td>Size</td>
-<td><code>SizeAdjuster</code>, before the pipeline: it needs the size of each row</td>
+<td>Size, scanner settings, other known covariates</td>
+<td><code>CovariateAdjuster</code>, with the covariates through metadata routing; <code>control_features</code> also removes unwanted variation (RUV-2)</td>
+</tr>
+<tr>
+<td>Size at paired visits</td>
+<td><code>SizeAdjuster</code>, before the pipeline: it fits on a reference set, such as the baseline visit</td>
 </tr>
 </tbody>
 </table>
@@ -2546,6 +2662,26 @@ alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.</p>
 <td style="text-align: left;"><a href="pca/"><code>PCAReducer</code></a></td>
 <td style="text-align: left;">Inductive</td>
 <td style="text-align: left;">Standard linear Principal Component Analysis with full reconstruction support.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="factor_analysis/"><code>FactorAnalysisReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Maximum-likelihood factor analysis with varimax rotation and Horn's parallel analysis.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="ica/"><code>ICAReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Independent components (FastICA) with an Icasso-type stability over bootstrap runs.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="ppca/"><code>PPCAReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Probabilistic PCA fitted by EM on the observed values; scores and imputes rows with missing values.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="mfa/"><code>MFAReducer</code></a></td>
+<td style="text-align: left;">Inductive</td>
+<td style="text-align: left;">Multiple factor analysis: a PCA in which each block of features (family, filter, region) has equal weight.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="pca/"><code>SparsePCAReducer</code></a></td>

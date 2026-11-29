@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://martonkolossvary.github.io/eigenradiomics/user_guide/embeddings/">
       
       
-        <link rel="prev" href="../../reducers/pca/">
+        <link rel="prev" href="../../reducers/mfa/">
       
       
         <link rel="next" href="../clustered_heatmap/">
@@ -970,6 +970,118 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1087,6 +1199,17 @@
     <span class="md-ellipsis">
       
         Code Example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-an-embedding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check an embedding
       
     </span>
   </a>
@@ -2157,6 +2280,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#check-an-embedding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check an embedding
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2256,6 +2390,17 @@
 <a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="n">umap_reducer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
 <a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="n">Y_train</span> <span class="o">=</span> <span class="n">umap_reducer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
 <a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="n">Y_test</span> <span class="o">=</span> <span class="n">umap_reducer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="check-an-embedding">Check an embedding</h2>
+<p>An attractive picture can come from the settings of an embedding.
+<code>embedding_quality</code> measures the local and the global structure separately:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">embedding_quality</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">embedding_quality</span><span class="p">(</span><span class="n">Z_train</span><span class="p">,</span> <span class="n">umap_reducer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">Z_train</span><span class="p">),</span> <span class="n">n_neighbors</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># trustworthiness          false neighbours in the picture (1 is perfect)</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1"># continuity               torn neighbourhoods</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1"># neighbour_preservation   share of the 10 nearest neighbours kept</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># distance_correlation     Spearman r of all pairwise distances: the global structure</span>
 </code></pre></div>
 
 

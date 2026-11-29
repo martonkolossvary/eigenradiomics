@@ -973,6 +973,118 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embeddings/" class="md-nav__link">
         
   
@@ -1242,6 +1354,28 @@
     <span class="md-ellipsis">
       
         Compare two module solutions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compare-two-component-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare two component solutions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-new-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check new patients
       
     </span>
   </a>
@@ -2355,6 +2489,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#compare-two-component-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare two component solutions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-new-patients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check new patients
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2631,6 +2787,39 @@ same data (Clarke et al. 2008). Fit the modules both ways and compare them:</p>
 <p>A module with a Jaccard index of 0.75 or more has a clear match (as in
 <code>compute_module_stability</code>). <code>compare_modules</code> also takes a Series of module
 labels indexed by the feature names, for example the modules of another cohort.</p>
+<hr />
+<h2 id="compare-two-component-solutions">Compare two component solutions</h2>
+<p>PCA, factor analysis, ICA, PPCA and MFA give components with loadings. A refit
+can change their sign, order and number, so compare them by matching:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">FactorAnalysisReducer</span><span class="p">,</span> <span class="n">compare_components</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">agreement</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">compare_components</span><span class="p">(</span><span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_a</span><span class="p">),</span> <span class="n">FactorAnalysisReducer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">Z_b</span><span class="p">))</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">agreement</span><span class="p">[</span><span class="s2">&quot;mean_congruence&quot;</span><span class="p">]</span>    <span class="c1"># mean abs(Tucker congruence) of the matched pairs</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">table</span>                           <span class="c1"># each pair; a negative congruence means a flipped sign</span>
+</code></pre></div>
+<p>Lorenzo-Seva and ten Berge (2006) call a congruence of 0.95 or more equal
+components, and 0.85 to 0.94 fair similarity.</p>
+<hr />
+<h2 id="check-new-patients">Check new patients</h2>
+<p>A frozen model scores any new patient, also one from a new scanner.
+<code>check_new_samples</code> flags the patients that do not fit:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_new_samples</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">checks</span> <span class="o">=</span> <span class="n">check_new_samples</span><span class="p">(</span><span class="n">reducer</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">X_new</span><span class="p">)</span>   <span class="c1"># reducer fitted on X_train</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">checks</span><span class="p">[</span><span class="n">checks</span><span class="p">[</span><span class="s2">&quot;outside&quot;</span><span class="p">]]</span>
+</code></pre></div>
+<ul>
+<li><code>t2</code> (Hotelling's T²) is the distance of the scores from the training scores:
+  an extreme patient inside the model.</li>
+<li><code>q</code> is the mean squared difference between the features and their
+  reconstruction, in training SDs: a patient that the model cannot describe.
+  Reducers without <code>inverse_transform</code> give no <code>q</code>.</li>
+<li>For a <code>SubtypeClusterer</code>, <code>distance</code> is the distance to the nearest centre.</li>
+</ul>
+<p>The limits are the 99% quantiles of the same statistics for held-out rows,
+from refits in 5 folds of the training data. In a simulation, a shift of 3 SD
+on every feature of five new patients was flagged by both statistics. A small
+change of a few features can stay below the limits.</p>
 
 
 

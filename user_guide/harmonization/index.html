@@ -814,6 +814,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remove-known-covariates-and-unwanted-variation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove known covariates and unwanted variation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#diagnose-then-correct" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1044,6 +1055,118 @@
     
   
     Reduce with PCA &amp; Sparse PCA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
   
 
     
@@ -2113,6 +2236,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remove-known-covariates-and-unwanted-variation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove known covariates and unwanted variation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#diagnose-then-correct" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2197,6 +2331,30 @@ per training fold:</p>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="p">])</span>
 <a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="n">pipe</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="n">batch_train</span><span class="p">)</span>        <span class="c1"># batch routed to the harmonizer&#39;s fit</span>
 </code></pre></div>
+<h2 id="remove-known-covariates-and-unwanted-variation">Remove known covariates and unwanted variation</h2>
+<p><code>ComBatHarmonizer</code> needs batch labels. <code>CovariateAdjuster</code> removes the linear
+effect of continuous or encoded covariates instead, for example the log volume,
+the tube voltage or the slice thickness. Many radiomic features follow the size
+of the region, and modules then describe the size instead of the biology.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">CovariateAdjuster</span><span class="p">,</span> <span class="n">HierarchicalModuleReducer</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">sklearn</span><span class="o">.</span><span class="n">set_config</span><span class="p">(</span><span class="n">enable_metadata_routing</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">adjuster</span> <span class="o">=</span> <span class="n">CovariateAdjuster</span><span class="p">()</span><span class="o">.</span><span class="n">set_fit_request</span><span class="p">(</span><span class="n">covariates</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">set_transform_request</span><span class="p">(</span><span class="n">covariates</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([(</span><span class="s2">&quot;adjust&quot;</span><span class="p">,</span> <span class="n">adjuster</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;modules&quot;</span><span class="p">,</span> <span class="n">HierarchicalModuleReducer</span><span class="p">())])</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">pipe</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">covariates</span><span class="o">=</span><span class="n">covariates_train</span><span class="p">)</span>        <span class="c1"># for example log volume and kVp</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">scores_new</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_new</span><span class="p">,</span> <span class="n">covariates</span><span class="o">=</span><span class="n">covariates_new</span><span class="p">)</span>
+</code></pre></div>
+<p>Each feature keeps its training mean and its units. With
+<code>control_features=[...]</code>, the adjuster also removes unwanted variation (RUV-2,
+Gagnon-Bartsch and Speed 2012): name features that carry no biology, for
+example the features of a reference region that only follow the scanner. Their
+leading principal components (<code>n_control_factors</code>) join the covariates. A
+covariate that moves with the biology also removes biology, so compare the
+modules with and without the adjustment
+(<a href="../downstream_analysis/#compare-two-module-solutions"><code>compare_modules</code></a>).</p>
 <h2 id="diagnose-then-correct">Diagnose, then correct</h2>
 <p>ComBat correction should follow evidence, not be applied by default — see the
 <a href="../best_practices/#qc-choices">Best Practices</a>. The typical loop is:</p>

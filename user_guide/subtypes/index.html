@@ -973,6 +973,118 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reducers/factor_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with factor analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with ICA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/ppca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce with probabilistic PCA (missing values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reducers/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce feature blocks (MFA)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embeddings/" class="md-nav__link">
         
   
@@ -2110,20 +2222,22 @@ features control a raw distance, and distances lose contrast in many dimensions.
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">SubtypeClusterer</span><span class="p">,</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">describe_subtypes</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">subtype_batch_association</span><span class="p">,</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">subtype_null_test</span><span class="p">,</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">reducer</span> <span class="o">=</span> <span class="n">MedoidModuleReducer</span><span class="p">()</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>   <span class="c1"># one score per feature module</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">clusterer</span> <span class="o">=</span> <span class="n">SubtypeClusterer</span><span class="p">()</span>            <span class="c1"># PAM, n_clusters=&quot;auto&quot;: silhouette over k = 2..8</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">labels</span> <span class="o">=</span> <span class="n">clusterer</span><span class="o">.</span><span class="n">fit_predict</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">new_labels</span> <span class="o">=</span> <span class="n">clusterer</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">reducer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_new</span><span class="p">))</span>  <span class="c1"># nearest centre, no refit</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="n">clusterer</span><span class="o">.</span><span class="n">selection_table_</span>                <span class="c1"># the silhouette of each k</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">clusterer</span><span class="o">.</span><span class="n">silhouette_samples_</span>             <span class="c1"># each patient: at or below 0 sits between subtypes</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">result</span><span class="p">,</span> <span class="n">references</span> <span class="o">=</span> <span class="n">subtype_null_test</span><span class="p">(</span><span class="n">SubtypeClusterer</span><span class="p">(),</span> <span class="n">scores</span><span class="p">)</span>  <span class="c1"># stronger than chance?</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">drivers</span> <span class="o">=</span> <span class="n">describe_subtypes</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>          <span class="c1"># which features differ, with FDR</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">association</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">subtype_batch_association</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">scanner</span><span class="p">)</span>  <span class="c1"># does a subtype follow the scanner?</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">subtype_consensus</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">subtype_null_test</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">reducer</span> <span class="o">=</span> <span class="n">MedoidModuleReducer</span><span class="p">()</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">reducer</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>   <span class="c1"># one score per feature module</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">clusterer</span> <span class="o">=</span> <span class="n">SubtypeClusterer</span><span class="p">()</span>            <span class="c1"># PAM, n_clusters=&quot;auto&quot;: silhouette over k = 2..8</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">labels</span> <span class="o">=</span> <span class="n">clusterer</span><span class="o">.</span><span class="n">fit_predict</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">new_labels</span> <span class="o">=</span> <span class="n">clusterer</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">reducer</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_new</span><span class="p">))</span>  <span class="c1"># nearest centre, no refit</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">clusterer</span><span class="o">.</span><span class="n">selection_table_</span>                <span class="c1"># the silhouette of each k</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">clusterer</span><span class="o">.</span><span class="n">silhouette_samples_</span>             <span class="c1"># each patient: at or below 0 sits between subtypes</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">result</span><span class="p">,</span> <span class="n">references</span> <span class="o">=</span> <span class="n">subtype_null_test</span><span class="p">(</span><span class="n">SubtypeClusterer</span><span class="p">(),</span> <span class="n">scores</span><span class="p">)</span>  <span class="c1"># stronger than chance?</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">table</span><span class="p">,</span> <span class="n">consensus</span> <span class="o">=</span> <span class="n">subtype_consensus</span><span class="p">(</span><span class="n">SubtypeClusterer</span><span class="p">(),</span> <span class="n">scores</span><span class="p">)</span>    <span class="c1"># stable over subsamples?</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="n">drivers</span> <span class="o">=</span> <span class="n">describe_subtypes</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>          <span class="c1"># which features differ, with FDR</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="n">association</span><span class="p">,</span> <span class="n">table</span> <span class="o">=</span> <span class="n">subtype_batch_association</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">scanner</span><span class="p">)</span>  <span class="c1"># does a subtype follow the scanner?</span>
 </code></pre></div>
 <hr />
 <h2 id="how-it-works">How it works</h2>
@@ -2135,7 +2249,11 @@ features control a raw distance, and distances lose contrast in many dimensions.
    runs scikit-learn <code>KMeans</code>. <code>metric="correlation"</code> (PAM only) uses 1 − Pearson
    r between two patients.</li>
 <li>With <code>n_clusters="auto"</code>, it keeps the k in <code>n_clusters_range</code> with the highest
-   mean silhouette.</li>
+   mean silhouette.
+   <code>method="gmm"</code> fits a Gaussian mixture instead: <code>predict_proba</code> gives each
+   patient a probability for each subtype, and the k with the lowest BIC wins.
+   With <code>n_clusters_range=(1, 8)</code>, the BIC can also choose one group, that is,
+   no subtypes.</li>
 <li><code>predict</code> z-scores new rows with the stored mean and SD and gives the subtype
    of the nearest centre, so new patients never change the old subtypes.
    <code>transform</code> gives the distance to each centre.</li>
@@ -2161,8 +2279,13 @@ features control a raw distance, and distances lose contrast in many dimensions.
 <li><code>silhouette_samples_</code> gives the silhouette of each patient. A patient at or
   below 0 is as close to another subtype as to its own. Report how many patients
   sit between subtypes.</li>
-<li>Check the subtypes over subsamples, as <code>compute_module_stability</code> does for the
-  modules: a subtype that does not come back in most draws is not reliable.</li>
+<li><code>subtype_consensus(clusterer, scores)</code> refits the clusterer on 100
+  subsamples for each k (consensus clustering, Monti et al. 2003) and gives the
+  consensus matrix and the PAC: the share of patient pairs that share a subtype
+  in 10% to 90% of the subsamples (Şenbabaoğlu et al. 2014). A PAC near 0 means
+  stable subtypes. On three clear simulated clusters, the PAC was 0.000 at
+  k = 3; on noise, it stayed above 0.3 for every k. Stability is not
+  existence, so use it together with the null test.</li>
 </ul>
 
 

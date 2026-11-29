@@ -1,0 +1,1 @@
+`HierarchicalModuleReducer(cut="n_modules", n_modules="auto")` picks the number of groups in `n_modules_range` (default 2 to 30) with the highest mean silhouette, the guideline of Wiwie et al. (2015). `selection_table_` holds the silhouette of each number.

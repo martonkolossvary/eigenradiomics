@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.cluster.hierarchy import cut_tree, fcluster, leaves_list, linkage
+from scipy.cluster.hierarchy import cut_tree, fcluster, linkage
 from scipy.spatial.distance import squareform
 
 from eigenradiomics.reducers._dynamic_tree_cut import _reference_heights, cutree_hybrid
+from eigenradiomics.reducers._module_utils import _is_size_range, _silhouette_search
 from eigenradiomics.reducers._modules import (
     _check_option,
     _is_integer,
@@ -43,9 +45,14 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
     min_similarity : float, default=0.7
         For ``cut="height"``: groups join while their linkage similarity is at
         least this value.
-    n_modules : int, optional
+    n_modules : int or "auto", optional
         For ``cut="n_modules"``: the number of groups, at most the number of
-        non-constant features.
+        non-constant features, or "auto": the number of groups in
+        ``n_modules_range`` with the highest mean silhouette (the guideline of
+        Wiwie et al. 2015).
+    n_modules_range : tuple of two int, default=(2, 30)
+        The smallest and the largest number of groups for "auto". The reducer
+        cuts the largest to the number of non-constant features minus 1.
     deep_split : int, default=2
         For ``cut="dynamic"``: 0 to 4. A higher value gives more and smaller
         modules.
@@ -91,7 +98,8 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         rows that both features have (at least 3), and fills the missing values
         with the training mean for the scores.
     store_similarity : bool, default=False
-        Keep the similarity matrix as ``similarity_``, for heatmaps.
+        Keep the similarity and the correlation (``similarity_`` and
+        ``correlation_``), for heatmaps.
     n_jobs : int, optional
         Parallel jobs for the module loadings and ``transform``.
 
@@ -104,8 +112,14 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         last merge that the cut keeps. For ``cut="dynamic"``, the R default
         maximum height: 99% of the way from the merge at the 5% point to the
         top merge.
+    selection_table_ : DataFrame or None
+        For ``n_modules="auto"``: one row for each number of groups, with the
+        mean silhouette and the chosen number. None otherwise.
     similarity_ : ndarray
-        The similarity of the network features (with ``store_similarity=True``).
+        The similarity S of the network features (with ``store_similarity=True``).
+    correlation_ : ndarray
+        The correlation r of the network features (with ``store_similarity=True``).
+        The artifacts give the heatmap abs(r) for ``similarity="absolute"``, else r.
     representatives_ : dict of str to str
         The representative of each module: the member with the lowest sum of
         distances to the other members (the medoid).
@@ -125,14 +139,19 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
     """
 
     _reducer_prefix: str = "hc"
-    _fitted_attributes = (*_SimilarityModuleReducer._fitted_attributes, "linkage_", "cut_height_")
+    _fitted_attributes = (
+        *_SimilarityModuleReducer._fitted_attributes,
+        "cut_height_",
+        "selection_table_",
+    )
 
     def __init__(
         self,
         linkage_method: str = "average",
         cut: str = "height",
         min_similarity: float = 0.7,
-        n_modules: int | None = None,
+        n_modules: int | str | None = None,
+        n_modules_range: tuple[int, int] = (2, 30),
         deep_split: int = 2,
         pam_stage: bool = True,
         pam_respect_dendro: bool = True,
@@ -153,6 +172,7 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         self.cut = cut
         self.min_similarity = min_similarity
         self.n_modules = n_modules
+        self.n_modules_range = n_modules_range
         self.deep_split = deep_split
         self.pam_stage = pam_stage
         self.pam_respect_dendro = pam_respect_dendro
@@ -181,13 +201,18 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         value = self.min_similarity
         if not _is_real(value) or not 0 <= value <= 1:
             raise ValueError(f"min_similarity must be a number in [0, 1], got {value!r}.")
-        n_modules = self.n_modules
-        if self.cut == "n_modules" and (
-            n_modules is None or not _is_integer(n_modules) or n_modules < 1
+        n_modules: Any = self.n_modules  # an int, "auto" or None
+        if self.cut == "n_modules" and not (
+            n_modules == "auto" or (_is_integer(n_modules) and n_modules >= 1)
         ):
             raise ValueError(
-                "n_modules must be a positive integer when cut='n_modules', "
+                "n_modules must be a positive integer or 'auto' when cut='n_modules', "
                 f"got {self.n_modules!r}."
+            )
+        if not _is_size_range(self.n_modules_range):
+            raise ValueError(
+                "n_modules_range must be two integers (low, high) with 2 <= low <= high, "
+                f"got {self.n_modules_range!r}."
             )
         if not _is_integer(self.deep_split) or not 0 <= self.deep_split <= 4:
             raise ValueError(
@@ -209,12 +234,20 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         self._clear_fitted_attributes()
         X_imputed, X_filled = self._prepare_fit_data(X)
         n_net = self.network_features_.size
-        k = self.n_modules if self.cut == "n_modules" else None
-        if k is not None and k > n_net:
+        k: Any = self.n_modules if self.cut == "n_modules" else None  # int, "auto" or None
+        if k == "auto":
+            low, high = int(self.n_modules_range[0]), min(int(self.n_modules_range[1]), n_net - 1)
+            if low > high:
+                raise ValueError(
+                    f"n_modules='auto' needs n_modules_range[0] ({low}) below the number of "
+                    f"non-constant features ({n_net}). Set n_modules to an integer."
+                )
+        elif k is not None and int(k) > n_net:
             raise ValueError(
                 f"n_modules must be at most the number of non-constant features ({n_net}), "
                 f"got {k}."
             )
+        self.selection_table_: pd.DataFrame | None = None
         S, D = self._network_similarity(X_imputed)
         self.linkage_: NDArray[np.float64] = linkage(
             squareform(D, checks=False), method=self.linkage_method
@@ -236,18 +269,16 @@ class HierarchicalModuleReducer(_SimilarityModuleReducer):
         else:
             # cut_tree gives exactly k groups; fcluster with "maxclust" can give fewer
             # when heights tie.
+            if k == "auto":
+                best, _, self.selection_table_ = _silhouette_search(
+                    D,
+                    list(range(low, high + 1)),
+                    lambda n: (cut_tree(self.linkage_, n_clusters=n).ravel(), {}, None),
+                    name="n_modules",
+                    n_jobs=self.n_jobs,
+                )
+                k = low + best
             clusters = cut_tree(self.linkage_, n_clusters=int(k)).ravel()
             self.cut_height_ = float(self.linkage_[n_net - k - 1, 2]) if k < n_net else 0.0
         self._finish_fit(np.asarray(clusters, dtype=np.intp), X_imputed, X_filled, S, D)
         return self
-
-    def _artifact_linkage(self) -> NDArray | None:
-        """The tree of the network features."""
-        linkage_matrix: NDArray = self.linkage_
-        return linkage_matrix
-
-    def _artifact_feature_order(self) -> NDArray | None:
-        """The network features in the leaf order of the tree."""
-        order = self.network_features_[leaves_list(self.linkage_)]
-        ordered: NDArray = np.asarray(self.feature_names_in_)[order]
-        return ordered

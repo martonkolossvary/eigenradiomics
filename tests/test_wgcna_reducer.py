@@ -723,7 +723,8 @@ class TestWGCNAReducerCoverageGaps:
         import matplotlib.pyplot as plt
 
         wgcna_default.fit(small_feature_matrix)
-        wgcna_default.module_colors_[0] = "not_a_real_color_xyz"
+        first = int(wgcna_default.network_features_[0])
+        wgcna_default.module_labels_[first] = "not_a_real_color_xyz"
         fig = wgcna_default.wgcna_plot_dendrogram()
         assert isinstance(fig, plt.Figure)
         plt.close(fig)

@@ -9,11 +9,13 @@ are in ``test_module_contracts.py``.
 from __future__ import annotations
 
 import time
-from itertools import combinations
+from itertools import combinations, groupby
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.cluster.hierarchy import is_monotonic, is_valid_linkage
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import silhouette_samples, silhouette_score
 
@@ -216,23 +218,28 @@ def test_max_iter_stops_pam_with_a_convergence_warning() -> None:
     assert reducer.n_iter_ == 1
 
 
-@pytest.mark.parametrize("include_grey", [False, True])
-def test_feature_order_puts_modules_by_size_and_grey_last(include_grey: bool) -> None:
+def test_the_display_tree_keeps_each_module_together() -> None:
+    """PAM has no tree, so it gets one: a tree inside each module, then a tree of the modules."""
     X, _, _ = module_data(seed=45)
-    reducer = fit_quietly(MedoidModuleReducer(n_modules=6, include_grey=include_grey), X)
-    assert ("grey" in reducer.module_names_) is include_grey
-    artifacts = reducer.get_reduction_artifacts()
-    expected = []
-    for module in reducer.module_names_:
-        if module == "grey":
-            continue
-        members = reducer.get_module_assignments()[module]
-        loading = np.abs(reducer.module_loadings_[module])
-        expected += [members[k] for k in sorted(range(len(members)), key=lambda k: -loading[k])]
+    reducer = fit_quietly(MedoidModuleReducer(n_modules=6, min_module_size=3), X)
     labels = pd.Series(reducer.module_labels_, index=X.columns)
-    expected += [feature for feature in X.columns if labels[feature] == "grey"]
-    assert list(artifacts.feature_order) == expected
-    assert artifacts.linkage is None
+    assert "grey" in set(labels)
+    artifacts = reducer.get_reduction_artifacts()
+    assert is_valid_linkage(artifacts.linkage) and is_monotonic(artifacts.linkage)
+    order = labels[list(artifacts.feature_order)].tolist()
+    assert len([module for module, _ in groupby(order)]) == len(set(order))  # one block each
+    tree = artifacts.linkage
+    n = len(tree) + 1
+    leaves: dict[int, frozenset[int]] = {i: frozenset([i]) for i in range(n)}
+    for k, (a, b, _, _) in enumerate(tree):
+        leaves[n + k] = leaves[int(a)] | leaves[int(b)]
+    network = list(reducer.feature_names_in_[reducer.network_features_])
+    for module in set(order):  # each module (and grey) is one branch of the tree
+        members = frozenset(i for i, name in enumerate(network) if labels[name] == module)
+        assert members in set(leaves.values())
+    fig = reducer.plot_dendrogram()
+    assert len(fig.axes[0].collections) > 0  # the branches
+    plt.close(fig)
 
 
 def test_auto_search_on_1000_features_within_60_seconds() -> None:

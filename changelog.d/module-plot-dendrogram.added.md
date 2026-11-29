@@ -1,0 +1,1 @@
+Every module reducer has `plot_dendrogram(figsize, colors)`: the feature tree with a module colour bar, in the module and branch colours of `plot_clustered_heatmap`. `WGCNAReducer.wgcna_plot_dendrogram` calls it.

@@ -18,6 +18,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
+from matplotlib.colors import to_hex  # noqa: E402
+from scipy.cluster.hierarchy import is_monotonic, is_valid_linkage, leaves_list  # noqa: E402
+from scipy.stats import rankdata  # noqa: E402
 from sklearn.base import clone  # noqa: E402
 from sklearn.linear_model import LinearRegression  # noqa: E402
 from sklearn.model_selection import GridSearchCV  # noqa: E402
@@ -26,7 +29,7 @@ from sklearn.pipeline import Pipeline  # noqa: E402
 import eigenradiomics  # noqa: E402
 from eigenradiomics.analysis import compute_module_membership, identify_hub_features  # noqa: E402
 from eigenradiomics.artifacts import PairedReductionResult  # noqa: E402
-from eigenradiomics.plotting import plot_clustered_heatmap  # noqa: E402
+from eigenradiomics.plotting import module_color_map, plot_clustered_heatmap  # noqa: E402
 from eigenradiomics.reducers import (  # noqa: E402
     BaseModuleReducer,
     HierarchicalModuleReducer,
@@ -143,6 +146,38 @@ def test_parallel_jobs_give_the_same_scores(make: Callable[..., BaseModuleReduce
     np.testing.assert_allclose(parallel.transform(X_new), serial.transform(X_new))
 
 
+@pytest.mark.parametrize("similarity", ["absolute", "signed", "positive"])
+def test_the_heatmap_shows_abs_r_or_r_with_a_tree(
+    make: Callable[..., BaseModuleReducer], similarity: str
+) -> None:
+    """The artifacts give abs(r) when the method ignores the sign, else r, and always a tree."""
+    X, _, _ = module_data(seed=18, signed=True)
+    reducer = fit_quietly(make(similarity=similarity, store_similarity=True), X)
+    artifacts = reducer.get_reduction_artifacts()
+    names = list(artifacts.similarity.index)
+    r = np.corrcoef(rankdata(X[names].to_numpy(), axis=0), rowvar=False)  # Spearman r
+    expected = np.abs(r) if similarity == "absolute" else r
+    np.testing.assert_allclose(artifacts.similarity.to_numpy(), expected, atol=1e-12)
+    assert is_valid_linkage(artifacts.linkage) and is_monotonic(artifacts.linkage)
+    assert list(artifacts.feature_order) == [names[i] for i in leaves_list(artifacts.linkage)]
+    fig = plot_clustered_heatmap(artifacts)
+    scale = "eigen_sequential" if similarity == "absolute" else "eigen_diverging"
+    assert fig.axes[0].images[0].cmap.name == scale
+    plt.close(fig)
+
+
+def test_every_module_reducer_draws_its_dendrogram(make: Callable[..., BaseModuleReducer]) -> None:
+    X, _, _ = module_data(seed=19)
+    reducer = fit_quietly(make(), X)
+    fig = reducer.plot_dendrogram(figsize=(6, 3))
+    bar = [to_hex(color) for color in fig.axes[1].images[0].get_array()[0]]
+    plt.close(fig)
+    colors = module_color_map(reducer.module_labels_)
+    tree = reducer.get_reduction_artifacts().linkage
+    leaves = reducer.network_features_[leaves_list(tree)]
+    assert bar == [to_hex(colors[reducer.module_labels_[i]]) for i in leaves]
+
+
 def test_analysis_tools_work_with_the_modules(make: Callable[..., BaseModuleReducer]) -> None:
     X, _, _ = module_data(seed=17)
     reducer = fit_quietly(make(store_similarity=True), X)
@@ -201,6 +236,7 @@ def test_pairs_with_fewer_than_3_shared_rows_get_no_similarity(
         reducer.fit(X)
     network = list(reducer.feature_names_in_[reducer.network_features_])
     assert reducer.similarity_[network.index("f00"), network.index("f01")] == 0.0
+    assert np.isnan(reducer.get_reduction_artifacts().similarity.loc["f00", "f01"])  # no value
 
 
 def test_constant_features_are_grey(make: Callable[..., BaseModuleReducer]) -> None:

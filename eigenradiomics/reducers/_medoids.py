@@ -68,7 +68,8 @@ class MedoidModuleReducer(_SimilarityModuleReducer):
     missing_strategy : {"raise", "zero", "floor", "mean", "median", "pairwise"}, default="raise"
         As in ``WGCNAReducer``.
     store_similarity : bool, default=False
-        Keep the similarity matrix as ``similarity_``, for heatmaps.
+        Keep the similarity and the correlation (``similarity_`` and
+        ``correlation_``), for heatmaps.
     n_jobs : int, optional
         Parallel jobs for the search over k (threads), the module loadings and
         ``transform``.
@@ -90,7 +91,11 @@ class MedoidModuleReducer(_SimilarityModuleReducer):
         For ``n_modules="auto"``: one row for each k, with the number of groups,
         the mean silhouette, the objective, the swaps, the convergence and the
         chosen k. None for a fixed ``n_modules``.
-    similarity_, representatives_, module_summary_
+    linkage_ : ndarray of shape (n_network_features - 1, 4)
+        PAM has no tree, so the heatmap and ``plot_dendrogram`` use this one: a
+        tree inside each module (average linkage), then a tree of the modules by
+        their mean distance. Each module (and the grey features) is one branch.
+    similarity_, correlation_, representatives_, module_summary_
         As in ``HierarchicalModuleReducer``. The "center" column of
         ``module_summary_`` holds the medoid.
 

@@ -14,6 +14,9 @@ import warnings
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.cluster.hierarchy import cut_tree, linkage
+from scipy.spatial.distance import squareform
+from sklearn.metrics import silhouette_score
 
 from eigenradiomics.reducers import HierarchicalModuleReducer
 from eigenradiomics.reducers._modules import _feature_similarity
@@ -184,6 +187,36 @@ def test_similarity_transforms_and_distance_rules() -> None:
         assert D.min() >= 0.0 and D.max() <= 1.0
     S_positive, _, _ = _feature_similarity(X, "pearson", "positive", False)
     assert S_positive[0, 2] == 0.0  # a negative correlation gives no similarity
+
+
+def test_n_modules_auto_keeps_the_highest_silhouette() -> None:
+    """The silhouette search equals a loop over cut_tree with the scikit-learn silhouette."""
+    X, _, _ = module_data(seed=47, sizes=(10, 8, 6, 5), noise=4)
+    reducer = _fit(X, cut="n_modules", n_modules="auto", n_modules_range=(2, 8))
+    _, D, _ = _feature_similarity(X.to_numpy(), "spearman", "absolute", False)
+    tree = linkage(squareform(D, checks=False), "average")
+    scores = {
+        k: silhouette_score(D, cut_tree(tree, n_clusters=k).ravel(), metric="precomputed")
+        for k in range(2, 9)
+    }
+    best = max(scores, key=lambda k: (scores[k], -k))  # for equal scores, the smaller k
+    table = reducer.selection_table_
+    assert table.loc[table["chosen"], "n_modules"].item() == best
+    np.testing.assert_allclose(table["silhouette"], list(scores.values()))
+    assert reducer.cut_height_ == tree[len(tree) - best, 2]
+    assert _fit(X).selection_table_ is None
+
+
+def test_n_modules_auto_errors() -> None:
+    X, _, _ = module_data(seed=48)
+    with pytest.raises(ValueError, match="positive integer or 'auto'"):
+        HierarchicalModuleReducer(cut="n_modules", n_modules="many").fit(X)
+    with pytest.raises(ValueError, match="n_modules_range must be two integers"):
+        HierarchicalModuleReducer(n_modules_range=(5, 2)).fit(X)
+    with pytest.raises(ValueError, match="needs n_modules_range"):
+        HierarchicalModuleReducer(cut="n_modules", n_modules="auto", n_modules_range=(40, 50)).fit(
+            X
+        )
 
 
 def test_recovers_planted_modules_and_names_them_by_size() -> None:

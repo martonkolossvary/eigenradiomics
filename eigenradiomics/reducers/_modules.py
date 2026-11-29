@@ -13,12 +13,12 @@ import numbers
 import warnings
 from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.cluster.hierarchy import cut_tree, linkage
+from scipy.cluster.hierarchy import cut_tree, leaves_list, linkage
 from scipy.spatial.distance import squareform
 from scipy.stats import rankdata
 from sklearn.utils.validation import check_is_fitted
@@ -52,16 +52,14 @@ def _check_option(name: str, value: Any, options: Sequence[Any]) -> None:
         raise ValueError(f"{name} must be one of {list(options)}, got {value!r}.")
 
 
-def _feature_similarity(
-    X: NDArray[np.float64], method: str, similarity: str, pairwise: bool
-) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
-    """Return the feature similarity S, the distance D = 1 - S, and the undefined pairs.
+def _feature_correlation(
+    X: NDArray[np.float64], method: str, pairwise: bool
+) -> NDArray[np.float64]:
+    """Return the feature correlation r, with NaN for a pair without a defined correlation.
 
     Without missing values, the correlation is ``np.corrcoef`` of the data
     (Pearson) or of its average ranks (Spearman). With ``pairwise=True``, it is
-    ``DataFrame.corr`` with ``min_periods=3``. A pair without a defined
-    correlation gets S = 0. S is symmetric, in [0, 1], with a diagonal of 1, so
-    D is symmetric, in [0, 1], with a diagonal of 0.
+    ``DataFrame.corr`` with ``min_periods=3``. The diagonal is 1.
     """
     if pairwise:
         corr = pd.DataFrame(X).corr(method=method, min_periods=3).to_numpy(dtype=float)
@@ -69,21 +67,91 @@ def _feature_similarity(
         data = rankdata(X, axis=0) if method == "spearman" else X
         corr = np.corrcoef(data, rowvar=False)
     undefined = ~np.isfinite(corr)
-    np.fill_diagonal(undefined, False)
     undefined |= undefined.T
-    r = np.where(undefined, 0.0, corr)
+    r: NDArray[np.float64] = np.where(undefined, np.nan, corr)
+    np.fill_diagonal(r, 1.0)
+    return r
+
+
+def _feature_similarity(
+    X: NDArray[np.float64], method: str, similarity: str, pairwise: bool
+) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
+    """Return the feature similarity S, the distance D = 1 - S, and the undefined pairs.
+
+    The correlation comes from :func:`_feature_correlation`.
+    """
+    return _similarity_of(_feature_correlation(X, method, pairwise), similarity)
+
+
+def _similarity_of(
+    r: NDArray[np.float64], similarity: str
+) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
+    """Return S, D = 1 - S and the number of undefined pairs of the correlation r.
+
+    A pair without a defined correlation (NaN) gets S = 0. S is symmetric, in
+    [0, 1], with a diagonal of 1, so D is symmetric, in [0, 1], with a diagonal of 0.
+    """
+    undefined = np.isnan(r)
+    filled = np.where(undefined, 0.0, r)
     if similarity == "absolute":
-        S = np.abs(r)
+        S = np.abs(filled)
     elif similarity == "signed":
-        S = (1.0 + r) / 2.0
+        S = (1.0 + filled) / 2.0
     else:  # "positive"
-        S = np.maximum(r, 0.0)
+        S = np.maximum(filled, 0.0)
     S = np.clip((S + S.T) / 2.0, 0.0, 1.0)
     S[undefined] = 0.0
     np.fill_diagonal(S, 1.0)
     D = 1.0 - S
     np.fill_diagonal(D, 0.0)
     return S, D, int(np.triu(undefined, k=1).sum())
+
+
+def _partition_tree(D: NDArray[np.float64], labels: Sequence[str]) -> NDArray[np.float64]:
+    """Return a tree that keeps each module together, for a method without a tree.
+
+    Average linkage joins the members of each module (and the grey features) by
+    D, and then the modules by their mean distance, as a heatmap with row groups
+    does (for example ComplexHeatmap). A join is never lower than a join below it,
+    and the rows are in height order, as SciPy gives them.
+    """
+    n = len(labels)
+    names = np.asarray(labels)
+    groups = list(dict.fromkeys(labels))
+    rows: list[list[float]] = []
+    tops: list[tuple[int, float, int]] = []  # the node, the height and the size of each group
+    for group in groups:
+        members = np.flatnonzero(names == group)
+        node, height = int(members[0]), 0.0
+        if members.size > 1:
+            ids = [int(member) for member in members]
+            inner = linkage(squareform(D[np.ix_(members, members)], checks=False), "average")
+            for a, b, h, size in inner:
+                ids.append(n + len(rows))
+                rows.append([ids[int(a)], ids[int(b)], h, size])
+            node, height = n + len(rows) - 1, float(rows[-1][2])
+        tops.append((node, height, int(members.size)))
+    if len(groups) > 1:
+        masks = [names == group for group in groups]
+        between = np.array([[D[np.ix_(a, b)].mean() for b in masks] for a in masks])
+        np.fill_diagonal(between, 0.0)
+        for a, b, h, _ in linkage(squareform(between, checks=False), "average"):
+            (node_a, height_a, size_a), (node_b, height_b, size_b) = tops[int(a)], tops[int(b)]
+            height = max(float(h), height_a, height_b)
+            tops.append((n + len(rows), height, size_a + size_b))
+            rows.append([node_a, node_b, height, size_a + size_b])
+    tree = np.asarray(rows, dtype=float)
+    # SciPy wants the joins in height order. A stable sort keeps a join after the
+    # joins below it, so the node numbers only need a new count.
+    order = np.argsort(tree[:, 2], kind="stable")
+    position = np.empty(order.size, dtype=np.intp)
+    position[order] = np.arange(order.size)
+    tree = tree[order]
+    for column in (0, 1):
+        nodes = tree[:, column].astype(np.intp)
+        joined = nodes >= n
+        tree[joined, column] = n + position[nodes[joined] - n]
+    return tree
 
 
 def _name_by_size(labels: list[str]) -> list[str]:
@@ -664,6 +732,64 @@ class BaseModuleReducer(BaseReducer):
     # reduction-artifact hooks (override BaseReducer defaults)
     # ------------------------------------------------------------------
 
+    def plot_dendrogram(
+        self,
+        figsize: tuple[float, float] = (12, 4),
+        colors: Mapping[Any, Any] | str | None = None,
+    ) -> Any:
+        """Plot the feature tree with a module colour bar.
+
+        A method without a tree of its own (for example PAM) draws the tree that
+        keeps each module together: a tree inside each module, then a tree of
+        the modules.
+
+        Parameters
+        ----------
+        figsize : tuple, default=(12, 4)
+            The figure size in inches.
+        colors : mapping or "r", optional
+            ``{module: colour}``, or ``"r"`` for the R WGCNA colours with their
+            R RGB values (R "green" and "grey", for example, differ from the
+            matplotlib colours of these names). By default, the modules get the
+            colours of :func:`~eigenradiomics.plot_clustered_heatmap`:
+            :func:`~eigenradiomics.module_palette` colours in name order, and the
+            grey features a light grey. A branch whose features all belong to one
+            module takes a darker line version of its colour.
+
+        Returns
+        -------
+        fig : matplotlib.figure.Figure
+        """
+        import matplotlib.pyplot as plt
+        from matplotlib.colors import to_rgba
+        from scipy.cluster.hierarchy import dendrogram
+
+        from eigenradiomics.plotting import MIXED_BRANCH, _link_colors, _module_color_map
+
+        check_is_fitted(self, "module_labels_")
+        tree = cast(NDArray, self._artifact_linkage())  # every module reducer has a tree
+        labels = [self.module_labels_[i] for i in self.network_features_]  # one per leaf
+        color_map = _module_color_map(self.module_labels_, colors, GREY)
+        links = _link_colors(tree, labels, color_map, GREY)  # as in the heatmap
+        fig, (ax_tree, ax_bar) = plt.subplots(
+            2, 1, figsize=figsize, gridspec_kw={"height_ratios": [4, 0.4]}
+        )
+        drawn = dendrogram(
+            tree,
+            ax=ax_tree,
+            no_labels=True,
+            link_color_func=lambda k: links.get(k, MIXED_BRANCH),
+        )
+        ax_tree.set_title("Feature Dendrogram")
+        ax_tree.set_ylabel("Height")
+        bar = [to_rgba(color_map[labels[leaf]]) for leaf in drawn["leaves"]]
+        ax_bar.imshow([bar], aspect="auto", interpolation="nearest")
+        ax_bar.set_yticks([])
+        ax_bar.set_xticks([])
+        ax_bar.set_ylabel("Module")
+        fig.tight_layout()
+        return fig
+
     def _artifact_cluster_labels(self) -> pd.Series | None:
         """Per-feature merged module label (includes any unassigned features)."""
         return pd.Series(self.module_labels_, index=self.feature_names_in_, name="module")
@@ -702,7 +828,9 @@ class _SimilarityModuleReducer(BaseModuleReducer):
 
     _fitted_attributes = (
         *BaseModuleReducer._fitted_attributes,
+        "linkage_",
         "similarity_",
+        "correlation_",
         "representatives_",
         "module_summary_",
     )
@@ -771,12 +899,12 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         self, X_imputed: NDArray[np.float64]
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """Return S and D of the network features; warn for pairs without a correlation."""
-        S, D, n_undefined = _feature_similarity(
+        r = _feature_correlation(
             X_imputed[:, self.network_features_],
             self.correlation_method,
-            self.similarity,
             self.missing_strategy == "pairwise",
         )
+        S, D, n_undefined = _similarity_of(r, self.similarity)
         if n_undefined > 0:
             warnings.warn(
                 f"{n_undefined} feature pair(s) have no defined correlation (fewer than 3 "
@@ -786,6 +914,7 @@ class _SimilarityModuleReducer(BaseModuleReducer):
             )
         if self.store_similarity:
             self.similarity_ = S
+            self.correlation_ = r
         return S, D
 
     def _finish_fit(
@@ -805,6 +934,9 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         network position of the centre that the method chose (for example, a
         PAM medoid). A module takes the centre of the group with the most of its
         members; for equal counts, the group whose first member comes first.
+
+        A method without a tree of its own gets ``linkage_`` from
+        :func:`_partition_tree`, so that its heatmap and dendrogram show a tree.
 
         Returns the centre feature of each module (empty without ``centers``).
         """
@@ -830,6 +962,9 @@ class _SimilarityModuleReducer(BaseModuleReducer):
             labels = _name_by_size(self._merge_close_modules(X_merge, labels, protect=GREY))
         modules = sorted({label for label in labels if label != GREY}, key=lambda m: int(m[1:]))
         self._store_modules(labels, X_filled, names=modules + [GREY] * (GREY in labels))
+        if not hasattr(self, "linkage_"):  # a method without a tree of its own
+            network = [self.module_labels_[pos] for pos in self.network_features_]
+            self.linkage_ = _partition_tree(D, network)
 
         module_centers: dict[str, str] = {}
         if centers is not None:
@@ -984,24 +1119,24 @@ class _SimilarityModuleReducer(BaseModuleReducer):
         return super().inverse_transform(Y)
 
     def _artifact_similarity(self) -> pd.DataFrame | None:
-        """The similarity of the network features (with ``store_similarity=True``)."""
-        if not hasattr(self, "similarity_"):
+        """The matrix that the heatmap shows (with ``store_similarity=True``).
+
+        abs(r) for ``similarity="absolute"``, which ignores the sign, else r, so
+        that the heatmap shows the sign. A pair without a correlation is NaN.
+        """
+        if not hasattr(self, "correlation_"):
             return None
+        shown = np.abs(self.correlation_) if self.similarity == "absolute" else self.correlation_
         names = self.feature_names_in_[self.network_features_]
-        return pd.DataFrame(self.similarity_, index=names, columns=names)
+        return pd.DataFrame(shown, index=names, columns=names)
+
+    def _artifact_linkage(self) -> NDArray | None:
+        """The tree of the network features."""
+        linkage_matrix: NDArray = self.linkage_
+        return linkage_matrix
 
     def _artifact_feature_order(self) -> NDArray | None:
-        """The network features: modules by size, members by absolute loading, grey last."""
-        order: list[int] = []
-        for module in self.module_names_:
-            if module == GREY:
-                continue
-            members = self.module_assignments_[module]
-            loadings = self.module_loadings_[module]
-            first = np.abs(loadings[:, 0] if loadings.ndim == 2 else loadings)
-            # A stable sort keeps the input order for equal loadings.
-            order.extend(int(members[k]) for k in np.argsort(-first, kind="stable"))
-        placed = set(order)
-        order.extend(int(i) for i in self.network_features_ if int(i) not in placed)
+        """The network features in the leaf order of the tree."""
+        order = self.network_features_[leaves_list(self.linkage_)]
         ordered: NDArray = np.asarray(self.feature_names_in_)[order]
         return ordered

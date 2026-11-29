@@ -12,7 +12,7 @@ import logging
 import os
 import threading
 import warnings
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -596,15 +596,27 @@ class WGCNAReducer(BaseModuleReducer):
     def wgcna_plot_dendrogram(
         self,
         figsize: tuple[int, int] = (12, 4),
+        colors: Mapping[Any, Any] | str | None = None,
     ) -> matplotlib.figure.Figure:
         """Plot the feature dendrogram with module colour bar.
 
-        The bar draws an R WGCNA colour with its R RGB value: R "green" and
-        "grey", for example, differ from the matplotlib colours of these names.
+        Parameters
+        ----------
+        figsize : tuple, default=(12, 4)
+            The figure size in inches.
+        colors : mapping or "r", optional
+            ``{module: colour}``, or ``"r"`` for the R WGCNA colours with their
+            R RGB values (R "green" and "grey", for example, differ from the
+            matplotlib colours of these names). By default, the modules get the
+            colours of :func:`~eigenradiomics.plot_clustered_heatmap`:
+            :func:`~eigenradiomics.module_palette` colours in R order, and the
+            unassigned "grey" features a light grey.
         """
         import matplotlib.pyplot as plt
         from matplotlib.colors import to_rgba
         from scipy.cluster.hierarchy import dendrogram as scipy_dendro
+
+        from eigenradiomics.plotting import _module_color_map
 
         check_is_fitted(self, "dendrogram_")
 
@@ -616,14 +628,11 @@ class WGCNAReducer(BaseModuleReducer):
         ax_dendro.set_title("Feature Dendrogram")
         ax_dendro.set_ylabel("Height")
 
-        leaves = d["leaves"]
-        colors_rgba = []
-        for idx in leaves:
-            c = self.module_colors_[self.network_features_[idx]]
-            try:
-                colors_rgba.append(to_rgba(_r_colors.color_hex(c) or c))
-            except ValueError:
-                colors_rgba.append(to_rgba("lightgrey"))
+        color_map = _module_color_map(self.module_colors_, colors, "grey")
+        colors_rgba = [
+            to_rgba(color_map[self.module_colors_[self.network_features_[idx]]])
+            for idx in d["leaves"]
+        ]
 
         ax_colors.imshow(
             [colors_rgba],

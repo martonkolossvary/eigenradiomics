@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -226,12 +226,6 @@ def _assign_colors(
     return {category: colors[i] for i, category in enumerate(categories)}
 
 
-def _r_module_colors(categories: Sequence[Any]) -> dict[Any, Any] | None:
-    """Return the R colour of each label when every label is an R WGCNA module colour."""
-    values = [color_hex(str(category)) for category in categories]
-    return dict(zip(categories, values, strict=True)) if all(values) else None
-
-
 def _module_order(labels: pd.Series, unassigned: Any) -> list[Any]:
     """Return the modules from the largest to the smallest, with *unassigned* last.
 
@@ -414,31 +408,110 @@ def _r_color_rank(label: Any) -> int:
     return rank + len(STANDARD_COLORS) * (int(repeat) if repeat.isdigit() else 0)
 
 
-def _module_colors(
-    labels: pd.Series, explicit: Mapping[Any, Any] | None, unassigned: Any, heatmap: Any
+def _module_color_map(
+    modules: Iterable[Any],
+    explicit: Mapping[Any, Any] | str | None,
+    unassigned: Any,
+    heatmap: Any = None,
 ) -> dict[Any, Any]:
-    """Return the colour of each module.
+    """Return the colour of each module: the one rule of every figure that colours modules.
 
-    Explicit colours come first; labels that are all R WGCNA colours get their R
-    colours; other modules get :func:`module_palette` colours by size (the largest
-    module first), and the unassigned label a light grey.
+    Explicit colours win. ``"r"`` gives the R WGCNA colour names their R colours
+    (R "green" is #00FF00). The other modules get :func:`module_palette` colours
+    in name order (R colour names in R order, other names in natural order), and
+    the unassigned label a light grey. The colours follow the names only, so a
+    module gets the same colour in every figure of one fit.
     """
-    modules = _module_order(labels, unassigned)
-    if explicit is not None:
+    present = list(dict.fromkeys(module for module in modules if not pd.isna(module)))
+    if isinstance(explicit, Mapping):
         return {
             module: explicit.get(
                 module, NOT_ASSIGNED_COLOR if module == unassigned else "lightgrey"
             )
-            for module in modules
+            for module in present
         }
-    r_colors = _r_module_colors(modules)
-    if r_colors is not None:
-        return r_colors
-    named = [module for module in modules if module != unassigned]
-    colors: dict[Any, Any] = dict(zip(named, module_palette(len(named), heatmap), strict=True))
-    if len(named) < len(modules):
+    if explicit is not None and explicit != "r":
+        raise ValueError(f"The module colours must be a mapping, 'r' or None, got {explicit!r}.")
+    colors: dict[Any, Any] = {}
+    if explicit == "r":
+        colors = {module: color_hex(str(module)) for module in present if color_hex(str(module))}
+    rest = [module for module in present if module not in colors and module != unassigned]
+    colors.update(zip(_legend_order(rest), module_palette(len(rest), heatmap), strict=True))
+    if unassigned in present and unassigned not in colors:
         colors[unassigned] = NOT_ASSIGNED_COLOR
     return colors
+
+
+def _warn_color_names(modules: Iterable[Any], explicit: Any, unassigned: Any, option: str) -> None:
+    """Warn when a module name is an R colour name but the module gets another colour."""
+    named = [m for m in dict.fromkeys(modules) if not pd.isna(m) and m != unassigned]
+    if explicit is None and any(color_hex(str(module)) for module in named):
+        warnings.warn(
+            "A module name is an R WGCNA colour name, but the modules get the "
+            "module_palette colours, so a name such as 'turquoise' does not match its "
+            f"colour. Name the modules with rename_modules(), or pass {option}='r' for "
+            "the R colours.",
+            UserWarning,
+            stacklevel=3,
+        )
+
+
+def _module_keys(names: Sequence[Any]) -> list[Any]:
+    """Return the module of each score name: the name without the prefix that all names share.
+
+    The module reducers name their scores ``{prefix}_{module}``, for example
+    ``wgcna_turquoise``.
+    """
+    texts = [str(name) for name in names]
+    heads = {text.partition("_")[0] for text in texts}
+    if texts and len(heads) == 1 and all("_" in text for text in texts):
+        return [text.partition("_")[2] for text in texts]
+    return list(names)
+
+
+def rename_modules(
+    labels: pd.Series | Sequence[Any],
+    *,
+    unassigned_label: Any = "grey",
+    unassigned_name: Any = None,
+    prefix: str = "M",
+) -> pd.Series:
+    """Name the modules M1, M2, ... from the largest to the smallest.
+
+    R WGCNA names its modules by colour (turquoise, blue, brown, ...). In a figure
+    with the :func:`module_palette` colours, such a name reads as the wrong
+    colour; M1, M2, ... do not. Modules of equal size keep the order of their
+    first feature.
+
+    Parameters
+    ----------
+    labels : Series or sequence
+        The module of each feature, for example ``artifacts.cluster_labels``.
+    unassigned_label : default="grey"
+        The label of the features in no module. These features keep it.
+    unassigned_name : optional
+        A new label for the features in no module, for example "not assigned".
+        Then pass the same value as ``unassigned_label`` to the figures.
+    prefix : str, default="M"
+        The start of each new name.
+
+    Returns
+    -------
+    labels : Series
+        The new label of each feature, with the index of *labels*. A missing
+        label stays missing. ``dict(zip(labels, result))`` maps the old names to
+        the new names, for example to rename the kME columns.
+
+    Examples
+    --------
+    >>> rename_modules(pd.Series(["blue", "turquoise", "turquoise", "grey"])).tolist()
+    ['M2', 'M1', 'M1', 'grey']
+    """
+    series = labels if isinstance(labels, pd.Series) else pd.Series(list(labels))
+    modules = [m for m in _module_order(series, unassigned_label) if m != unassigned_label]
+    names: dict[Any, Any] = {module: f"{prefix}{rank}" for rank, module in enumerate(modules, 1)}
+    names[unassigned_label] = unassigned_label if unassigned_name is None else unassigned_name
+    return series.map(names)
 
 
 def _strip_colors(categories: Sequence[Any], explicit: Mapping[Any, Any] | None) -> dict[Any, Any]:
@@ -531,7 +604,7 @@ def plot_clustered_heatmap(
     cluster_labels: pd.Series | Sequence[Any] | None = None,
     linkage: NDArray | None = None,
     order: Sequence[Any] | NDArray | None = None,
-    cluster_colors: Mapping[Any, Any] | None = None,
+    cluster_colors: Mapping[Any, Any] | str | None = None,
     unassigned_label: Any = "grey",
     top: Sequence[pd.Series | Strip] | None = None,
     bottom: Sequence[pd.Series | Bar] | None = None,
@@ -587,11 +660,14 @@ def plot_clustered_heatmap(
         Explicit feature order (overrides the linkage leaves). A subset of the
         features plots only that subset. When the tree is drawn, the order must
         be the linkage leaf order; else pass ``show_dendrogram=False``.
-    cluster_colors : mapping, optional
-        ``{label: colour}`` of the modules. Without it, labels that are all R
-        WGCNA module colours (as the ``WGCNAReducer`` modules) get their R
-        colours, and other modules get :func:`module_palette` colours, from the
-        largest module; ``unassigned_label`` gets a light grey.
+    cluster_colors : mapping or "r", optional
+        ``{label: colour}`` of the modules, or ``"r"`` for the R colours of R
+        WGCNA colour names (the ``WGCNAReducer`` modules), as R draws them. By
+        default, every module gets a :func:`module_palette` colour in name order
+        (R colour names in R order, other names in natural order), and
+        ``unassigned_label`` a light grey. A module name that is an R colour
+        name then gives a warning: :func:`rename_modules` names the modules M1,
+        M2, ... by size.
     unassigned_label : default="grey"
         The label of the features in no module. The legend lists the modules in
         natural order (M1, M2, ..., M10; R colours in R order), and this label last.
@@ -743,11 +819,17 @@ def plot_clustered_heatmap(
 
     # 3. Colours of the modules and the strips.
     ordered_labels = labels_series.loc[order_names] if labels_series is not None else None
-    module_map = (
-        _module_colors(ordered_labels, cluster_colors, unassigned_label, cmap_obj)
-        if ordered_labels is not None
-        else None
-    )
+    module_map = None
+    if labels_series is not None and ordered_labels is not None:
+        _warn_color_names(ordered_labels, cluster_colors, unassigned_label, "cluster_colors")
+        drawn = set(ordered_labels.dropna())  # colours from all labels; the legend: the drawn
+        module_map = {
+            module: color
+            for module, color in _module_color_map(
+                labels_series, cluster_colors, unassigned_label, cmap_obj
+            ).items()
+            if module in drawn
+        }
     n_modules = len([m for m in (module_map or {}) if m != unassigned_label])
     draw_tree = show_dendrogram and linkage is not None
     draw_strip = show_cluster_strip and module_map is not None
@@ -1268,7 +1350,8 @@ def plot_module_trait_heatmap(
     cmap: str = "RdBu_r",
     vmin: float = -1.0,
     vmax: float = 1.0,
-    module_colors: Mapping[Any, Any] | None = None,
+    module_colors: Mapping[Any, Any] | str | None = None,
+    unassigned_label: Any = "grey",
     colorbar_label: str = "Correlation",
     title: str | None = None,
     ax: Axes | None = None,
@@ -1296,10 +1379,15 @@ def plot_module_trait_heatmap(
         The format of r in the cells.
     cmap, vmin, vmax :
         The diverging colour scale of r.
-    module_colors : mapping, optional
-        ``{module: colour}``: a colour swatch left of each row. Without it,
-        modules named by R WGCNA colours get these colours, and other modules
-        get no swatch.
+    module_colors : mapping or "r", optional
+        ``{module: colour}`` of the colour swatch left of each row, or ``"r"``
+        for the R colours of R WGCNA colour names. By default, the modules get
+        the colours of :func:`plot_clustered_heatmap`: :func:`module_palette`
+        colours in name order. A prefix that all rows share (``wgcna_`` in
+        ``wgcna_turquoise``) is left out to find the module of a row, so the
+        mapping can also use the module names.
+    unassigned_label : default="grey"
+        The module of the features in no module: a light grey swatch.
     colorbar_label : str, default="Correlation"
         The label of the colourbar; the FDR threshold is added to it.
     title : str, optional
@@ -1371,22 +1459,32 @@ def plot_module_trait_heatmap(
     ax.set_xticklabels([str(name) for name in r.columns], rotation=45, ha="right", fontsize=7)
     ax.set_yticks(range(n_rows))
     ax.set_yticklabels([str(name) for name in r.index], fontsize=7)
-    colors = module_colors if module_colors is not None else _r_module_colors(list(r.index))
-    if colors:
+    keys = _module_keys(list(r.index))
+    explicit = module_colors
+    if isinstance(module_colors, Mapping):  # by row name, else by module name
+        given = [
+            module_colors.get(row, module_colors.get(key))
+            for row, key in zip(r.index, keys, strict=True)
+        ]
+        pairs = zip(keys, given, strict=True)
+        explicit = {key: color for key, color in pairs if color is not None}
+    _warn_color_names(keys, explicit, unassigned_label, "module_colors")
+    colors = _module_color_map(keys, explicit, unassigned_label)
+    if n_rows:
         from matplotlib.transforms import ScaledTranslation, blended_transform_factory
 
         # A 6 pt square 4 to 10 pt left of the axes, so it never reaches the
         # names, which end 12 pt left of the axes, whatever the cell width.
         left = ScaledTranslation(-7 / 72, 0, fig.dpi_scale_trans)
         place = blended_transform_factory(ax.transAxes, ax.transData) + left
-        for row, module in enumerate(r.index):
+        for row, key in enumerate(keys):
             ax.plot(
                 [0.0],
                 [row],
                 linestyle="none",
                 marker="s",
                 markersize=6,
-                markerfacecolor=colors.get(module, "lightgrey"),
+                markerfacecolor=colors[key],
                 markeredgecolor="0.3",
                 markeredgewidth=0.4,
                 transform=place,

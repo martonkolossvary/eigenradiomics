@@ -71,6 +71,7 @@ from eigenradiomics.plotting import (
     plot_module_composition,
     plot_module_trait_heatmap,
     plot_reproducibility_synteny,
+    rename_modules,
 )
 from eigenradiomics.preprocessing import (
     ComBatHarmonizer,
@@ -156,6 +157,7 @@ __all__ = [
     "plot_module_composition",
     "plot_module_trait_heatmap",
     "module_palette",
+    "rename_modules",
     "plot_hub_significance",
     "plot_eigengene_profiles",
     "plot_batch_distributions",

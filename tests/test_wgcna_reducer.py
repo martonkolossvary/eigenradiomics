@@ -719,11 +719,10 @@ class TestWGCNAReducerCoverageGaps:
         small_feature_matrix,
         monkeypatch,
     ):
-        """_wgcna.py:514-515 — to_rgba ValueError fallback to lightgrey."""
+        """A module name that is no colour gets a palette colour, as any other name."""
         import matplotlib.pyplot as plt
 
         wgcna_default.fit(small_feature_matrix)
-        # Replace one module color with an invalid name
         wgcna_default.module_colors_[0] = "not_a_real_color_xyz"
         fig = wgcna_default.wgcna_plot_dendrogram()
         assert isinstance(fig, plt.Figure)
@@ -1224,6 +1223,7 @@ def _groups_by_module(reducer, X):
     return {m: set(labels.index[labels == m].str[0]) for m in reducer.module_names_}
 
 
+@pytest.mark.filterwarnings("ignore:A module name")
 def test_constant_feature_is_unassigned_and_outside_topology():
     X = _opposite_modules(constant=True)
     with pytest.warns(UserWarning, match="zero variance"):
@@ -1446,7 +1446,7 @@ def test_r_tree_cut_names_the_modules_with_the_r_colors_by_size():
 
 
 def test_dendrogram_draws_the_r_colors_with_their_r_rgb_values():
-    """R "green" is #00FF00 and R "grey" is #BEBEBE; matplotlib draws these names differently."""
+    """With colors="r": R "green" is #00FF00 and R "grey" is #BEBEBE (matplotlib differs)."""
     import matplotlib.pyplot as plt
     from matplotlib.colors import to_rgba
 
@@ -1455,13 +1455,69 @@ def test_dendrogram_draws_the_r_colors_with_their_r_rgb_values():
 
     X_fit, _ = make_case_data("clear")
     r = WGCNAReducer(**CASE_PARAMS["clear"]).fit(X_fit)
-    fig = r.wgcna_plot_dendrogram()
+    fig = r.wgcna_plot_dendrogram(colors="r")
     bar = fig.axes[1].images[0].get_array()[0]  # the RGBA colour of each leaf
     plt.close(fig)
     drawn = {tuple(np.round(rgba, 6)) for rgba in bar}
     expected = {tuple(np.round(to_rgba(color_hex(c)), 6)) for c in set(r.module_colors_)}
     assert drawn == expected
     assert tuple(np.round(to_rgba("#00FF00"), 6)) in drawn
+
+
+def test_a_module_gets_the_same_colour_in_every_figure():
+    """The dendrogram, the clustered heatmap and the module-trait heatmap colour a module alike.
+
+    By default, the R module names get the module_palette colours in R order.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_hex
+    from scipy.cluster.hierarchy import leaves_list
+
+    from eigenradiomics import module_palette, plot_clustered_heatmap, plot_module_trait_heatmap
+    from eigenradiomics._r_colors import STANDARD_COLORS
+    from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
+
+    X_fit, _ = make_case_data("clear")
+    r = WGCNAReducer(**CASE_PARAMS["clear"]).fit(X_fit)
+    art = r.get_reduction_artifacts()
+    names = list(art.feature_names)
+
+    fig = r.wgcna_plot_dendrogram()
+    bar = fig.axes[1].images[0].get_array()[0]
+    plt.close(fig)
+    leaves = leaves_list(r.dendrogram_)
+    dendrogram = {
+        r.module_colors_[r.network_features_[leaf]]: to_hex(color)
+        for leaf, color in zip(leaves, bar, strict=True)
+    }
+
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_clustered_heatmap(
+            X_fit[names].corr().abs(), linkage=art.linkage, cluster_labels=art.cluster_labels
+        )
+    strip = next(ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[1] == 1)
+    rows = np.asarray(strip.images[0].get_array()).reshape(-1, 4)
+    plt.close(fig)
+    order = [names[i] for i in leaves_list(art.linkage)]
+    heatmap = {
+        art.cluster_labels[name]: to_hex(color) for name, color in zip(order, rows, strict=True)
+    }
+
+    scores = list(r.get_feature_names_out())  # wgcna_blue, wgcna_brown, ...
+    table = pd.DataFrame(0.1, index=scores, columns=["trait"])
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_module_trait_heatmap({"r": table, "p_fdr": table})
+    swatches = [to_hex(line.get_markerfacecolor()) for line in fig.axes[0].get_lines()]
+    plt.close(fig)
+    trait = dict(zip((score.removeprefix("wgcna_") for score in scores), swatches, strict=True))
+
+    modules = sorted(set(trait), key=STANDARD_COLORS.index)  # R order: turquoise first
+    expected = dict(zip(modules, (c.lower() for c in module_palette(len(modules))), strict=True))
+    assert len(modules) >= 3
+    assert trait == expected
+    assert {m: c for m, c in heatmap.items() if m != "grey"} == expected
+    assert dendrogram == heatmap  # the same modules and colours, also the grey features
+    assert heatmap.get("grey", "#dddddd") == "#dddddd"
 
 
 def test_score_names_follow_the_modules():

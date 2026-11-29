@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -18,14 +20,18 @@ from eigenradiomics import (  # noqa: E402
     CorrPanel,
     ReductionArtifacts,
     Strip,
+    module_palette,
     plot_batch_distributions,
     plot_clustered_heatmap,
     plot_eigengene_profiles,
     plot_hub_significance,
     plot_module_composition,
     plot_module_trait_heatmap,
+    rename_modules,
 )
 from eigenradiomics._colors import line_color  # noqa: E402
+from eigenradiomics._r_colors import STANDARD_COLORS  # noqa: E402
+from eigenradiomics.plotting import _module_color_map  # noqa: E402
 
 
 def _values(n: int) -> np.ndarray:
@@ -148,11 +154,97 @@ def test_from_artifacts():
     plt.close(fig)
 
 
-def test_r_module_colours_are_drawn_with_their_r_values():
-    """WGCNAReducer names its modules with R WGCNA colours; the strip draws those colours."""
+def _palette(n: int) -> list[str]:
+    """The first n module colours, as to_hex gives them."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return [color.lower() for color in module_palette(n)]
+
+
+def _no_name_warning(draw) -> plt.Figure:
+    """Draw, and check that no warning asks to rename the modules."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig = draw()
+    assert not [w for w in caught if "rename_modules" in str(w.message)]
+    return fig
+
+
+def test_r_module_names_get_the_palette_colours_in_r_order_by_default():
+    df, _, lab = _blocks()
+    labels = lab.map({"block0": "green", "block1": "turquoise", "block2": "grey"})
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_clustered_heatmap(df, cluster_labels=labels)
+    strip = _image_axes(fig, (30, 1))[0]
+    drawn = [to_hex(c) for c in np.asarray(strip.images[0].get_array()).reshape(-1, 4)]
+    first, second = _palette(2)
+    rows = labels.sort_values(kind="stable")  # the row order without a tree
+    assert drawn == rows.map({"turquoise": first, "green": second, "grey": "#dddddd"}).tolist()
+    plt.close(fig)
+
+
+def test_one_colour_rule_for_any_label_set():
+    grey, p = "#DDDDDD", module_palette(3)
+    # gaps in the R order after close modules merge, with and without the grey module
+    gaps = _module_color_map(["green", "grey", "turquoise", "brown"], None, "grey")
+    assert gaps == {"turquoise": p[0], "brown": p[1], "green": p[2], "grey": grey}
+    assert _module_color_map(["green", "turquoise", "brown"], None, "grey") == {
+        "turquoise": p[0], "brown": p[1], "green": p[2],
+    }  # fmt: skip
+    # R names past the standard list come after it
+    repeats = _module_color_map(["turquoise.1", "blue", "turquoise"], None, "grey")
+    assert repeats == {"turquoise": p[0], "blue": p[1], "turquoise.1": p[2]}
+    # R names with other labels: natural order for all; a missing label has no colour
+    mixed = _module_color_map(["turquoise", "M10", np.nan, "M2", "grey"], None, "grey")
+    assert mixed == {"M2": p[0], "M10": p[1], "turquoise": p[2], "grey": grey}
+    # explicit colours win; "r" gives the R names their R colours, other names the palette
+    explicit = _module_color_map(["turquoise", "grey", "M1"], {"turquoise": "#000000"}, "grey")
+    assert explicit == {"turquoise": "#000000", "grey": grey, "M1": "lightgrey"}
+    r_colors = _module_color_map(["turquoise", "grey", "M1"], "r", "grey")
+    assert r_colors == {"turquoise": "#40E0D0", "grey": "#BEBEBE", "M1": p[0]}
+    with pytest.warns(UserWarning, match="20 modules"):
+        many = _module_color_map(list(STANDARD_COLORS[:20]), None, "grey")
+    assert len(set(many.values())) == 20 and many["turquoise"] == p[0]
+    with pytest.raises(ValueError, match="mapping, 'r' or None"):
+        _module_color_map(["M1"], "R", "grey")
+
+
+def test_rename_modules_names_by_size_with_ties_by_the_first_feature():
+    labels = pd.Series(["b", "b", "a", "a", "c", "grey", "c", "c", np.nan], name="module")
+    renamed = rename_modules(labels)
+    assert renamed.tolist()[:8] == ["M2", "M2", "M3", "M3", "M1", "grey", "M1", "M1"]
+    assert pd.isna(renamed.iloc[8]) and renamed.index.equals(labels.index)
+    other = rename_modules(list(labels[:8]), unassigned_name="not assigned", prefix="module ")
+    assert other.tolist() == [
+        "module 2", "module 2", "module 3", "module 3", "module 1", "not assigned", "module 1",
+        "module 1",
+    ]  # fmt: skip
+
+
+def test_the_name_warning_only_when_a_colour_name_gets_another_colour():
+    df, _, lab = _blocks()
+    r_names = lab.map({"block0": "turquoise", "block1": "blue", "block2": "grey"})
+    renamed = rename_modules(r_names)
+    fig = _no_name_warning(lambda: plot_clustered_heatmap(df, cluster_labels=renamed))
+    assert _legend_entries(fig, "Module") == ["M1", "M2", "grey"]
+    strip = _image_axes(fig, (30, 1))[0]
+    drawn = {to_hex(c) for c in np.asarray(strip.images[0].get_array()).reshape(-1, 4)}
+    assert drawn == {*_palette(2), "#dddddd"}  # M1 and M2 keep the colours of turquoise and blue
+    plt.close(fig)
+    for colors in ("r", {"turquoise": "#000000"}):
+        fig = _no_name_warning(
+            lambda colors=colors: plot_clustered_heatmap(
+                df, cluster_labels=r_names, cluster_colors=colors
+            )
+        )
+        plt.close(fig)
+
+
+def test_r_option_draws_r_module_names_in_their_r_colours():
+    """cluster_colors="r" draws the R WGCNA colour names as R draws them."""
     df, _, lab = _blocks()
     names = {"block0": "turquoise", "block1": "green", "block2": "grey"}
-    fig = plot_clustered_heatmap(df, cluster_labels=lab.map(names))
+    fig = plot_clustered_heatmap(df, cluster_labels=lab.map(names), cluster_colors="r")
     strips = _image_axes(fig, (30, 1))
     drawn = {
         tuple(np.round(rgba, 6))
@@ -529,10 +621,15 @@ def _associations():
     return {"r": r, "p": p_fdr, "p_fdr": p_fdr}
 
 
+def _swatches(fig: plt.Figure) -> list[str]:
+    return [to_hex(line.get_markerfacecolor()) for line in fig.axes[0].get_lines()]
+
+
 def test_module_trait_heatmap_prints_r_and_boxes_the_significant_cells():
     from matplotlib.patches import Rectangle
 
-    fig = plot_module_trait_heatmap(_associations())
+    with pytest.warns(UserWarning, match="module_colors='r'"):
+        fig = plot_module_trait_heatmap(_associations())
     ax = fig.axes[0]
     cells = {t.get_text(): t.get_fontweight() for t in ax.texts}
     assert cells == {
@@ -541,11 +638,30 @@ def test_module_trait_heatmap_prints_r_and_boxes_the_significant_cells():
     boxes = [p for p in ax.patches if isinstance(p, Rectangle) and not p.get_fill()]
     swatches = [line for line in ax.get_lines() if line.get_marker() == "s"]
     assert len(boxes) == 3
-    assert len(swatches) == 3  # the module names are R colours
+    assert len(swatches) == 3
+    first, second = _palette(2)
+    assert _swatches(fig) == [second, first, "#dddddd"]  # blue, turquoise (R order), grey
     assert [t.get_text() for t in ax.get_yticklabels()] == ["blue", "turquoise", "grey"]
     plt.close(fig)
 
 
+def test_module_trait_rows_with_a_score_prefix_find_their_modules():
+    assoc = {key: frame.rename(index="wgcna_{}".format) for key, frame in _associations().items()}
+    with pytest.warns(UserWarning, match="rename_modules"):
+        fig = plot_module_trait_heatmap(assoc)
+    first, second = _palette(2)
+    assert _swatches(fig) == [second, first, "#dddddd"]  # as without the prefix
+    plt.close(fig)
+    by_name = {"blue": "#000000", "wgcna_turquoise": "#ffffff"}  # by module or by row name
+    fig = plot_module_trait_heatmap(assoc, module_colors=by_name)
+    assert _swatches(fig) == ["#000000", "#ffffff", "#dddddd"]
+    plt.close(fig)
+    fig = plot_module_trait_heatmap(assoc, module_colors="r")
+    assert _swatches(fig) == ["#0000ff", "#40e0d0", "#bebebe"]
+    plt.close(fig)
+
+
+@pytest.mark.filterwarnings("ignore:A module name")
 @pytest.mark.parametrize("figsize", [(3.0, 2.0), (12.0, 2.0)])
 def test_module_trait_swatches_never_cover_the_module_names(figsize):
     fig = plot_module_trait_heatmap(_associations(), figsize=figsize)  # narrow and wide cells
@@ -564,15 +680,17 @@ def test_module_trait_heatmap_options_and_errors():
     assoc = _associations()
     assoc = {key: frame.rename(index={"blue": "M1"}) for key, frame in assoc.items()}
     fig, ax = plt.subplots()
-    out = plot_module_trait_heatmap(assoc, ax=ax, alpha=0.005)
+    with pytest.warns(UserWarning, match="rename_modules"):  # "turquoise" is a colour name
+        out = plot_module_trait_heatmap(assoc, ax=ax, alpha=0.005)
     assert out is fig
     assert sum(1 for p in ax.patches if not p.get_fill()) == 1  # only the cell with 0.001
-    assert not ax.get_lines()  # "M1" is no R colour: no swatches
+    assert _swatches(fig) == [*_palette(2), "#dddddd"]  # M1, turquoise (natural order), grey
     plt.close(fig)
     with pytest.raises(ValueError, match="p_fdr"):
         plot_module_trait_heatmap({"r": assoc["r"]})
 
 
+@pytest.mark.filterwarnings("ignore:A module name")
 def test_titles_and_a_module_name_that_does_not_fit():
     labels, families = _composition_case()
     fig = plot_module_composition(labels, families, title="Families")

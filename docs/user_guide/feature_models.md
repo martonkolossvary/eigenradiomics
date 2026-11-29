@@ -219,6 +219,9 @@ fig = plot_volcano(result, color_by="family_group", marker_by="family",
 
 ![Volcano plot](../assets/figures/volcano.png)
 
+`square=True` gives square plot areas. The legend then stands right of the panels
+when it fits in the room that they leave free, and else below them.
+
 ## Feed the heatmap & export
 
 The per-feature statistics that drive the volcano also annotate the

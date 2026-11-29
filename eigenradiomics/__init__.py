@@ -16,7 +16,12 @@ from eigenradiomics.batch_effects import (
     plot_batch_effects,
     write_batch_effects_excel,
 )
-from eigenradiomics.catalog import IBSI_FAMILY_GROUPS, IBSI_FAMILY_LABELS, FeatureCatalog
+from eigenradiomics.catalog import (
+    IBSI_FAMILY_CODES,
+    IBSI_FAMILY_GROUPS,
+    IBSI_FAMILY_LABELS,
+    FeatureCatalog,
+)
 from eigenradiomics.clinical import (
     compute_clinical_correlations,
     compute_module_trait_associations,
@@ -77,6 +82,7 @@ from eigenradiomics.plotting import (
     plot_eigengene_profiles,
     plot_hub_significance,
     plot_module_composition,
+    plot_module_hubs,
     plot_module_trait_heatmap,
     plot_reproducibility_synteny,
     rename_modules,
@@ -166,6 +172,7 @@ __all__ = [
     "FeatureCatalog",
     "IBSI_FAMILY_GROUPS",
     "IBSI_FAMILY_LABELS",
+    "IBSI_FAMILY_CODES",
     "RadiomicsDataset",
     "StudyDesign",
     "MergeResult",
@@ -198,6 +205,7 @@ __all__ = [
     "module_color_map",
     "rename_modules",
     "plot_hub_significance",
+    "plot_module_hubs",
     "plot_eigengene_profiles",
     "plot_batch_distributions",
     "plot_reproducibility_synteny",

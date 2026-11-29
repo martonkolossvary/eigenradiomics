@@ -1,0 +1,1 @@
+`plot_module_composition`: family groups and IBSI families take their family-group colours, with an outline in a deeper shade and a white gap between segments; a wide enough segment of an IBSI family shows its code (GLCM, GLRLM, IH, IVH, ...), and the legend shows the family groups. Explicit `colors` still win. New public table: `IBSI_FAMILY_CODES`.

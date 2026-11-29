@@ -1480,6 +1480,7 @@ def plot_volcano(
     core_percentile: float = 99.0,
     x_label: str | None = None,
     fontsize: float = 10,
+    square: bool = False,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
     path: str | Path | None = None,
@@ -1548,6 +1549,10 @@ def plot_volcano(
         The x-axis label (default: from the outcome type, for example "coefficient").
     fontsize : float
         The base font size in points. Use 12 for a figure read at its printed size.
+    square : bool, default=False
+        Square plot areas. The legend then goes right of the panels when it fits
+        in the room that they leave free, and else below them. The default
+        figure is 2 inches wider, to give the legend that room.
     figsize : tuple, optional
         Figure size.
     title : str, optional
@@ -1587,9 +1592,8 @@ def plot_volcano(
 
     rows, cols = _resolve_layout(layout, len(panels))
     apply_science_style(base_size=fontsize)
-    fig, axes = plt.subplots(
-        rows, cols, figsize=figsize or (cols * 3.4, rows * 3.3), squeeze=False
-    )
+    default_size = (cols * 3.3 + 2.0, rows * 3.3) if square else (cols * 3.4, rows * 3.3)
+    fig, axes = plt.subplots(rows, cols, figsize=figsize or default_size, squeeze=False)
     flat = axes.ravel()
 
     shared_xlim = _symmetric_xlim(shown["_x"].to_numpy(), outlier_strategy, core_percentile)
@@ -1621,15 +1625,31 @@ def plot_volcano(
         )
         if index % cols == 0:
             ax.set_ylabel(r"$-\log_{10}$(p-value)")
+        if square:
+            ax.set_box_aspect(1)
     for hidden in flat[len(panels) :]:
         hidden.set_visible(False)
 
-    legend = _volcano_legend(
-        fig, shown, color_by, marker_by, color_map, marker_map, labels, fdr_alpha, fontsize
-    )
+    def make_legend(**place: Any) -> Any:
+        return _volcano_legend(
+            fig,
+            shown,
+            color_by,
+            marker_by,
+            color_map,
+            marker_map,
+            labels,
+            fdr_alpha,
+            fontsize,
+            **place,
+        )
+
     if title:
         fig.suptitle(title, weight="bold")
-    _place_legend(fig, legend)
+    if square:
+        _place_legend_beside(fig, list(flat[: len(panels)]), make_legend)
+    else:
+        _place_legend(fig, make_legend())
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1874,6 +1894,32 @@ def _place_legend(fig: Any, legend: Any) -> None:
     fig.tight_layout(rect=(0, share + 0.01, 1, 1))
 
 
+def _place_legend_beside(fig: Any, axes: Sequence[Any], make_legend: Callable[..., Any]) -> None:
+    """Square panels: the legend right of the panels when it fits there, else below them.
+
+    The legend fits when it is no wider than the room that the square panels
+    leave free across the figure, and no taller than the panels.
+    """
+    from matplotlib.transforms import Bbox
+
+    fig.tight_layout()
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    pad = 0.12 * fig.dpi
+    grid = Bbox.union([ax.get_tightbbox(renderer) for ax in axes])
+    trial = make_legend(loc="center left", anchor=(0.0, 0.5), columns=1)
+    box = trial.get_window_extent(renderer)
+    trial.remove()
+    if box.width + 2 * pad > fig.bbox.width - grid.width or box.height > grid.height:
+        _place_legend(fig, make_legend())
+        return
+    fig.tight_layout(rect=(0.0, 0.0, 1 - (box.width + pad) / fig.bbox.width, 1.0))
+    fig.canvas.draw()
+    grid = Bbox.union([ax.get_tightbbox(renderer) for ax in axes])
+    anchor = ((grid.x1 + pad) / fig.bbox.width, (grid.y0 + grid.y1) / 2 / fig.bbox.height)
+    make_legend(loc="center left", anchor=anchor, columns=1)
+
+
 def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:
     """The categories in the key order of *preferred*, then the rest sorted."""
     first = [c for c in preferred if c in categories]
@@ -1884,6 +1930,61 @@ def _is_nested(table: pd.DataFrame, inner: str, outer: str) -> bool:
     """True when each value of *inner* occurs with one value of *outer* only."""
     pairs = table[[inner, outer]].dropna().astype(str).drop_duplicates()
     return bool(len(pairs)) and not pairs[inner].duplicated().any()
+
+
+def _draw_points(
+    ax: Any,
+    frame: pd.DataFrame,
+    x: str,
+    color_by: str | None,
+    marker_by: str | None,
+    color_map: Mapping[str, Any],
+    marker_map: Mapping[str, str],
+    fontsize: float,
+) -> None:
+    """Scatter the rows of *frame* (columns *x*, ``_y`` and ``_sig``) as the volcano does.
+
+    A significant point is filled in the colour of its category, with an outline
+    in a deeper shade; the others are open grey markers.
+    """
+    frame = frame.assign(
+        _marker=(
+            frame[marker_by].astype(str).map(marker_map).fillna("o")
+            if (marker_by and marker_map)
+            else "o"
+        ),
+        _colour=(
+            frame[color_by].astype(str).map(color_map).fillna(_NONSIG_COLOR)
+            if (color_map and color_by)
+            else _SIG_HIGHLIGHT
+        ),
+    )
+    size = 2.0 * fontsize
+    for (marker, significant), part in frame.groupby(["_marker", "_sig"], sort=False):
+        if significant:
+            ax.scatter(
+                part[x],
+                part["_y"],
+                marker=marker,
+                s=size,
+                c=part["_colour"].tolist(),
+                edgecolors=[outline_color(colour) for colour in part["_colour"]],
+                linewidths=0.4,
+                alpha=0.9,
+                zorder=3,
+            )
+        else:
+            ax.scatter(
+                part[x],
+                part["_y"],
+                marker=marker,
+                s=size,
+                facecolors="none",
+                edgecolors=_NONSIG_EDGE,
+                linewidths=0.6,
+                alpha=0.8,
+                zorder=2,
+            )
 
 
 def _draw_volcano_panel(
@@ -1907,41 +2008,7 @@ def _draw_volcano_panel(
         ax.text(0.5, 0.5, "no fitted features", ha="center", va="center", transform=ax.transAxes)
         return
     frame = data.assign(_xc=np.clip(data["_x"].to_numpy(), xlim[0], xlim[1]))
-    frame["_marker"] = (
-        frame[marker_by].astype(str).map(marker_map).fillna("o")
-        if (marker_by and marker_map)
-        else "o"
-    )
-    if color_map and color_by:
-        frame["_colour"] = frame[color_by].astype(str).map(color_map).fillna(_NONSIG_COLOR)
-    else:
-        frame["_colour"] = _SIG_HIGHLIGHT
-    size = 2.0 * fontsize
-    for (marker, significant), part in frame.groupby(["_marker", "_sig"], sort=False):
-        if significant:
-            ax.scatter(
-                part["_xc"],
-                part["_y"],
-                marker=marker,
-                s=size,
-                c=part["_colour"].tolist(),
-                edgecolors=[outline_color(colour) for colour in part["_colour"]],
-                linewidths=0.4,
-                alpha=0.9,
-                zorder=3,
-            )
-        else:
-            ax.scatter(
-                part["_xc"],
-                part["_y"],
-                marker=marker,
-                s=size,
-                facecolors="none",
-                edgecolors=_NONSIG_EDGE,
-                linewidths=0.6,
-                alpha=0.8,
-                zorder=2,
-            )
+    _draw_points(ax, frame, "_xc", color_by, marker_by, color_map, marker_map, fontsize)
     ax.axvline(0, color="black", linestyle="-", linewidth=0.6, alpha=0.6, zorder=1)
     ax.set_xlim(xlim)
     ax.set_ylim(ylim)

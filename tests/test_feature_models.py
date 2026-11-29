@@ -1259,3 +1259,21 @@ def test_module_summary_takes_the_own_module_kme_as_a_series():
     )
     with pytest.raises(ValueError, match="unknown tier"):
         result.module_summary(labels, kme, tier="X")
+
+
+def test_square_volcano_puts_the_legend_right_when_it_fits_else_below():
+    result = _volcano_result(n_tiers=2, n_features=30)
+    fig = plot_volcano(result, square=True)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    panels = [ax for ax in fig.axes if ax.get_visible()]
+    assert all(ax.get_box_aspect() == 1 for ax in panels)
+    legend = fig.legends[0].get_window_extent(renderer)
+    assert legend.x0 >= max(ax.get_window_extent(renderer).x1 for ax in panels)  # right
+    plt.close(fig)
+    fig = plot_volcano(result, square=True, figsize=(5.0, 3.5))  # no room on the right
+    fig.canvas.draw()
+    legend = fig.legends[0].get_window_extent(renderer := fig.canvas.get_renderer())
+    panels = [ax for ax in fig.axes if ax.get_visible()]
+    assert legend.y1 <= min(ax.get_tightbbox(renderer).y0 for ax in panels) + 1  # below
+    plt.close(fig)

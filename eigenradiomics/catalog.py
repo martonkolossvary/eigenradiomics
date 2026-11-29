@@ -47,6 +47,22 @@ IBSI_FAMILY_LABELS: dict[str, str] = {
     family: label for families in IBSI_FAMILY_GROUPS.values() for family, label in families.items()
 }
 
+#: A short code of each IBSI family, for a label in a small space.
+IBSI_FAMILY_CODES: dict[str, str] = {
+    "intensity": "IS",
+    "local_intensity": "LI",
+    "spatial_intensity": "SI",
+    "histogram": "IH",
+    "ivh": "IVH",
+    "glcm": "GLCM",
+    "glrlm": "GLRLM",
+    "glszm": "GLSZM",
+    "gldzm": "GLDZM",
+    "ngtdm": "NGTDM",
+    "ngldm": "NGLDM",
+    "morphology": "MORPH",
+}
+
 
 class FeatureCatalog:
     """Normalized radiomics feature catalog keyed by ``config__feature_key``.

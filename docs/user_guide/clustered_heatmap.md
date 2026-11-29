@@ -117,8 +117,11 @@ A per-feature family strip is hard to read when there are many features. The
 module composition panel shows the same information per module: one stacked bar
 for each module (the largest at the top, the unassigned features last) with the
 share of each family, and the number of features at the end of the bar. Family
-groups and IBSI families get the family-group colours, as in the top strip;
-other categories get the colour-blind-safe Okabe-Ito colours:
+groups and IBSI families get the family-group colours, as in the top strip, and
+the legend shows the groups. Each segment has an outline and a white gap to the
+next one, and an IBSI family segment that is wide enough shows the family code
+(GLCM, GLRLM, IH, IVH, ...). Other categories get the colour-blind-safe
+Okabe-Ito colours, and explicit `colors=` always win:
 
 ```python
 from eigenradiomics import plot_module_composition

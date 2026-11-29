@@ -1,0 +1,1 @@
+`plot_module_trait_heatmap` uses the azure-to-pink `DIVERGING_CMAP` by default, as the correlation panels do. The box of a cell with FDR < `alpha` is white on a dark cell and black on a light cell, so it shows on every cell. The cells are square, and a new figure takes its size from the number of modules and variables.

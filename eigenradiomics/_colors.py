@@ -123,6 +123,20 @@ def family_color(name: Any) -> str | None:
     return found[1] if found else None
 
 
+def family_group_name(name: Any) -> str | None:
+    """Return the family group of a family group or an IBSI family name (any case), or None."""
+    found = _family_lookup().get(str(name).lower())
+    return list(FAMILY_GROUP_COLORS)[found[0][0]] if found else None
+
+
+def family_code(name: Any) -> str | None:
+    """Return the short code of an IBSI family name (any case, also PyRadiomics names), or None."""
+    from eigenradiomics.catalog import IBSI_FAMILY_CODES
+
+    key = str(name).lower()
+    return IBSI_FAMILY_CODES.get(_PYRADIOMICS_FAMILIES.get(key, key))
+
+
 def family_colors(categories: Iterable[Any]) -> dict[Any, str] | None:
     """Return the family-group colour of each category, or None when one is no family name.
 

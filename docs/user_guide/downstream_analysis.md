@@ -71,10 +71,12 @@ m_eff = effective_number_of_features(X.corr(method="spearman"))
 ```
 
 `plot_module_trait_heatmap` draws it as the classic WGCNA figure: modules ×
-traits, r printed in each cell, and a black box (with bold text) on each cell
-with an FDR below `alpha`. Each row gets a colour swatch in the module colours of
-the clustered heatmap; pass `module_colors=` for other colours, or `"r"` for the
-R WGCNA colours:
+traits, r printed in each cell, and a box (with bold text) on each cell with an
+FDR below `alpha`. The cells are square and use the azure-to-pink scale of the
+correlation panels; the box and the text are white on a dark cell and black on a
+light one. Each row gets a colour swatch in the module colours of the clustered
+heatmap; pass `module_colors=` for other colours, or `"r"` for the R WGCNA
+colours:
 
 ```python
 from eigenradiomics import plot_module_trait_heatmap
@@ -106,7 +108,33 @@ hubs_df = identify_hub_features(
 print(hubs_df)  # Columns: cluster, feature, k_ME, rank
 ```
 
-You can plot this relationship dynamically and accessibly (complying with OUP science figure guidelines):
+`plot_module_hubs` shows the hubs of all modules in one figure: a square panel
+for each module with the membership (|kME|) against -log10 p of its members, a
+strip in the module colour, a grey band for the hub zone (|kME| ≥ 0.8), and the
+Spearman rho of each module. The top features (in the hub zone, at FDR < 0.05,
+with the lowest p) get numbers in the panel, and their names stand under it:
+
+```python
+from eigenradiomics import plot_module_hubs
+
+labels = reducer.get_reduction_artifacts().cluster_labels
+fig = plot_module_hubs(
+    k_me,
+    labels,
+    result,                  # a FeatureAssociationResult, or a table with p_value and p_fdr
+    tier="Adjusted",
+    one_per="feature_name",  # one top feature for each base feature
+    path="module_hubs.png",
+)
+```
+
+The strips take the module colours of `module_color_map`; after a signed heatmap,
+pass `module_colors=module_color_map(labels, heatmap=DIVERGING_CMAP)`, so that a
+module keeps its colour.
+
+The page is 180 mm wide and at most 170 mm high; more modules make the panels
+smaller, and below 30 mm the figure grows and warns. `signed=True` shows kME with
+its sign. The older single-module figure stays available:
 
 ```python
 from eigenradiomics.plotting import plot_hub_significance

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import warnings
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -33,11 +33,14 @@ from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
     UNASSIGNED_BRANCH,
+    family_code,
     family_colors,
+    family_group_name,
     line_color,
     line_on,
     luminance,
     module_palette,
+    outline_color,
     strip_palette,
 )
 from eigenradiomics._plotting import OKABE_ITO
@@ -1300,6 +1303,12 @@ def plot_module_composition(
     features of the module is printed at the end of its bar. This panel can
     replace a per-feature family strip of :func:`plot_clustered_heatmap`.
 
+    Family groups or IBSI families as categories take the colours of their
+    family group, and the legend shows the groups. Each segment has an outline
+    in a deeper shade of its colour and a white gap to the next one, and a
+    segment of an IBSI family that is wide enough shows the code of the family
+    (GLCM, GLRLM, IH, IVH, ...).
+
     Parameters
     ----------
     cluster_labels : pandas.Series
@@ -1309,9 +1318,11 @@ def plot_module_composition(
         The category of each feature, indexed by feature name (for example the
         catalog ``family``). A feature without a category counts as "unknown".
     colors : mapping, optional
-        ``{category: colour}``. Otherwise the Okabe-Ito colours, which stay apart
-        with the common colour-vision deficiencies; more than 8 categories fall
-        back to ``tab20``, with a warning.
+        ``{category: colour}``; it wins over the family-group colours, and the
+        legend then shows the categories. Categories that are no family names
+        get the Okabe-Ito colours, which stay apart with the common colour-vision
+        deficiencies; more than 8 categories fall back to ``tab20``, with a
+        warning.
     unassigned_label : default="grey"
         The label of the features in no module; its bar comes last.
     show_unassigned : bool, default=True
@@ -1359,16 +1370,18 @@ def plot_module_composition(
         own_figure = False
     y = np.arange(len(modules))
     left = np.zeros(len(modules))
+    gap = 0.006 * float(values.sum(axis=1).max())  # the white gap between two segments
     for category in order:
         width = values[category].to_numpy(dtype=float)
+        shown = width > gap
+        colour = palette[category]
         ax.barh(
-            y,
-            width,
-            left=left,
-            color=palette[category],
-            edgecolor="white",
+            y[shown],
+            width[shown] - gap,
+            left=left[shown] + gap / 2,
+            color=colour,
+            edgecolor=outline_color(colour),
             linewidth=0.5,
-            label=str(category),
         )
         left += width
     for row, (end, total) in enumerate(zip(left, counts.sum(axis=1), strict=True)):
@@ -1384,7 +1397,16 @@ def plot_module_composition(
     ax.tick_params(labelsize=7)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
+    entries = {str(c): palette[c] for c in order}  # the categories, or their family groups
+    if family is not None:
+        entries = {}
+        for category in order:
+            entries.setdefault(family_group_name(category) or str(category), palette[category])
     ax.legend(
+        handles=[
+            Patch(facecolor=colour, edgecolor=outline_color(colour), linewidth=0.5, label=name)
+            for name, colour in entries.items()
+        ],
         title=str(categories.name) if categories.name is not None else None,
         loc="upper left",
         bbox_to_anchor=(1.02, 1.0),
@@ -1397,6 +1419,21 @@ def plot_module_composition(
         ax.set_title(title, fontsize=8)
     if own_figure:
         fig.tight_layout()
+    # The code of an IBSI family in each segment that is wide enough for it.
+    span = float(np.diff(ax.get_xlim())[0])
+    axes_mm = ax.get_position().width * fig.get_figwidth() * 25.4
+    for row, module in enumerate(modules):
+        start = 0.0
+        for category in order:
+            width = float(values.at[module, category])
+            code = family_code(category)
+            room = (width - gap) / span * axes_mm
+            if code and room >= hl.text_width([code], 6) + 1.0:
+                ink = "white" if luminance(palette[category]) < 0.18 else "black"
+                ax.text(
+                    start + width / 2, row, code, ha="center", va="center", fontsize=6, color=ink
+                )
+            start += width
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1406,7 +1443,7 @@ def plot_module_trait_heatmap(
     *,
     alpha: float = 0.05,
     value_format: str = "{:.2f}",
-    cmap: str = "RdBu_r",
+    cmap: str | Colormap | None = None,
     vmin: float = -1.0,
     vmax: float = 1.0,
     module_colors: Mapping[Any, Any] | str | None = None,
@@ -1423,8 +1460,11 @@ def plot_module_trait_heatmap(
     """Plot the module-trait relationships: modules x variables, with r in each cell.
 
     This is the classic WGCNA figure. Each cell is coloured by the correlation
-    r of a module score with a variable and shows r as text. A black box marks
-    each cell with an FDR below *alpha*, and its text is bold.
+    r of a module score with a variable and shows r as text. A box marks each
+    cell with an FDR below *alpha*, and its text is bold; the box and the text
+    are white on a dark cell and black on a light cell, so they show on every
+    cell. The cells are square, and a new figure takes its size from the
+    number of modules and variables.
 
     Parameters
     ----------
@@ -1437,7 +1477,8 @@ def plot_module_trait_heatmap(
     value_format : str, default="{:.2f}"
         The format of r in the cells.
     cmap, vmin, vmax :
-        The diverging colour scale of r.
+        The diverging colour scale of r; the default is :data:`DIVERGING_CMAP`
+        (azure to hot pink), as the correlation panels use.
     module_colors : mapping or "r", optional
         ``{module: colour}`` of the colour swatch left of each row, or ``"r"``
         for the R colours of R WGCNA colour names. By default, the modules get
@@ -1456,7 +1497,8 @@ def plot_module_trait_heatmap(
     ax : matplotlib.axes.Axes, optional
         Draw into this axes; otherwise into a new figure.
     figsize : tuple, optional
-        Size of a new figure; auto-sized from the table otherwise.
+        Size of a new figure; by default 0.42 inch for each cell, and room for
+        the names and the colourbar.
     path, dpi, save_pdf, save_tiff :
         Save the figure, as in :func:`plot_clustered_heatmap`.
 
@@ -1475,14 +1517,19 @@ def plot_module_trait_heatmap(
     values = r.to_numpy(dtype=float)
     n_rows, n_cols = values.shape
     if ax is None:
-        size = figsize or (1.6 + 0.5 * n_cols, 1.0 + 0.3 * n_rows)
+        size = figsize or (2.2 + 0.42 * n_cols, 1.6 + 0.42 * n_rows)
         fig, ax = plt.subplots(figsize=size)
         own_figure = True
     else:
         fig = cast(plt.Figure, ax.get_figure())
         own_figure = False
     image = ax.imshow(
-        values, cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto", interpolation="nearest"
+        values,
+        cmap=DIVERGING_CMAP if cmap is None else cmap,
+        vmin=vmin,
+        vmax=vmax,
+        aspect="equal",
+        interpolation="nearest",
     )
     significant = fdr < alpha
     for row in range(n_rows):
@@ -1491,7 +1538,7 @@ def plot_module_trait_heatmap(
             if not np.isfinite(value):
                 continue
             red, green, blue, _ = image.cmap(image.norm(value))
-            dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+            ink = "white" if 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5 else "black"
             label = value_format.format(value)
             if label.startswith("-") and float(label) == 0:
                 label = label[1:]  # no "-0.00"
@@ -1502,17 +1549,17 @@ def plot_module_trait_heatmap(
                 ha="center",
                 va="center",
                 fontsize=7,
-                color="white" if dark else "black",
+                color=ink,
                 fontweight="bold" if significant[row, column] else "normal",
             )
-            if significant[row, column]:
+            if significant[row, column]:  # inside the cell, so that the neighbours keep it
                 ax.add_patch(
                     Rectangle(
-                        (column - 0.5, row - 0.5),
-                        1,
-                        1,
+                        (column - 0.45, row - 0.45),
+                        0.9,
+                        0.9,
                         fill=False,
-                        edgecolor="black",
+                        edgecolor=ink,
                         linewidth=1.0,
                     )
                 )
@@ -1580,6 +1627,9 @@ def plot_hub_significance(
     save_tiff: bool = False,
 ) -> plt.Figure:
     """Plot Module Membership (k_ME) vs. Feature Significance (GS/GS-Trait).
+
+    For the hub plots of all modules in one figure, in the design of the other
+    figures, use :func:`plot_module_hubs`.
 
     X-axis represents feature correlation with eigengene (membership strength),
     while Y-axis represents feature significance to a trait or outcome.
@@ -1719,6 +1769,598 @@ def plot_hub_significance(
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig
+
+
+def _wrap_mm(text: str, width: float, points: float) -> list[str]:
+    """Wrap *text* into lines of at most *width* mm at *points*; a word that is too long is cut."""
+    lines: list[str] = []
+    current = ""
+    for word in str(text).split():
+        trial = f"{current} {word}" if current else word
+        if hl.text_width([trial], points) <= width:
+            current = trial
+            continue
+        if current:
+            lines.append(current)
+        current = word
+        while len(current) > 1 and hl.text_width([current], points) > width:
+            cut = len(current) - 1
+            while cut > 1 and hl.text_width([current[:cut]], points) > width:
+                cut -= 1
+            lines.append(current[:cut])
+            current = current[cut:]
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+def _kme_columns(kme: pd.DataFrame, modules: Sequence[Any]) -> dict[Any, Any]:
+    """Return the kME column of each module.
+
+    A column matches by the module name, by the name with ``_0`` (the first
+    component), or by the name after a prefix that all columns share.
+    """
+    by_key: dict[str, Any] = {}
+    for column, key in zip(kme.columns, _module_keys(list(kme.columns)), strict=True):
+        by_key.setdefault(str(key), column)
+    found = {}
+    for module in modules:
+        names = [name for name in (module, str(module), f"{module}_0") if name in kme.columns]
+        column = names[0] if names else by_key.get(str(module))
+        if column is None:
+            raise ValueError(
+                f"kme has no column for the module {module!r}; its columns are "
+                f"{', '.join(map(str, list(kme.columns)[:10]))}."
+            )
+        found[module] = column
+    return found
+
+
+def _number_points(
+    ax: Axes,
+    targets: Sequence[tuple[float, float]],
+    others: NDArray,
+    avoid: list[Any],
+    diameter: float,
+    fontsize: float,
+) -> int:
+    """Number the *targets* (data coordinates) 1, 2, ... in circles next to their points.
+
+    Each number stays inside the axes and keeps clear of the other numbers and
+    of the *avoid* boxes (display coordinates). Of the free places on rings
+    around a point, the nearest one that covers no point of *others* (display
+    coordinates) wins; a crowded panel takes the place that covers the fewest.
+    Return how many numbers found no free place.
+    """
+    fig = cast(plt.Figure, ax.get_figure())
+    frame = ax.get_window_extent()
+    half = diameter / 2 + 1.5 * fig.dpi / 72  # half a circle, and a gap of 3 pt to the next
+    placed: list[tuple[float, float, float, float]] = [
+        (box.x0, box.y0, box.x1, box.y1) for box in avoid
+    ]
+    rings = [
+        (
+            scale * diameter * np.cos(np.radians(angle)),
+            scale * diameter * np.sin(np.radians(angle)),
+        )
+        for scale in (1.2, 1.8, 2.6, 3.6, 5.0)
+        for angle in (150, 210, 120, 180, 240, 90, 270, 60, 300, 30, 330, 0)
+    ]
+    missing = 0
+    Box = tuple[float, float, float, float]
+
+    def free(px: float, py: float, offset: tuple[float, float]) -> Box | None:
+        """The box of a number at *offset* from the point, when it is inside and clear."""
+        box = (
+            px + offset[0] - half,
+            py + offset[1] - half,
+            px + offset[0] + half,
+            py + offset[1] + half,
+        )
+        inside = (
+            frame.x0 <= box[0] and box[2] <= frame.x1 and frame.y0 <= box[1] and box[3] <= frame.y1
+        )
+        clear = all(
+            box[2] <= other[0] or other[2] <= box[0] or box[3] <= other[1] or other[3] <= box[1]
+            for other in placed
+        )
+        return box if inside and clear else None
+
+    def covered(box: Box) -> int:
+        """The points of *others* under a box."""
+        x, y = others[:, 0], others[:, 1]
+        return int(np.sum((x > box[0]) & (x < box[2]) & (y > box[1]) & (y < box[3])))
+
+    for number, (x, y) in enumerate(targets, start=1):
+        px, py = ax.transData.transform((x, y))
+        options = [(o, box) for o in rings if (box := free(px, py, o)) is not None]
+        if not options:
+            missing += 1
+            continue
+        offset, box = min(options, key=lambda option: covered(option[1]))
+        placed.append(box)
+        ax.annotate(
+            str(number),
+            (x, y),
+            xytext=(offset[0] * 72 / fig.dpi, offset[1] * 72 / fig.dpi),
+            textcoords="offset points",
+            ha="center",
+            va="center",
+            fontsize=fontsize,
+            fontweight="bold",
+            zorder=5,
+            annotation_clip=False,
+            bbox={
+                "boxstyle": "circle,pad=0.15",
+                "facecolor": "white",
+                "edgecolor": "0.2",
+                "linewidth": 0.5,
+            },
+            arrowprops={
+                "arrowstyle": "-",
+                "color": "0.2",
+                "linewidth": 0.5,
+                "shrinkA": 0,
+                "shrinkB": 2,
+            },
+        )
+    return missing
+
+
+def plot_module_hubs(
+    kme: pd.DataFrame,
+    cluster_labels: pd.Series | Mapping[str, Any],
+    significance: Any,
+    *,
+    tier: str | None = None,
+    color_by: str | None = "family_group",
+    marker_by: str | None = "family_group",
+    palette: Mapping[str, Any] | None = None,
+    category_labels: Mapping[str, str] | None = None,
+    labels: Mapping[str, str] | Callable[[str], str] | None = None,
+    one_per: str | Mapping[str, Any] | Callable[[str], Any] | None = None,
+    alpha: float = 0.05,
+    hub_threshold: float = 0.8,
+    top: int = 3,
+    max_columns: int = 3,
+    signed: bool = False,
+    unassigned_label: Any = "grey",
+    module_colors: Mapping[Any, Any] | str | None = None,
+    y_label: str | None = None,
+    fontsize: float = 10,
+    page: Any = "full",
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> plt.Figure:
+    """Plot the hub features of every module in one figure: module membership against significance.
+
+    Each module gets one square panel, in rows of at most *max_columns*, and all
+    panels share their axes: the membership of a feature in its own module
+    (|kME|, or kME with ``signed=True``) and its -log10 p. A strip in the module
+    colour (:func:`module_color_map`) stands above each panel, with the title
+    "<module>: <n> features, <k> at FDR < alpha". The points are the members of
+    the module, coloured and shaped as in
+    :func:`~eigenradiomics.feature_models.plot_volcano`: filled at FDR < *alpha*,
+    open grey otherwise. A light grey band marks the hub zone
+    (|kME| >= *hub_threshold*), and each panel prints the Spearman rho of |kME|
+    and -log10 p of its members.
+
+    The top features of a module are its members in the hub zone at FDR <
+    *alpha* with the lowest p, one for each *one_per* group. A number in a
+    circle marks each of them inside the panel; the numbers keep clear of each
+    other and of the rho label. The numbered names stand under the panel,
+    wrapped to its width, and a row of panels gets the height of its longest
+    list. One legend at the bottom shows the colours, the markers, filled and
+    open, and the hub zone.
+
+    The layout is in millimetres: the page width is fixed, and the height follows
+    from the content. Above the height limit of the page, the panels shrink;
+    below 30 mm, they keep that size, the figure grows above the limit, and a
+    warning says so.
+
+    Parameters
+    ----------
+    kme : pandas.DataFrame
+        The module membership, features x modules (for example from
+        :func:`~eigenradiomics.compute_module_membership`). A column matches a
+        module by its name, by the name with ``_0``, or by the name after a
+        prefix that all columns share.
+    cluster_labels : pandas.Series or mapping
+        The module of each feature.
+    significance : FeatureAssociationResult or pandas.DataFrame
+        The significance of each feature: a result (with *tier*), or a table
+        indexed by feature with the columns ``p_value`` and ``p_fdr``. Its
+        other columns serve *color_by*, *marker_by* and *one_per*.
+    tier : str, optional
+        The model tier of a result (default: the first).
+    color_by, marker_by, palette, category_labels
+        As in :func:`~eigenradiomics.feature_models.plot_volcano`.
+    labels : mapping or callable, optional
+        The name of each feature in the lists: ``{feature: name}`` or a
+        function of the feature. By default, the catalog name with the family
+        code ("Joint average (GLCM)") when the table has ``feature_name`` and
+        ``family``, else the feature.
+    one_per : str, mapping or callable, optional
+        The group of each feature (a column of the table, ``{feature: group}``
+        or a function), for example the base feature without its bin setting;
+        each group gives one top feature. By default, the name in the list.
+    alpha : float, default=0.05
+        The FDR threshold.
+    hub_threshold : float, default=0.8
+        The |kME| at which the hub zone starts.
+    top : int, default=3
+        The most top features of a module.
+    max_columns : int, default=3
+        The most panels in a row.
+    signed : bool, default=False
+        Show kME with its sign instead of |kME|; the hub zone then has two
+        sides.
+    unassigned_label : default="grey"
+        The label of the features in no module; they get no panel.
+    module_colors : mapping or "r", optional
+        The colours of the strips, as in :func:`module_color_map`; pass the map
+        of the heatmap so that a module keeps its colour.
+    y_label : str, optional
+        The label of the y-axis (default: "-log10(p-value)").
+    fontsize : float, default=10
+        The base font size in points.
+    page : str, float or (float, float), default="full"
+        A page preset ("full": 180 mm wide, at most 170 mm high), a width in mm,
+        or a fixed (width, height) in mm.
+    figsize : tuple, optional
+        A fixed figure size in inches, instead of *page*.
+    path, dpi, save_pdf, save_tiff
+        Save the figure, as in :func:`plot_clustered_heatmap`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.comparison import _clear_tick_labels
+    from eigenradiomics.feature_models import (
+        FeatureAssociationResult,
+        _draw_points,
+        _volcano_encodings,
+        _volcano_legend,
+    )
+
+    for name, value in (("top", top), ("max_columns", max_columns)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer, got {value!r}.")
+    if not 0 < hub_threshold < 1:
+        raise ValueError(f"hub_threshold must be between 0 and 1, got {hub_threshold!r}.")
+    if isinstance(significance, FeatureAssociationResult):
+        tier = significance.tiers[0] if tier is None else tier
+        if tier not in significance.tiers:
+            raise ValueError(f"unknown tier {tier!r}; available: {significance.tiers}.")
+        rows = significance.table
+        table = rows[rows["model"].eq(tier) & rows["status"].eq("ok")].set_index("feature")
+    else:
+        table = pd.DataFrame(significance)
+    absent = [column for column in ("p_value", "p_fdr") if column not in table.columns]
+    if absent:
+        raise ValueError(
+            f"significance has no column {absent}; give p_value and p_fdr, or a "
+            "FeatureAssociationResult."
+        )
+    module_of = pd.Series(cluster_labels).dropna()
+    modules = [m for m in _module_order(module_of, unassigned_label) if m != unassigned_label]
+    if not modules:
+        raise ValueError("cluster_labels has no module to draw.")
+    column_of = _kme_columns(kme, modules)
+
+    # The members of each module, with their own kME and their significance.
+    members = module_of[module_of.isin(modules)]
+    members = members[members.index.isin(kme.index) & members.index.isin(table.index)]
+    points = table.loc[members.index].copy()
+    points["module"] = members.to_numpy()
+    own = np.array([kme.at[f, column_of[m]] for f, m in members.items()], dtype=float)
+    points["_kme"] = own
+    points["_x"] = own if signed else np.abs(own)
+    points["_y"] = -np.log10(points["p_value"].astype(float).clip(lower=np.nextafter(0, 1)))
+    points["_sig"] = points["p_fdr"].lt(alpha)
+    points = points[np.isfinite(points["_kme"]) & np.isfinite(points["_y"])]
+
+    def default_label(feature: Any) -> str:
+        name = points.at[feature, "feature_name"] if "feature_name" in points.columns else None
+        if not isinstance(name, str) or not name:
+            return str(feature)
+        code = family_code(points.at[feature, "family"]) if "family" in points.columns else None
+        return f"{name} ({code})" if code else name
+
+    if labels is None:
+        names = [default_label(feature) for feature in points.index]
+    elif callable(labels):
+        names = [str(labels(feature)) for feature in points.index]
+    else:
+        names = [str(labels.get(feature, feature)) for feature in points.index]
+    points["_label"] = names
+    if one_per is None:
+        groups = points["_label"]
+    elif isinstance(one_per, str):
+        if one_per not in points.columns:
+            raise ValueError(f"one_per {one_per!r} is not a column of the significance table.")
+        groups = points[one_per]
+    elif callable(one_per):
+        groups = pd.Series([one_per(feature) for feature in points.index], index=points.index)
+    else:
+        groups = pd.Series(one_per).reindex(points.index)
+    points["_group"] = groups.astype(object).where(groups.notna(), points.index.to_series())
+
+    lists = {}
+    for module in modules:
+        part = points[points["module"] == module]
+        hubs = part[part["_sig"] & (part["_kme"].abs() >= hub_threshold)]
+        lists[module] = (
+            hubs.sort_values("p_value", kind="stable").drop_duplicates("_group").head(top)
+        )
+    color_map, marker_map, legend_labels = _volcano_encodings(
+        points, color_by, marker_by, palette, category_labels
+    )
+    colours = _module_color_map(module_of, module_colors, unassigned_label)
+
+    # The shared axes.
+    x_values = points["_x"].to_numpy()
+    lowest = min(float(x_values.min()) if len(x_values) else 1.0, hub_threshold - 0.1)
+    x_low = max(np.floor(lowest * 10) / 10, -1.0 if signed else 0.0)
+    y_high = (float(points["_y"].max()) if len(points) else 1.0) * 1.12
+    hub_band = "#EDEDED"
+
+    # Draw everything once at provisional places, then measure the text.
+    limit: float | None
+    if figsize is not None:
+        width, limit, fixed = figsize[0] * 25.4, figsize[1] * 25.4, True
+    else:
+        width, limit, fixed = hl.page_size(page)
+    apply_science_style(base_size=fontsize)
+    small = fontsize - 1
+    fig: Any = plt.figure(figsize=(width / 25.4, 150 / 25.4))
+    columns = min(max_columns, len(modules))
+    n_rows = -(-len(modules) // columns)
+    axes: list[Axes] = []
+    strips: list[Axes] = []
+    rho_labels: list[Any] = []
+    for index, module in enumerate(modules):
+        strip = fig.add_axes((0.1, 0.9, 0.2, 0.01))
+        strip.set_facecolor(colours[module])
+        strip.set_xticks([])
+        strip.set_yticks([])
+        for spine in strip.spines.values():
+            spine.set_visible(False)
+        strips.append(strip)
+        ax = fig.add_axes((0.1 + 0.3 * (index % columns), 0.3, 0.2, 0.2))
+        part = points[points["module"] == module]
+        ax.set_title(
+            f"{module}: {len(part)} features, {int(part['_sig'].sum())} at FDR < {alpha:g}",
+            fontsize=fontsize,
+        )
+        ax.axvspan(hub_threshold, 1.0, color=hub_band, linewidth=0, zorder=0)
+        if signed:
+            ax.axvspan(-1.0, -hub_threshold, color=hub_band, linewidth=0, zorder=0)
+        _draw_points(ax, part, "_x", color_by, marker_by, color_map, marker_map, fontsize)
+        rho = part["_kme"].abs().corr(part["_y"], method="spearman") if len(part) > 2 else np.nan
+        rho_labels.append(
+            ax.text(
+                0.03,
+                0.97,
+                f"ρ = {rho:.2f}" if np.isfinite(rho) else "ρ = n/a",
+                transform=ax.transAxes,
+                ha="left",
+                va="top",
+                fontsize=small,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.2},
+                zorder=4,
+            )
+        )
+        ax.set_xlim(x_low, 1.0)
+        ax.set_ylim(0.0, y_high)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
+        if index % columns == 0:
+            ax.set_ylabel(y_label or r"$-\log_{10}$(p-value)")
+        else:
+            ax.tick_params(labelleft=False)
+        axes.append(ax)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    mm = 25.4 / fig.dpi
+    margin, pad, strip_h, row_gap, smallest = 2.0, 1.2, 2.4, 3.0, 30.0  # strip_h: 1.6 + a gap
+    line_h = 1.25 * small * 25.4 / 72
+    number_w = hl.text_width([str(top)], small) + 1.5
+
+    def room(ax: Any) -> tuple[float, float, float, float, float]:
+        """The room around an axes in mm: left, below, above, and the overhang on each side."""
+        box = ax.get_window_extent(renderer)
+        y_axis = ax.yaxis.get_tightbbox(renderer) or box
+        x_axis = ax.xaxis.get_tightbbox(renderer) or box
+        title = ax.title.get_window_extent(renderer)
+        return (
+            (box.x0 - y_axis.x0) * mm,
+            (box.y0 - x_axis.y0) * mm,
+            max(title.y1 - box.y1, 0.0) * mm,
+            max(box.x0 - x_axis.x0, 0.0) * mm,
+            max(x_axis.x1 - box.x1, 0.0) * mm,
+        )
+
+    rooms = [room(ax) for ax in axes]
+    y_room = max(r[0] for r in rooms)
+    x_room = max(r[1] for r in rooms)
+    gap = max(max(r[3] for r in rooms[1:]) if len(axes) > 1 else 0.0, 0.0)
+    gap = max(gap + max(r[4] for r in rooms), 2.0) + 2 * pad
+    title_w = max(hl.text_width([ax.get_title()], fontsize) for ax in axes)
+    empty = f"No feature with |kME| ≥ {hub_threshold:g} at FDR < {alpha:g}"
+
+    def wrapped(side: float) -> dict[Any, list[tuple[str, list[str]]]]:
+        """The lines of each list, at a panel width of *side* mm."""
+        out = {}
+        for module, chosen in lists.items():
+            if chosen.empty:
+                out[module] = [("", _wrap_mm(empty, side, small))]
+            else:
+                out[module] = [
+                    (str(k), _wrap_mm(name, side - number_w, small))
+                    for k, name in enumerate(chosen["_label"], start=1)
+                ]
+        return out
+
+    def list_heights(text: dict[Any, list[tuple[str, list[str]]]]) -> list[float]:
+        counts = [sum(len(lines) for _, lines in text[m]) for m in modules]
+        return [max(counts[r * columns : (r + 1) * columns]) * line_h for r in range(n_rows)]
+
+    def legend_size() -> float:
+        trial = make_legend()
+        box = trial.get_window_extent(renderer)
+        trial.remove()
+        return float(box.height * mm)
+
+    hub_patch = Patch(
+        facecolor=hub_band, edgecolor="none", label=f"Hub zone (|kME| ≥ {hub_threshold:g})"
+    )
+
+    def make_legend(**place: Any) -> Any:
+        return _volcano_legend(
+            fig,
+            points,
+            color_by,
+            marker_by,
+            color_map,
+            marker_map,
+            legend_labels,
+            alpha,
+            fontsize,
+            extra=[hub_patch],
+            **place,
+        )
+
+    x_label_h = 1.3 * fontsize * 25.4 / 72
+    legend_h = legend_size()
+    free = width - 2 * margin - y_room
+    title_room = max(r[2] for r in rooms)
+
+    def height(side: float) -> tuple[float, list[float]]:
+        heights = list_heights(wrapped(side))
+        per_row = strip_h + title_room + side + x_room + pad
+        total = margin + n_rows * per_row + sum(heights) + (n_rows - 1) * row_gap
+        return total + x_label_h + pad + legend_h + 2 * margin, heights
+
+    for attempt in range(2):  # a panel has the size of one of max_columns, also in a short row
+        side = (free - (max_columns - 1) * gap) / max_columns
+        total, heights = height(side)
+        while limit is not None and total > limit and side > smallest:
+            side = max(side - 1.0, smallest)
+            total, heights = height(side)
+        if attempt or title_w <= side + gap - pad:
+            break
+        for ax, module in zip(axes, modules, strict=True):  # a title that would reach the
+            part = points[points["module"] == module]  # next panel takes two lines
+            ax.set_title(
+                f"{module}: {len(part)} features\n{int(part['_sig'].sum())} at FDR < {alpha:g}",
+                fontsize=fontsize,
+            )
+        fig.canvas.draw()
+        title_room = max(room(ax)[2] for ax in axes)
+    if limit is not None and total > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {total:.0f} mm, more than the {limit:.0f} mm of the page; "
+            "use a larger page, fewer modules, max_columns or a smaller fontsize.",
+            stacklevel=2,
+        )
+    elif side < smallest - 0.5:
+        warnings.warn(
+            f"The panels are {side:.0f} mm wide, less than {smallest:.0f} mm; use a wider "
+            "page, a smaller max_columns or a smaller fontsize.",
+            stacklevel=2,
+        )
+    figure_h = limit if fixed and limit is not None else total
+    fig.set_size_inches(width / 25.4, figure_h / 25.4)
+
+    def place(ax: Any, x: float, y: float, w: float, h: float) -> None:
+        ax.set_position((x / width, 1 - (y + h) / figure_h, w / width, h / figure_h))
+
+    grid_w = columns * side + (columns - 1) * gap
+    start = margin + y_room + max((free - grid_w) / 2, 0.0)
+    text = wrapped(side)
+    top_y = margin
+    for row in range(n_rows):
+        for column in range(columns):
+            index = row * columns + column
+            if index >= len(modules):
+                break
+            x = start + column * (side + gap)
+            place(strips[index], x, top_y, side, strip_h - 0.8)
+            place(axes[index], x, top_y + strip_h + title_room, side, side)
+            y = top_y + strip_h + title_room + side + x_room + pad
+            for number, lines in text[modules[index]]:
+                if number:
+                    fig.text(
+                        x / width, 1 - y / figure_h, number, ha="left", va="top", fontsize=small
+                    )
+                indent = number_w if number else 0.0
+                for k, line in enumerate(lines):
+                    fig.text(
+                        (x + indent) / width,
+                        1 - (y + k * line_h) / figure_h,
+                        line,
+                        ha="left",
+                        va="top",
+                        fontsize=small,
+                    )
+                y += len(lines) * line_h
+        top_y += strip_h + title_room + side + x_room + pad + heights[row] + row_gap
+    x_label = "Module membership kME" if signed else "Module membership |kME|"
+    fig.text(
+        (start + grid_w / 2) / width,
+        1 - (top_y - row_gap + pad) / figure_h,
+        x_label,
+        ha="center",
+        va="top",
+        fontsize=fontsize,
+    )
+    make_legend(anchor=(0.5, margin / figure_h))
+
+    # The numbers, once the panels have their places.
+    fig.canvas.draw()
+    probe = axes[0].text(
+        0.5,
+        0.5,
+        "8",
+        transform=axes[0].transAxes,
+        fontsize=small,
+        fontweight="bold",
+        bbox={"boxstyle": "circle,pad=0.15"},
+    )
+    fig.canvas.draw()
+    patch = probe.get_bbox_patch()
+    diameter = patch.get_window_extent(renderer).width if patch is not None else small
+    probe.remove()
+    crowded = []
+    for ax, module, rho_label in zip(axes, modules, rho_labels, strict=True):
+        part = points[points["module"] == module]
+        chosen = lists[module]
+        missing = _number_points(
+            ax,
+            list(zip(chosen["_x"], chosen["_y"], strict=True)),
+            ax.transData.transform(part[["_x", "_y"]].to_numpy(dtype=float))
+            if len(part)
+            else np.empty((0, 2)),
+            [rho_label.get_window_extent(renderer)],
+            diameter,
+            small,
+        )
+        if missing:
+            crowded.append(str(module))
+    if crowded:
+        warnings.warn(
+            f"Not every number fits into the panel of {', '.join(crowded)}; make the panels "
+            "larger: a wider page, a smaller max_columns, a smaller fontsize or a smaller top.",
+            stacklevel=2,
+        )
+    _clear_tick_labels(fig, axes)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return cast(plt.Figure, fig)
 
 
 def plot_eigengene_profiles(

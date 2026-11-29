@@ -7,12 +7,12 @@ docstrings live on the per-area API pages linked in each row.
 
 | Area | Objects | Reference |
 |------|---------|-----------|
-| Ingestion & datasets | `FeatureCatalog`, `IBSI_FAMILY_GROUPS`, `IBSI_FAMILY_LABELS`, `RadiomicsDataset`, `StudyDesign`, `MergeResult`, `normalize_id_column`, `resolve_duplicates`, `merge_tables`, `find_identical_rows`, `pair_observations`, `PairResult`, `split_observer_tables` | [Ingestion & Datasets](ingestion.md) |
+| Ingestion & datasets | `FeatureCatalog`, `IBSI_FAMILY_GROUPS`, `IBSI_FAMILY_LABELS`, `IBSI_FAMILY_CODES`, `RadiomicsDataset`, `StudyDesign`, `MergeResult`, `normalize_id_column`, `resolve_duplicates`, `merge_tables`, `find_identical_rows`, `pair_observations`, `PairResult`, `split_observer_tables` | [Ingestion & Datasets](ingestion.md) |
 | Preprocessing & selection | `RadiomicsPrepTransformer`, `RadiomicsFeatureRemover`, `FeatureScoreSelector`, `RedundantFeatureRemover`, `SizeAdjuster`, `CovariateAdjuster`, `ComBatHarmonizer` | [Preprocessing](preprocessing.md) |
 | Reproducibility QC | `compute_reproducibility`, `plot_reproducibility_histograms`, `write_reproducibility_excel` | [Reproducibility](reproducibility.md) |
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
 | Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `AffinityModuleReducer`, `DensityPeakModuleReducer`, `PCAReducer`, `RobustPCAReducer`, `SparsePCAReducer`, `FactorAnalysisReducer`, `ICAReducer`, `PPCAReducer`, `MFAReducer`, `make_groupwise_reducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
-| Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `module_palette`, `module_color_map`, `rename_modules` | [Plotting](plotting.md) |
+| Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `plot_module_hubs`, `module_palette`, `module_color_map`, `rename_modules` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability`, `spurious_correlation_level`, `compare_modules`, `compare_components`, `embedding_quality`, `check_new_samples` | [Clinical & Module-Trait](clinical.md) |
 | Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test`, `subtype_consensus` | [Patient Subtypes](subtypes.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
@@ -37,7 +37,7 @@ from eigenradiomics import (
     MFAReducer, make_groupwise_reducer, ReductionArtifacts, PairedReductionResult,
     # visualization
     plot_clustered_heatmap, Strip, Bar, CorrPanel, plot_module_composition,
-    plot_module_trait_heatmap, module_palette, module_color_map, rename_modules,
+    plot_module_trait_heatmap, plot_module_hubs, module_palette, module_color_map, rename_modules,
     # downstream statistical analysis
     compute_clinical_correlations, compute_module_trait_associations,
     compute_group_enrichment, identify_hub_features, effective_number_of_features,

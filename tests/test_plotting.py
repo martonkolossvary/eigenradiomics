@@ -517,16 +517,44 @@ def test_family_strips_composition_and_synteny_use_the_group_colours():
 
 
 def test_module_composition_draws_the_shares_largest_module_first():
+    from eigenradiomics._colors import outline_color
+
     labels, families = _composition_case()
     fig = plot_module_composition(labels, families)
     ax = fig.axes[0]
     assert [t.get_text() for t in ax.get_yticklabels()] == ["a", "b", "grey"]
     widths = [round(p.get_width(), 6) for p in ax.patches]
-    # x (5 features), then y (4), then z (1); one bar segment per module each
-    assert widths == [0.6, 0.333333, 0.5, 0.2, 0.666667, 0.5, 0.2, 0.0, 0.0]
+    # x (5 features), then y (4), then z (1): a segment for each module with the
+    # category, narrower by the white gap of 0.006 between two segments
+    shares = [0.6, 0.333333, 0.5, 0.2, 0.666667, 0.5, 0.2]
+    assert widths == pytest.approx([share - 0.006 for share in shares], abs=1e-6)
     assert ax.patches[0].get_facecolor() == to_rgba("#E69F00")  # Okabe-Ito orange
+    assert to_hex(ax.patches[0].get_edgecolor()) == to_hex(outline_color("#E69F00"))
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ["x", "y", "z"]
     assert [t.get_text() for t in ax.texts] == [" 5", " 3", " 2"]
+    plt.close(fig)
+
+
+def test_module_composition_of_families_shows_the_groups_and_the_family_codes():
+    names = [f"f{i}" for i in range(40)]
+    labels = pd.Series(["M1"] * 30 + ["M2"] * 10, index=names)
+    families = ["glcm"] * 14 + ["histogram"] * 10 + ["ngtdm"] + ["morphology"] * 5
+    families = pd.Series(families + ["glrlm"] * 10, index=names, name="Family")
+    fig = plot_module_composition(labels, families, figsize=(6.0, 1.6))
+    ax = fig.axes[0]
+    legend = ax.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == ["Intensity", "Morphology", "Texture"]
+    assert [to_hex(h.get_facecolor()) for h in legend.legend_handles] == [
+        "#ee84e6",
+        "#c9ca15",
+        "#5fecd4",
+    ]
+    codes = [t.get_text() for t in ax.texts if not t.get_text().startswith(" ")]
+    assert sorted(codes) == ["GLCM", "GLRLM", "IH", "MORPH"]  # NGTDM (1 of 30) is too narrow
+    plt.close(fig)
+    fig = plot_module_composition(labels, families, colors={"glcm": "red"})
+    legend = fig.axes[0].get_legend()  # explicit colours win: the categories, not the groups
+    assert "glcm" in [t.get_text() for t in legend.get_texts()]
     plt.close(fig)
 
 
@@ -536,7 +564,8 @@ def test_module_composition_counts_into_a_given_axes_without_unassigned():
     out = plot_module_composition(labels, families, ax=ax, shares=False, show_unassigned=False)
     assert out is fig
     assert [t.get_text() for t in ax.get_yticklabels()] == ["a", "b"]
-    assert [p.get_width() for p in ax.patches][:2] == [3.0, 1.0]  # x in a and in b
+    gap = 0.006 * 5  # the white gap: 0.6% of the longest bar (5 features)
+    assert [p.get_width() for p in ax.patches][:2] == pytest.approx([3.0 - gap, 1.0 - gap])
     plt.close(fig)
     with pytest.raises(ValueError, match="no module"):
         plot_module_composition(labels.iloc[8:], families, show_unassigned=False)
@@ -772,6 +801,38 @@ def test_module_trait_swatches_never_cover_the_module_names(figsize):
         assert swatch.x0 > name.x1  # the swatch stands between the name and the cells
         assert swatch.x1 < ax.get_window_extent(renderer).x0
     plt.close(fig)
+
+
+@pytest.mark.filterwarnings("ignore:A module name")
+def test_module_trait_heatmap_uses_the_diverging_scale_square_cells_and_visible_boxes():
+    from matplotlib.patches import Rectangle
+
+    rows = ["M1", "M2", "M3"]
+    r = pd.DataFrame({"a": [0.02, -0.95, 0.5], "b": [0.95, 0.0, -0.4]}, index=rows)
+    fdr = pd.DataFrame(0.001, index=rows, columns=["a", "b"])
+    fig = plot_module_trait_heatmap({"r": r, "p_fdr": fdr})
+    ax = fig.axes[0]
+    assert ax.images[0].get_cmap().name == DIVERGING_CMAP.name
+    assert ax.get_aspect() == 1.0  # square cells
+    boxes = {
+        (round(p.get_x() + p.get_width() / 2), round(p.get_y() + p.get_height() / 2)): to_hex(
+            p.get_edgecolor()
+        )
+        for p in ax.patches
+        if isinstance(p, Rectangle) and not p.get_fill()
+    }
+    assert boxes[(0, 0)] == "#ffffff"  # r near 0: a dark cell gets a white box
+    assert boxes[(1, 0)] == "#000000" and boxes[(0, 1)] == "#000000"  # |r| = 0.95: light cells
+    width, height = fig.get_size_inches()
+    plt.close(fig)
+    bigger = plot_module_trait_heatmap(
+        {
+            "r": pd.concat([r, r.add_suffix("_2")], axis=1),
+            "p_fdr": pd.concat([fdr, fdr.add_suffix("_2")], axis=1),
+        }
+    )
+    assert bigger.get_size_inches()[0] > width  # the size follows the number of variables
+    plt.close(bigger)
 
 
 def test_module_trait_heatmap_options_and_errors():

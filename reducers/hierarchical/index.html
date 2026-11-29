@@ -2075,6 +2075,11 @@ explain: features join while their similarity stays above a limit.</p>
 <td>For <code>cut="dynamic"</code>: put each feature that the tree cut leaves out into the nearest module, if it is near enough (as R). Set it to False to keep these features grey.</td>
 </tr>
 <tr>
+<td><code>pam_respect_dendro</code></td>
+<td><code>True</code></td>
+<td>For <code>cut="dynamic"</code> with the PAM stage: use only the modules on the feature's own branch of the tree, as R does by default.</td>
+</tr>
+<tr>
 <td><code>linkage_method</code></td>
 <td><code>"average"</code></td>
 <td><code>"average"</code> is a good default. <code>"complete"</code> gives tight modules. <code>"single"</code> can chain features into one large module.</td>
@@ -2113,7 +2118,10 @@ explain: features join while their similarity stays above a limit.</p>
 <li><code>compute_module_membership(X, reducer=reducer)</code> gives the correlation of each
   feature with each module score (k_ME).</li>
 <li>With <code>store_similarity=True</code>, <code>plot_clustered_heatmap(reducer.get_reduction_artifacts())</code>
-  draws the similarity heatmap with the tree.</li>
+  draws the similarity heatmap with the tree. With <code>similarity="absolute"</code> this is <code>|r|</code>;
+  for <code>"signed"</code> or <code>"positive"</code>, pass the correlation <code>r</code> with the linkage and the
+  labels of the artifacts, so that the heatmap shows the sign (see
+  <a href="../../user_guide/clustered_heatmap/#what-the-heatmap-shows">What the heatmap shows</a>).</li>
 </ul>
 <hr />
 <h2 id="comparison-with-r">Comparison with R</h2>

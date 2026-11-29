@@ -2247,10 +2247,10 @@ No power meets the scale-free criteria on these synthetic blocks, so
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">)</span>
 </code></pre></div>
 <h2 id="7-the-cornerstone-heatmap">7. The cornerstone heatmap</h2>
-<p>Everything converges here. The reducer's artifacts supply the similarity,
-dendrogram, modules, and ordering; the catalog supplies the family strip; QC
-supplies the reproducibility bar; and the clinical correlations supply the right
-panel.</p>
+<p>Everything converges here. The reducer's artifacts supply the tree, the modules
+and the order; the data supply the correlation between the features; the catalog
+supplies the family strip; QC supplies the reproducibility bar; and the clinical
+correlations supply the right panel.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">plot_clustered_heatmap</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">feature_names</span><span class="p">)</span>                  <span class="c1"># features in the reducer&#39;s order</span>
@@ -2258,13 +2258,14 @@ panel.</p>
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="n">families</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;Family&quot;</span>
 <a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
 <a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">artifacts</span><span class="p">,</span>                                              <span class="c1"># similarity · linkage · modules</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">top</span><span class="o">=</span><span class="p">[</span><span class="n">families</span><span class="p">],</span>                                         <span class="c1"># catalog family-group strip</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">Bar</span><span class="p">(</span><span class="n">icc</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;ICC&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="mf">0.80</span><span class="p">)],</span>  <span class="c1"># reproducibility</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="n">right</span><span class="o">=</span><span class="n">corr</span><span class="p">,</span>                                             <span class="c1"># feature × clinical correlations</span>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">cmap</span><span class="o">=</span><span class="s2">&quot;magma&quot;</span><span class="p">,</span> <span class="n">vmin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">below_cutoff_color</span><span class="o">=</span><span class="s2">&quot;#050505&quot;</span><span class="p">,</span>
-<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="n">colorbar_label</span><span class="o">=</span><span class="s2">&quot;Topological overlap&quot;</span><span class="p">,</span>
-<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="p">)</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">(),</span>                                        <span class="c1"># r: the network uses the sign</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span>                              <span class="c1"># tree and order</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>                <span class="c1"># modules</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="n">top</span><span class="o">=</span><span class="p">[</span><span class="n">families</span><span class="p">],</span>                                         <span class="c1"># catalog family-group strip</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">Bar</span><span class="p">(</span><span class="n">icc</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;ICC&quot;</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="mf">0.80</span><span class="p">)],</span>  <span class="c1"># reproducibility</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="n">right</span><span class="o">=</span><span class="n">corr</span><span class="p">,</span>                                             <span class="c1"># feature × clinical correlations</span>
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>    <span class="n">colorbar_label</span><span class="o">=</span><span class="s2">&quot;Pearson r between features&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="p">)</span>
 </code></pre></div>
 <p><img alt="Cornerstone heatmap tying every primitive together" src="../../assets/figures/clustered_heatmap.png" /></p>
 <p>Each side answers a question — <em>who?</em> (left dendrogram + modules), <em>what kind?</em>

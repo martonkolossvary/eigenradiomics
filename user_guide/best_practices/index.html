@@ -2120,7 +2120,7 @@ common source of trouble.</p>
 </ul>
 <h2 id="figures">Figures</h2>
 <ul>
-<li>The continuous maps are <strong>colourblind-safe and greyscale-legible</strong> (<code>magma</code> for similarity, <code>RdBu_r</code> for correlation). Categorical strips, module strips, and volcano points use the package's eight-colour <code>EIGEN_VIBRANT</code> palette. This palette is not a published colourblind-safe set. For a colourblind-safe set, pass explicit colours (for example, the Okabe-Ito colours). Beyond <strong>eight</strong> categorical levels the palette changes to <code>tab20</code>, which is <strong>not</strong> safe. See the <a href="../clustered_heatmap/#accessibility">Clustered Heatmap</a> guide.</li>
+<li>In the clustered heatmap, the sequential scale (<code>|r|</code>) rises in lightness in even steps, and the two arms of the diverging scale (<code>r</code>) have the same lightness at each step. The module colours come from <code>module_palette</code>, which keeps them apart for normal vision and the three colour-vision deficiencies; above 12 modules, colour alone no longer separates them, and the tree and the module strip carry the identity. Volcano points use the package's eight-colour <code>EIGEN_VIBRANT</code> palette, which is not a published colourblind-safe set; beyond <strong>eight</strong> levels it changes to <code>tab20</code>, which is <strong>not</strong> safe. Pass explicit colours (for example, the Okabe-Ito colours) when that matters. See the <a href="../clustered_heatmap/#colours">Clustered Heatmap</a> guide.</li>
 </ul>
 <h2 id="performance">Performance</h2>
 <ul>

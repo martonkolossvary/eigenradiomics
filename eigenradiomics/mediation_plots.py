@@ -29,7 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from eigenradiomics._colors import family_color
+from eigenradiomics._colors import family_color, outline_color
 from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
@@ -432,7 +432,7 @@ def plot_mediation_summary(
                 marker=marker,
                 s=14,
                 facecolor=colour,
-                edgecolor=_EDGE,
+                edgecolor=outline_color(colour),
                 linewidth=0.4,
                 zorder=3,
             )
@@ -464,7 +464,7 @@ def plot_mediation_summary(
                 marker=marker,
                 s=14,
                 facecolor=colour,
-                edgecolor=_EDGE,
+                edgecolor=outline_color(colour),
                 linewidth=0.4,
             )
             ax.scatter(
@@ -507,7 +507,7 @@ def plot_mediation_summary(
             marker=_FEATURE_MARKERS.get(g, "o"),
             linestyle="",
             markerfacecolor=family_color(g) or "#4D4D4D",
-            markeredgecolor=_EDGE,
+            markeredgecolor=outline_color(family_color(g) or "#4D4D4D"),
             label=g,
         )
         for g in groups

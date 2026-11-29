@@ -26,17 +26,17 @@ from eigenradiomics._colors import (
     strip_palette,
 )
 
-# The palette that the figure review chose (lime glow heatmap, 28 November 2026).
-# From colour 11 on, it keeps apart from the family-group colours: the old colour
-# 11, sky blue #1BBBF0, looked like the Intensity orchid to a reader with protanopia.
+# The palette of the figure review (lime glow heatmap, 28 November 2026), kept at
+# least 8 apart from the family-group colours for any reader. The "a little deeper"
+# family colours (29 November 2026) change colours 3, 5 and 6 and the later ones.
 REVIEW_PALETTE = [
-    "#7B2CBF", "#D6339F", "#C6A848", "#901211", "#2794FB", "#9C7B31", "#F075A8", "#9A4F51",
-    "#791582", "#6351FB", "#7D73C3", "#C87A70", "#C21919", "#B31E7D", "#A890D4", "#BC5F6D",
-    "#8F4BD1", "#FD2C29", "#882E9B", "#DC5EF8", "#E05B9E", "#8B3655", "#E2947F", "#C452DD",
-    "#AC1730", "#592EDC", "#B94377", "#9A42AE", "#86155C", "#CA9159", "#BA76B7", "#5E0EB3",
-    "#2D88E2", "#9D6450", "#CD43BF", "#F4741E", "#795089", "#700E99", "#9662AA", "#7E4738",
+    "#7B2CBF", "#D6339F", "#C0A241", "#901211", "#8080FC", "#9C712D", "#F86DA8", "#791582",
+    "#7649F5", "#A63F66", "#C67C63", "#8E6AC7", "#7E5D07", "#BC5F6D", "#8E3185", "#5A29A1",
+    "#4638E0", "#EA5096", "#7E53BC", "#AA8722", "#A32745", "#86155C", "#DC53E9", "#885E86",
+    "#2668D5", "#975D4E", "#A874BD", "#6648A2", "#726AAC", "#CB1982", "#9478D7", "#902D5A",
+    "#B6744B", "#B79332", "#7E4A09", "#7A3331", "#B93F35", "#8F4896", "#6C3271", "#7A406D",
 ]  # fmt: skip
-FAMILY = ["#FB9EF3", "#DBDD4F", "#8AFDE7"]
+FAMILY = ["#EE84E6", "#C9CA15", "#5FECD4"]
 
 
 def _worst(colors: list[str]) -> float:
@@ -68,7 +68,7 @@ def test_module_palette_keeps_its_rules() -> None:
     greys = _oklab(_rgb(["#DDDDDD", "#B0B0B0", "#8C8C8C"]))
     assert 100 * np.linalg.norm(lab[:, None] - greys[None], axis=2).min() >= 10
     worst = {k: round(_worst(colors[:k]), 1) for k in (8, 10, 12, 20)}
-    assert worst == {8: 9.5, 10: 9.3, 12: 7.5, 20: 5.9}
+    assert worst == {8: 9.5, 10: 9.0, 12: 7.7, 20: 5.4}
     assert _distance(_views(colors), _views(FAMILY)).min() >= 8  # for any reader
 
 
@@ -85,10 +85,10 @@ def test_module_palette_warns_above_12_and_follows_another_heatmap() -> None:
 
 
 def test_strip_palette_starts_with_the_family_colours_and_stays_light() -> None:
-    assert strip_palette(2) == ["#FB9EF3", "#DBDD4F"]
+    assert strip_palette(2) == FAMILY[:2]
     colors = strip_palette(5)
     assert colors[:3] == FAMILY
-    assert _worst(colors) >= 8.7
+    assert _worst(colors) >= 8.6
     assert _oklab(_rgb(colors[3:]))[:, 0].min() >= 0.80 - 1e-3
     modules = _views(REVIEW_PALETTE[:12])
     assert _distance(_views(colors[3:]), modules).min() >= 8
@@ -98,15 +98,15 @@ def test_strip_palette_starts_with_the_family_colours_and_stays_light() -> None:
 
 def test_family_colours_are_the_three_group_colours() -> None:
     groups = family_colors(["texture", "Shape", "Intensity"])
-    assert groups == {"Intensity": "#FB9EF3", "Shape": "#DBDD4F", "texture": "#8AFDE7"}
+    assert groups == {"Intensity": FAMILY[0], "Shape": FAMILY[1], "texture": FAMILY[2]}
     assert list(groups) == ["Intensity", "Shape", "texture"]  # the group order, any case
     families = family_colors(["glszm", "morphology", "glcm", "histogram", "firstorder", "gldm"])
     assert families is not None
     assert list(families) == ["firstorder", "histogram", "morphology", "glcm", "glszm", "gldm"]
-    assert families["glcm"] == families["gldm"] == "#8AFDE7"  # a family takes its group colour
-    assert families["firstorder"] == "#FB9EF3"  # also the PyRadiomics names
+    assert families["glcm"] == families["gldm"] == FAMILY[2]  # a family takes its group colour
+    assert families["firstorder"] == FAMILY[0]  # also the PyRadiomics names
     assert family_colors(["glcm", "wavelet"]) is None and family_colors([]) is None
-    assert family_color("TEXTURE") == "#8AFDE7" and family_color("wavelet") is None
+    assert family_color("TEXTURE") == FAMILY[2] and family_color("wavelet") is None
 
 
 def test_line_colours_show_on_white_and_on_dark_cells() -> None:

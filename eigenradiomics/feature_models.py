@@ -28,6 +28,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy import stats
 
+from eigenradiomics._colors import outline_color
 from eigenradiomics._features import resolve_analysis_features
 from eigenradiomics._influence import most_influential_rows
 from eigenradiomics._stats import _fdr_correct
@@ -1329,8 +1330,6 @@ _X_LABELS = {
 _NONSIG_COLOR = "#B8B8B8"
 #: Outline of the open markers of non-significant points (4.5:1 against white).
 _NONSIG_EDGE = "#767676"
-#: Outline of filled markers, so pale fills keep 3:1 against white.
-_POINT_EDGE = "#1A1A1A"
 #: Fill of the significant points when no *color_by* column colours them.
 _SIG_HIGHLIGHT = "#D55E00"
 
@@ -1389,8 +1388,9 @@ def plot_volcano(
     Only rows with the status ``"ok"`` are plotted.
 
     Significance does not depend on colour: FDR-significant points are filled
-    (with a dark outline), the others are open grey markers. Two lines carry direct
-    labels: the FDR cut (dashed, the largest p-value with FDR < ``fdr_alpha``) and
+    (with an outline in a deeper shade of their colour), the others are open grey
+    markers. Two lines carry direct labels: the FDR cut (dashed, the largest
+    p-value with FDR < ``fdr_alpha``) and
     the nominal p = ``fdr_alpha`` (dotted). ``threshold_lines=False`` leaves both out,
     so only the fill shows significance. Without *color_by*, the significant points
     have one highlight colour.
@@ -1640,7 +1640,7 @@ def _volcano_legend(
         point(
             "o",
             "0.25" if color_map else _SIG_HIGHLIGHT,
-            _POINT_EDGE,
+            outline_color("0.25" if color_map else _SIG_HIGHLIGHT),
             filled_label,
         ),
         point("o", "none", _NONSIG_EDGE, open_label),
@@ -1652,7 +1652,12 @@ def _volcano_legend(
     headings: list[str] = ["Significance"]
     if same:
         handles = [
-            point(marker_map[c], color_map.get(c, _NONSIG_COLOR), _POINT_EDGE, labels.get(c, c))
+            point(
+                marker_map[c],
+                color_map.get(c, _NONSIG_COLOR),
+                outline_color(color_map.get(c, _NONSIG_COLOR)),
+                labels.get(c, c),
+            )
             for c in marker_cats
         ]
         handles += significance[1:]
@@ -1673,7 +1678,7 @@ def _volcano_legend(
                 [
                     blank(category),
                     *[
-                        point(marker_map[m], colour, _POINT_EDGE, labels.get(m, m))
+                        point(marker_map[m], colour, outline_color(colour), labels.get(m, m))
                         for m in members
                     ],
                 ]
@@ -1685,7 +1690,7 @@ def _volcano_legend(
         ncol = len(groups)
     else:
         handles = [
-            point("o", colour, _POINT_EDGE, str(category))
+            point("o", colour, outline_color(colour), str(category))
             for category, colour in color_map.items()
         ]
         handles += [
@@ -1760,7 +1765,7 @@ def _draw_volcano_panel(
                 marker=marker,
                 s=size,
                 c=part["_colour"].tolist(),
-                edgecolors=_POINT_EDGE,
+                edgecolors=[outline_color(colour) for colour in part["_colour"]],
                 linewidths=0.4,
                 alpha=0.9,
                 zorder=3,
@@ -2069,9 +2074,9 @@ def plot_rwas_manhattan(
         y_coords,
         c=[to_rgba(color, 0.8) for color in colors],
         s=18,
-        edgecolors=[  # a dark outline for the pale fills of the significant points
-            to_rgba(_POINT_EDGE, 0.8) if sig else (0.0, 0.0, 0.0, 0.0)
-            for sig in df_ordered["_sig"]
+        edgecolors=[  # a deeper shade of its own colour for each significant point
+            to_rgba(outline_color(color), 0.8) if sig else (0.0, 0.0, 0.0, 0.0)
+            for color, sig in zip(colors, df_ordered["_sig"], strict=True)
         ],
         linewidths=0.4,
         zorder=3,

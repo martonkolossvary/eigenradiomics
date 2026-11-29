@@ -345,8 +345,9 @@ def test_mediation_plots(tmp_path):
         t.get_text(): h
         for t, h in zip(fig.legends[0].get_texts(), fig.legends[0].legend_handles, strict=True)
     }
-    assert handles["Texture"].get_markerfacecolor() == "#8AFDE7"  # the family-group colours
-    assert handles["Shape"].get_markerfacecolor() == "#DBDD4F"
+    assert handles["Texture"].get_markerfacecolor() == "#5FECD4"  # the family-group colours
+    assert handles["Shape"].get_markerfacecolor() == "#C9CA15"
+    assert handles["Shape"].get_markeredgecolor() == "#6B6B06"  # a deeper shade of the fill
     fig = plot_mediation_groups({"Set 1": result}, path=tmp_path / "groups.png")
     assert (tmp_path / "groups.png").exists()
     assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["all", "a"]

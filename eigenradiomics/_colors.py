@@ -33,15 +33,17 @@ DIVERGING_COLORS: tuple[str, ...] = (
 SEQUENTIAL_CMAP = LinearSegmentedColormap.from_list("eigen_sequential", SEQUENTIAL_COLORS)
 DIVERGING_CMAP = LinearSegmentedColormap.from_list("eigen_diverging", DIVERGING_COLORS)
 
-#: The colours of the IBSI family groups (catalog column ``family_group``) in a top
-#: strip: orchid, chartreuse and mint. "Shape" is a second name of the morphology group.
+#: The colours of the IBSI family groups (catalog column ``family_group``) in every
+#: figure: orchid, chartreuse and mint, one set for every background. A filled point
+#: gets an outline in a deeper shade of its colour (:func:`outline_color`), so that it
+#: shows on white. "Shape" is a second name of the morphology group.
 FAMILY_GROUP_COLORS: dict[str, str] = {
-    "Intensity": "#FB9EF3",
-    "Morphology": "#DBDD4F",
-    "Shape": "#DBDD4F",
-    "Texture": "#8AFDE7",
+    "Intensity": "#EE84E6",
+    "Morphology": "#C9CA15",
+    "Shape": "#C9CA15",
+    "Texture": "#5FECD4",
 }
-_FAMILY_TRIO = ("#FB9EF3", "#DBDD4F", "#8AFDE7")
+_FAMILY_TRIO = ("#EE84E6", "#C9CA15", "#5FECD4")
 #: PyRadiomics family names and the IBSI family that they match.
 _PYRADIOMICS_FAMILIES = {"firstorder": "intensity", "shape2d": "morphology", "gldm": "ngldm"}
 
@@ -134,6 +136,26 @@ def family_colors(categories: Iterable[Any]) -> dict[Any, str] | None:
         return None
     ordered = sorted(found, key=lambda category: (found[category], str(category)))
     return {category: found[category][1] for category in ordered}  # type: ignore[index]
+
+
+def outline_color(color: Any) -> str:
+    """Return the outline of a filled point: a deeper shade of its own colour.
+
+    The same hue, 0.30 lower in OKLab lightness and with 30% more chroma (within
+    the sRGB gamut), so that a pale point shows on white and keeps its colour.
+    """
+    return _outline(to_hex(color))
+
+
+@lru_cache(maxsize=256)
+def _outline(color: str) -> str:
+    lightness, a, b = _oklab(_rgb([color]))[0]
+    hue = np.arctan2(b, a)
+    deeper = max(lightness - 0.30, 0.10)
+    room = float(_max_chroma(np.array([deeper]), np.array([np.degrees(hue)]))[0])
+    chroma = min(float(np.hypot(a, b)) * 1.3, 0.98 * room)
+    lab = np.array([[deeper, chroma * np.cos(hue), chroma * np.sin(hue)]])
+    return _hex(_to_srgb(np.clip(_lab_to_linear(lab), 0, 1)))[0]
 
 
 def _to_linear(rgb: NDArray) -> NDArray:
@@ -280,7 +302,7 @@ def module_palette(n: int, heatmap: Sequence[Any] | Colormap | None = None) -> l
     family-group colours for any reader, and 1.6:1 contrast to white.
 
     With the default heatmap scale, the smallest distance for any reader is 9.5
-    for up to 8 modules, 9.3 for 10, 7.5 for 12 and 5.9 for 20. Above 12
+    for up to 8 modules, 9.0 for 10, 7.7 for 12 and 5.4 for 20. Above 12
     modules, colour alone no longer separates the modules, and a warning says so.
 
     Parameters
@@ -319,8 +341,8 @@ def strip_palette(n: int) -> list[str]:
     The three family-group colours come first. More colours follow the greedy
     rule of :func:`module_palette`, with OKLCH lightness 0.80 to 0.94 and a
     distance of at least 8 from the first 12 module colours, so that a strip does
-    not look like a module. The smallest distance for any reader is 10.8 for 4
-    colours and 8.7 for 5. Above 5 categories a warning says that colour alone no
+    not look like a module. The smallest distance for any reader is 11.9 for 4
+    colours and 8.6 for 5. Above 5 categories a warning says that colour alone no
     longer separates them.
     """
     n = int(n)

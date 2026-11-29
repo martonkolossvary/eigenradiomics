@@ -475,7 +475,7 @@ def test_family_strips_composition_and_synteny_use_the_group_colours():
 
     from eigenradiomics.plotting import plot_reproducibility_synteny
 
-    group = {"#fb9ef3", "#dbdd4f", "#8afde7"}
+    group = {"#ee84e6", "#c9ca15", "#5fecd4"}
     df, _, lab = _blocks()
     families = pd.Series(["glcm", "histogram", "morphology"] * 10, index=df.index, name="Family")
     fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[families])
@@ -496,7 +496,7 @@ def test_family_strips_composition_and_synteny_use_the_group_colours():
         "unknown",
     ]
     colours = [to_hex(h.get_facecolor()) for h in legend.legend_handles]
-    assert colours == ["#fb9ef3", "#dbdd4f", "#8afde7", "#dddddd"]
+    assert colours == ["#ee84e6", "#c9ca15", "#5fecd4", "#dddddd"]
     plt.close(fig)
 
     features = [f"f{i}" for i in range(9)]
@@ -511,7 +511,7 @@ def test_family_strips_composition_and_synteny_use_the_group_colours():
         for p in ax.patches
         if isinstance(p, Rectangle) and p.get_width() == 0.03
     ]
-    assert ribbons and {to_hex(p.get_facecolor()) for p in ribbons} == {"#fb9ef3", "#8afde7"}
+    assert ribbons and {to_hex(p.get_facecolor()) for p in ribbons} == {"#ee84e6", "#5fecd4"}
     assert {to_hex(p.get_edgecolor()) for p in ribbons} == {"#ffffff"}  # families stay apart
     plt.close(fig)
 
@@ -938,10 +938,10 @@ def test_top_strips_and_legends():
     assert _legend_entries(fig, "Family") == ["Intensity", "Morphology", "Texture"]  # family order
     family_axes = _image_axes(fig, (1, 30))[0]
     drawn = {to_hex(c) for c in np.asarray(family_axes.images[0].get_array()).reshape(-1, 4)}
-    assert drawn == {"#fb9ef3", "#dbdd4f", "#8afde7"}  # the family-group colours
+    assert drawn == {"#ee84e6", "#c9ca15", "#5fecd4"}  # the family-group colours
     region_axes = _image_axes(fig, (1, 30))[1]
     drawn = {to_hex(c) for c in np.asarray(region_axes.images[0].get_array()).reshape(-1, 4)}
-    assert drawn == {"#fb9ef3", "#dbdd4f"}  # two categories: the first two light colours
+    assert drawn == {"#ee84e6", "#c9ca15"}  # two categories: the first two light colours
     plt.close(fig)
 
 
@@ -983,7 +983,7 @@ def test_four_categories_get_light_colours_apart_from_the_modules():
         to_hex(c)
         for c in np.asarray(_image_axes(fig, (1, 30))[0].images[0].get_array()).reshape(-1, 4)
     ]
-    assert drawn[:4] == ["#fb9ef3", "#dbdd4f", "#8afde7", "#8cd19e"]
+    assert drawn[:4] == ["#ee84e6", "#c9ca15", "#5fecd4", "#edf581"]
     assert _legend_entries(fig, "Four") == ["c0", "c1", "c2", "c3"]
     plt.close(fig)
 

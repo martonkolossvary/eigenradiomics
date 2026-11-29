@@ -17,6 +17,7 @@ from eigenradiomics import (  # noqa: E402
     compute_feature_associations,
     plot_volcano,
 )
+from eigenradiomics._colors import outline_color  # noqa: E402
 
 
 def _data(n: int = 120):
@@ -817,7 +818,8 @@ def test_volcano_one_column_for_colour_and_marker():
     assert texts[:-2] == list(groups)  # each group once, in the group order, no headings
     assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
     handles = dict(zip(texts, fig.legends[0].legend_handles, strict=True))
-    assert handles["Texture"].get_markerfacecolor() == "#8AFDE7"  # the family-group colour
+    assert handles["Texture"].get_markerfacecolor() == "#5FECD4"  # the family-group colour
+    assert handles["Texture"].get_markeredgecolor() == outline_color("#5FECD4")  # its outline
     assert len({handles[group].get_marker() for group in groups}) == 3
     assert all(text.get_fontweight() != "bold" for text in fig.legends[0].get_texts())
     plt.close(fig)
@@ -838,7 +840,7 @@ def test_volcano_and_manhattan_colour_families_by_their_group():
     families = families[: len(names)]  # the fitted features
     res.table["family"] = res.table["feature"].map(dict(zip(names, families, strict=True)))
     res.table.loc[res.table["family"] == "glrlm", ["p_value", "p_fdr"]] = [1e-5, 1e-4]
-    group = {"#fb9ef3", "#dbdd4f", "#8afde7"}
+    group = {"#ee84e6", "#c9ca15", "#5fecd4"}
     fig = plot_volcano(res, color_by="family", marker_by=None)
     handles = fig.legends[0].legend_handles[:-2]  # the families, then the two FDR entries
     assert {to_hex(h.get_markerfacecolor()) for h in handles} <= group
@@ -851,7 +853,7 @@ def test_volcano_and_manhattan_colour_families_by_their_group():
     pairs = zip(faces, edgecolors, strict=True)
     edges = {to_hex(face): to_hex(edge, keep_alpha=True) for face, edge in pairs}
     assert edges["#b8b8b8"] == "#00000000"  # no outline on the grey points
-    assert {edges[colour] for colour in filled} == {"#1a1a1acc"}  # a dark outline
+    assert all(edges[colour] == outline_color(colour).lower() + "cc" for colour in filled)
     legend = next(ax.get_legend() for ax in fig.axes if ax.get_legend() is not None)
     colours = {to_hex(h.get_facecolor()) for h in legend.legend_handles}
     assert colours == group  # eight families, three colours

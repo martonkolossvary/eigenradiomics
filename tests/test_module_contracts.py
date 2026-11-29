@@ -27,6 +27,7 @@ from sklearn.model_selection import GridSearchCV  # noqa: E402
 from sklearn.pipeline import Pipeline  # noqa: E402
 
 import eigenradiomics  # noqa: E402
+import eigenradiomics.reducers  # noqa: E402
 from eigenradiomics.analysis import compute_module_membership, identify_hub_features  # noqa: E402
 from eigenradiomics.artifacts import PairedReductionResult  # noqa: E402
 from eigenradiomics.plotting import module_color_map, plot_clustered_heatmap  # noqa: E402
@@ -37,6 +38,7 @@ from eigenradiomics.reducers import (  # noqa: E402
 )
 from eigenradiomics.reducers._affinity import AffinityModuleReducer  # noqa: E402
 from eigenradiomics.reducers._density_peaks import DensityPeakModuleReducer  # noqa: E402
+from eigenradiomics.reducers._transitivity import TransitivityModuleReducer  # noqa: E402
 from tests.module_cases import fit_quietly, module_data, partition  # noqa: E402
 
 REDUCERS: dict[str, Callable[..., BaseModuleReducer]] = {
@@ -45,7 +47,9 @@ REDUCERS: dict[str, Callable[..., BaseModuleReducer]] = {
     "medoid": lambda **kw: MedoidModuleReducer(**{"n_modules": 3, **kw}),
     "affinity": lambda **kw: AffinityModuleReducer(**{"random_state": 0, **kw}),
     "density_peak": lambda **kw: DensityPeakModuleReducer(**{"n_modules": 3, **kw}),
+    "transitivity": lambda **kw: TransitivityModuleReducer(**{"threshold": 0.5, **kw}),
 }
+EXPERIMENTAL = {"TransitivityModuleReducer"}  # importable from eigenradiomics.reducers only
 
 
 @pytest.fixture(params=sorted(REDUCERS))
@@ -56,7 +60,11 @@ def make(request: pytest.FixtureRequest) -> Callable[..., BaseModuleReducer]:
 
 def test_reducer_is_exported(make: Callable[..., BaseModuleReducer]) -> None:
     cls = type(make())
-    assert getattr(eigenradiomics, cls.__name__) is cls
+    if cls.__name__ in EXPERIMENTAL:
+        assert getattr(eigenradiomics.reducers, cls.__name__) is cls
+        assert cls.__name__ not in eigenradiomics.__all__
+    else:
+        assert getattr(eigenradiomics, cls.__name__) is cls
     assert issubclass(cls, BaseModuleReducer)
 
 

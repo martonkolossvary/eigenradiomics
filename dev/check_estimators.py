@@ -13,6 +13,7 @@ from eigenradiomics.reducers import (
     MedoidModuleReducer,
     PCAReducer,
     SparsePCAReducer,
+    TransitivityModuleReducer,
     WGCNAReducer,
 )
 from eigenradiomics.subtypes import SubtypeClusterer
@@ -29,6 +30,7 @@ def run_estimator_checks() -> tuple[bool, list[tuple[str, bool, str]]]:
         MedoidModuleReducer(n_modules=2, min_module_size=1),
         AffinityModuleReducer(random_state=0, min_module_size=1),
         DensityPeakModuleReducer(n_modules=2, min_module_size=1),
+        TransitivityModuleReducer(threshold=0.5, min_module_size=1),
         PCAReducer(n_components=2),
         SparsePCAReducer(n_components=2, random_state=42),
         SubtypeClusterer(),

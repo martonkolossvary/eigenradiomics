@@ -126,6 +126,7 @@ artifacts.similarity     # feature × feature DataFrame, or None
 | [`MedoidModuleReducer`](medoid.md) | Inductive | Feature modules from partitioning around medoids (PAM), with a silhouette search for the number of modules. |
 | [`AffinityModuleReducer`](affinity.md) | Inductive | Feature modules from affinity propagation (AP), with a silhouette search for the preference. |
 | [`DensityPeakModuleReducer`](density_peaks.md) | Inductive | Feature modules from clustering by density peaks (CDP), with a decision graph and a silhouette search. |
+| [`TransitivityModuleReducer`](transitivity.md) | Inductive (experimental) | Feature modules from transitivity clustering (TC): exact cluster editing for small components, a local search for large ones. |
 | [`PCAReducer`](pca.md) | Inductive | Standard linear Principal Component Analysis with full reconstruction support. |
 | [`SparsePCAReducer`](pca.md) | Inductive | Sparse PCA with $L_1$ penalty yielding sparse, interpretable loadings. |
 | [`UMAPReducer`](../user_guide/embeddings.md) | Inductive | Uniform Manifold Approximation and Projection for non-linear manifold learning. |

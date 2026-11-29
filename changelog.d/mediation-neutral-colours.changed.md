@@ -1,0 +1,1 @@
+The mediation figures draw the exposure groups in neutral greys: light grey open circles with a light grey line for the unexposed, dark charcoal filled circles with a dark line for the exposed, instead of the Okabe-Ito orange and blue, which clashed with the family, module and diverging colours.

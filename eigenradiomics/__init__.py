@@ -59,6 +59,7 @@ from eigenradiomics.linearity import (
     compute_exposure_linearity,
     plot_exposure_curves,
 )
+from eigenradiomics.manhattan import plot_miami
 from eigenradiomics.mediation import (
     MediationResult,
     compute_mediation_effects,
@@ -66,6 +67,7 @@ from eigenradiomics.mediation import (
 )
 from eigenradiomics.mediation_plots import (
     plot_mediation_example,
+    plot_mediation_geometry,
     plot_mediation_groups,
     plot_mediation_qq,
     plot_mediation_summary,
@@ -237,6 +239,8 @@ __all__ = [
     "MediationResult",
     "describe_mediator_overlap",
     "plot_mediation_example",
+    "plot_mediation_geometry",
+    "plot_miami",
     "plot_mediation_summary",
     "plot_mediation_groups",
     "plot_mediation_qq",

@@ -175,6 +175,47 @@ plot_forest(paths, tier="Total effect", tiers=paths.tiers, top=20)
 The split assumes no unmeasured confounding of the exposure, the mediator and the
 feature, and no exposure-mediator interaction.
 
+`plot_mediation_geometry` shows why a result looks as it does, one square panel
+per outcome (for example per module score). Both axes are adjusted for the
+baseline value and the covariates with the models of `compute_mediation_effects`,
+so the picture adds up: the group centres stand *a* apart on the mediator and the
+total effect apart on the outcome, and the points of each group follow a line of
+slope *b*. A bar at the right edge splits the gap between the centres into the
+part through the mediator (hatched) and the direct part (solid black); a dashed
+line through both centres shows where the group lines would lie with full
+mediation, and slim bars under the x-axis show how much the mediator of the two
+groups overlaps:
+
+```python
+from eigenradiomics import module_color_map, plot_mediation_geometry
+
+plot_mediation_geometry(
+    scores_followup, clinical["treated"], clinical["marker_fall"],
+    baseline=scores_baseline, adjust_for=["age", "female"], covariate_data=clinical,
+    result=paths,                                   # the text then gives the bootstrap CIs
+    panel_colors=module_color_map(labels),          # a strip in each module colour
+    group_labels=("Control", "Treated"), mediator_label="Marker fall (units)",
+)
+```
+
+`plot_miami` puts the p-values of every feature along the modules: one track gives
+a Manhattan plot, two a Miami plot (the second mirrored downward), more tracks
+stack. The features stand in module order with a tint of the module colour, and
+inside each module by `order` (for example |kME|, largest first); points have the
+module colour at FDR < 0.05 and are open grey otherwise:
+
+```python
+from eigenradiomics import plot_miami
+
+total = paths.table.query("model == 'Total effect'").set_index("feature")
+path_b = ...  # a table indexed by feature with p_value and p_fdr
+plot_miami({"Total effect": total, "Path b": path_b}, labels, order=kme_own.abs())
+```
+
+All mediation figures draw the exposure groups in neutral greys (light grey open
+circles for the unexposed, dark filled circles for the exposed), so they clash with
+no family, module or diverging colour.
+
 `compute_exposure_linearity` adds a restricted cubic spline of a continuous
 exposure (3 knots by default) to the ANCOVA and tests the spline terms;
 `plot_exposure_curves` draws the spline (solid, with a grey 95% CI band) next to

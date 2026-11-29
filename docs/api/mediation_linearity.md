@@ -12,6 +12,10 @@ continuous exposure acts in a straight line. See the
 
 ::: eigenradiomics.mediation_plots.plot_mediation_example
 
+::: eigenradiomics.mediation_plots.plot_mediation_geometry
+
+::: eigenradiomics.manhattan.plot_miami
+
 ::: eigenradiomics.mediation_plots.plot_mediation_summary
 
 ::: eigenradiomics.mediation_plots.plot_mediation_groups

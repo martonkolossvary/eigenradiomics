@@ -1600,6 +1600,9 @@ def _volcano_legend(
     significance_labels: tuple[str, str] | None = None,
     extra: Sequence[Any] = (),
     columns: int | None = None,
+    loc: str = "lower center",
+    anchor: tuple[float, float] | None = None,
+    max_width: float = 0.98,
 ) -> Any:
     """The figure legend of a volcano plot, below the panels.
 
@@ -1611,6 +1614,8 @@ def _volcano_legend(
     (not with headings); else one block goes in each column, and whole blocks
     stack when that is still too wide. *columns* sets the most columns: one row
     needs a column for each entry, and else each column holds whole blocks.
+    *loc* and *anchor* (figure coordinates) place the legend elsewhere, and
+    *max_width* is the share of the figure width that it may take.
     """
     from matplotlib.lines import Line2D
 
@@ -1715,7 +1720,8 @@ def _volcano_legend(
         packed = [handle for column in cells for handle in column]
         return fig.legend(
             handles=packed,
-            loc="lower center",
+            loc=loc,
+            bbox_to_anchor=anchor,
             ncol=n_columns,
             frameon=False,
             fontsize=fontsize - 1,
@@ -1734,7 +1740,7 @@ def _volcano_legend(
     renderer = fig.canvas.get_renderer()
     for position, (parts, n_columns) in enumerate(layouts, start=1):
         legend = draw(parts, n_columns)
-        too_wide = legend.get_window_extent(renderer).width > 0.98 * fig.bbox.width
+        too_wide = legend.get_window_extent(renderer).width > max_width * fig.bbox.width
         if not too_wide or position == len(layouts):
             break
         legend.remove()

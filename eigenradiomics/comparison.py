@@ -12,6 +12,8 @@ trial analysis.
   pass the FDR in each combination of results, one panel per tier.
 * :func:`plot_effect_agreement`: the effects of one result against those of
   another, one panel per pair (column) and tier (row).
+* :func:`plot_agreement_overview`: for one tier, the UpSet chart above the effect
+  agreement of each pair, with one legend.
 
 The results share patients when they come from one cohort, so an overlap shows
 consistency, not an independent replication.
@@ -21,14 +23,17 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from eigenradiomics._colors import outline_color
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.feature_models import (
+    _NONSIG_COLOR,
     _NONSIG_EDGE,
     _X_LABELS,
     FeatureAssociationResult,
@@ -43,8 +48,10 @@ from eigenradiomics.feature_models import (
 
 #: Catalog columns copied from the first result into the overlap table.
 _CATALOG_COLUMNS = ("family_group", "family", "feature_name")
-#: Bar colour of the UpSet chart (8.4:1 against white).
+#: Bar colour of the UpSet chart without categories (8.4:1 against white).
 _BAR_COLOR = "#4D4D4D"
+#: Filled dots and joining lines of the UpSet chart (12.6:1 against white).
+_DOT_COLOR = "#333333"
 _LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -69,6 +76,257 @@ def _letter(ax: Any, index: int, lines: int = 1) -> None:
     ax.set_title(
         _LETTERS[index % len(_LETTERS)] + "\n" * (lines - 1), loc="left", fontweight="bold"
     )
+
+
+def _line_handle(kind: str) -> Any:
+    """The legend entry of the line of equal effect ("equal") or of the fitted line ("fit")."""
+    from matplotlib.lines import Line2D
+
+    if kind == "equal":
+        return Line2D([0], [0], color="black", linestyle="--", label="Equal effect (dashed)")
+    return Line2D([0], [0], color="black", label="Least-squares line (solid)")
+
+
+def _check_pairs(
+    pairs: Sequence[tuple[str, str]] | None, names: list[str]
+) -> list[tuple[str, str]]:
+    """The pairs of results (default: every pair, in the order of the names)."""
+    chosen = (
+        [(a, b) for a, b in pairs] if pairs is not None else list(itertools.combinations(names, 2))
+    )
+    unknown = sorted({name for pair in chosen for name in pair} - set(names))
+    if unknown:
+        raise KeyError(f"pairs name unknown result(s): {', '.join(unknown)}.")
+    return chosen
+
+
+def _upset_counts(
+    overlaps: Mapping[str, pd.DataFrame],
+    names: list[str],
+    show_empty: bool,
+    color_by: str | None,
+) -> tuple[list[tuple[str, ...]], dict[str, pd.DataFrame]]:
+    """The combinations with features, and for each tier the counts by combination and category.
+
+    The combinations keep one order: all results first, then fewer, and last none.
+    A combination with no feature in any tier is left out. The columns of a count
+    table are the *color_by* categories ("" for a feature without one).
+    """
+    combos = [
+        combo
+        for size in range(len(names), -1, -1)
+        for combo in itertools.combinations(names, size)
+        if combo or show_empty
+    ]
+    keys = [" + ".join(combo) or "none" for combo in combos]
+    tables = {}
+    for tier, overlap in overlaps.items():
+        if color_by and color_by in overlap.columns:
+            category = overlap[color_by].where(overlap[color_by].notna(), "").astype(str)
+        else:
+            category = pd.Series("", index=overlap.index)
+        tables[tier] = pd.crosstab(overlap["pattern"], category).reindex(keys, fill_value=0)
+    used = np.any([table.sum(axis=1).to_numpy() > 0 for table in tables.values()], axis=0)
+    combos = [combo for combo, keep in zip(combos, used, strict=True) if keep]
+    return combos, {tier: table[used] for tier, table in tables.items()}
+
+
+def _draw_upset(
+    bars: Any,
+    dots: Any,
+    combos: list[tuple[str, ...]],
+    table: pd.DataFrame,
+    color_map: Mapping[str, Any],
+    names: list[str],
+    labels: Mapping[str, str],
+    passing: Mapping[str, int],
+    fontsize: float,
+    top: float,
+) -> None:
+    """One UpSet chart: the bars over the dot grid.
+
+    A bar stacks its *color_by* categories in the legend order, with the point
+    colours and their own-colour outlines (one colour without categories). The bar
+    of the features that pass in no result is open, as the open markers.
+    """
+    order = [*color_map, *(column for column in table.columns if column not in color_map)]
+    x = np.arange(len(combos))
+    for xi, combo in zip(x.tolist(), combos, strict=True):
+        row = table.iloc[xi]
+        total = int(row.sum())
+        if not combo:
+            bars.bar(
+                xi,
+                total,
+                width=0.62,
+                facecolor="white",
+                edgecolor=_NONSIG_EDGE,
+                linewidth=0.8,
+                zorder=2,
+            )
+        elif not color_map:
+            bars.bar(xi, total, width=0.62, color=_BAR_COLOR, zorder=2)
+        else:
+            bottom = 0
+            for category in order:
+                value = int(row.get(category, 0))
+                if value:
+                    face = color_map.get(category, _NONSIG_COLOR)
+                    bars.bar(
+                        xi,
+                        value,
+                        bottom=bottom,
+                        width=0.62,
+                        facecolor=face,
+                        edgecolor=outline_color(face),
+                        linewidth=0.6,
+                        zorder=2,
+                    )
+                    bottom += value
+        bars.text(xi, total, f"{total}", ha="center", va="bottom", fontsize=fontsize - 1)
+    bars.set_ylim(0, top)
+    bars.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
+    bars.grid(axis="x", visible=False)
+    for side in ("top", "right"):
+        bars.spines[side].set_visible(False)
+    rows = len(names)
+    size = 3.2 * fontsize
+    for row_number, name in enumerate(names):
+        y = rows - 1 - row_number  # the first result on top
+        member = np.array([name in combo for combo in combos], dtype=bool)
+        dots.scatter(x[member], np.full(member.sum(), y), s=size, color=_DOT_COLOR, zorder=3)
+        dots.scatter(
+            x[~member],
+            np.full((~member).sum(), y),
+            s=size,
+            facecolors="white",
+            edgecolors=_NONSIG_EDGE,
+            linewidths=0.8,
+            zorder=3,
+        )
+    for xi, combo in zip(x.tolist(), combos, strict=True):
+        ys = [rows - 1 - names.index(name) for name in combo]
+        if len(ys) > 1:
+            dots.plot([xi, xi], [min(ys), max(ys)], color=_DOT_COLOR, linewidth=1.6, zorder=2)
+    dots.set_yticks(range(rows))
+    dots.set_yticklabels([f"{labels[name]} ({passing[name]})" for name in reversed(names)])
+    dots.set_ylim(-0.6, rows - 0.4)
+    dots.set_xlim(-0.6, len(combos) - 0.4)
+    dots.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
+    dots.tick_params(axis="y", which="both", left=False, right=False)
+    dots.grid(False)
+    for spine in dots.spines.values():
+        spine.set_visible(False)
+
+
+def _agreement_frames(
+    results: Mapping[str, FeatureAssociationResult],
+    tier: str,
+    pairs: list[tuple[str, str]],
+    color_by: str | None,
+    marker_by: str | None,
+    fdr_alpha: float,
+) -> dict[tuple[str, str], pd.DataFrame]:
+    """The points of each pair: the plotted effects, both-significant flags and categories.
+
+    Each pair on its own: a panel shows the features fitted in its two results,
+    even when other results have other features (for example another plaque
+    component). Ratios are on the log2 scale.
+    """
+    frames = {}
+    for a, b in pairs:
+        table = significance_overlap({a: results[a], b: results[b]}, tier, fdr_alpha=fdr_alpha)
+        frame = pd.DataFrame(
+            {
+                "_x": _on_plot_scale(results[a], table[f"{a} effect"]),
+                "_y": _on_plot_scale(results[b], table[f"{b} effect"]),
+                "_sig": table[f"{a} significant"] & table[f"{b} significant"],
+            }
+        )
+        for column in {color_by, marker_by} - {None}:
+            if column in table.columns:
+                frame[column] = table[column]
+        frames[a, b] = frame
+    return frames
+
+
+def _agreement_limits(
+    frames: Mapping[Any, pd.DataFrame],
+) -> dict[str, tuple[float, float]]:
+    """One axis range for each result, over every panel that shows it (the last two key parts)."""
+    values: dict[str, list[Any]] = {}
+    for key, frame in frames.items():
+        a, b = key[-2:]
+        values.setdefault(a, []).append(frame["_x"].to_numpy())
+        values.setdefault(b, []).append(frame["_y"].to_numpy())
+    return {
+        name: _symmetric_xlim(np.concatenate(parts), "include", 100.0)
+        for name, parts in values.items()
+    }
+
+
+def _draw_agreement(
+    ax: Any,
+    frame: pd.DataFrame,
+    pair: tuple[str, str],
+    limits: Mapping[str, tuple[float, float]],
+    units: Mapping[str, str],
+    title: str,
+    x_label: str,
+    y_label: str,
+    encoding: tuple[str | None, str | None, Mapping[str, Any], Mapping[str, str]],
+    fdr_alpha: float,
+    fontsize: float,
+) -> str | None:
+    """One effect agreement panel; return the kind of its line ("equal", "fit" or None)."""
+    from matplotlib.ticker import MaxNLocator
+
+    a, b = pair
+    color_by, marker_by, color_map, marker_map = encoding
+    _draw_volcano_panel(
+        ax,
+        frame,
+        title,
+        color_by,
+        marker_by,
+        color_map,
+        marker_map,
+        fdr_alpha,
+        limits[a],
+        limits[b],
+        x_label,
+        fontsize,
+        threshold_lines=False,
+    )
+    ax.axhline(0, color="black", linestyle="-", linewidth=0.6, alpha=0.6, zorder=1)
+    known = frame[["_x", "_y"]].dropna()
+    kind = None
+    if units.get(a) is not None and units.get(a) == units.get(b):
+        low, high = max(limits[a][0], limits[b][0]), min(limits[a][1], limits[b][1])
+        ax.plot([low, high], [low, high], color="black", linestyle="--", linewidth=1.0, zorder=4)
+        kind = "equal"
+    elif len(known) > 1:
+        slope, intercept = np.polyfit(known["_x"], known["_y"], 1)
+        ends = np.array(limits[a])
+        ax.plot(ends, intercept + slope * ends, color="black", linewidth=1.0, zorder=4)
+        kind = "fit"
+    if len(known) > 1:
+        ax.text(
+            0.04,
+            0.96,
+            f"r = {known['_x'].corr(known['_y']):.3f}",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=fontsize - 1,
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5},
+            zorder=5,
+        )
+    ax.set_xlim(limits[a])
+    ax.set_ylim(limits[b])
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 5, 10]))
+    ax.set_ylabel(y_label)
+    return kind
 
 
 def significance_overlap(
@@ -167,7 +425,8 @@ def plot_volcano_grid(
     x_labels : mapping, optional
         The x-axis label of each result (default: from the outcome type).
     row_labels : mapping, optional
-        A short label for a tier, put before the y-axis label of its row.
+        A short label for a tier, put before the y-axis label of its row. An
+        empty label (for example with one tier) gives only the y-axis label.
     color_by, marker_by, palette, category_labels, fdr_alpha
         As in :func:`~eigenradiomics.feature_models.plot_volcano`.
     outlier_strategy : {"include", "clip"}
@@ -237,7 +496,8 @@ def plot_volcano_grid(
             if row < rows - 1:
                 ax.set_xlabel("")
             if col == 0:
-                ax.set_ylabel(f"{row_labels.get(tier, tier)}\n" + r"$-\log_{10}$(p-value)")
+                label = row_labels.get(tier, tier)
+                ax.set_ylabel((f"{label}\n" if label else "") + r"$-\log_{10}$(p-value)")
             else:
                 ax.tick_params(labelleft=False)
     legend = _volcano_legend(
@@ -254,6 +514,9 @@ def plot_significance_upset(
     *,
     set_labels: Mapping[str, str] | None = None,
     tier_labels: Mapping[str, str] | None = None,
+    color_by: str | None = "family_group",
+    palette: Mapping[str, Any] | None = None,
+    category_labels: Mapping[str, str] | None = None,
     fdr_alpha: float = 0.05,
     show_empty: bool = True,
     panel_letters: bool = True,
@@ -268,12 +531,17 @@ def plot_significance_upset(
 
     One panel per model tier. Each bar gives the number of features (fitted in every
     result) that pass the FDR in exactly one combination of the results, with the
-    count printed above the bar. The dot grid below shows the combination: a filled
-    black dot for a result in which the features pass, an open grey dot for one in
-    which they do not, and a line that joins the filled dots. All panels keep one
-    order of combinations: all results first, then fewer, and last the features that
-    pass in none. A combination with no feature in any panel is left out. The label
-    of each dot row gives the number of features that pass in that result.
+    count printed above the bar. A bar stacks its *color_by* categories in the
+    legend order, with the point colours of the other figures and their own-colour
+    outlines; without *color_by*, all bars have one colour. The bar of the features
+    that pass in no result is open (white with a grey outline), as the open markers
+    of the other figures: filled passes, open does not. The dot grid below shows the
+    combination: a filled dark dot for a result in which the features pass, an open
+    grey dot for one in which they do not, and a line that joins the filled dots.
+    All panels keep one order of combinations: all results first, then fewer, and
+    last the features that pass in none. A combination with no feature in any panel
+    is left out. The label of each dot row gives the number of features that pass
+    in that result.
 
     Parameters
     ----------
@@ -285,6 +553,9 @@ def plot_significance_upset(
         A short label for each result, used for the dot rows.
     tier_labels : mapping, optional
         A panel title for each tier (default: the tier name).
+    color_by, palette, category_labels
+        As in :func:`~eigenradiomics.feature_models.plot_volcano`: the column
+        that splits the bars, and its colours.
     fdr_alpha : float
         The FDR threshold.
     show_empty : bool
@@ -304,6 +575,7 @@ def plot_significance_upset(
     """
     import matplotlib.pyplot as plt
     from matplotlib.layout_engine import ConstrainedLayoutEngine
+    from matplotlib.patches import Patch
 
     from eigenradiomics._plotting import apply_science_style
 
@@ -313,23 +585,8 @@ def plot_significance_upset(
     set_labels = {**{name: name for name in names}, **(set_labels or {})}
     tier_labels = tier_labels or {}
     overlaps = {tier: significance_overlap(results, tier, fdr_alpha=fdr_alpha) for tier in tiers}
-    combos = [
-        combo
-        for size in range(len(names), -1, -1)
-        for combo in itertools.combinations(names, size)
-    ]
-    if not show_empty:
-        combos = [combo for combo in combos if combo]
-    keys = [" + ".join(combo) or "none" for combo in combos]
-    counts = (
-        pd.DataFrame({tier: overlaps[tier]["pattern"].value_counts() for tier in tiers})
-        .reindex(keys)
-        .fillna(0)
-        .astype(int)
-    )
-    used = (counts.sum(axis=1) > 0).to_numpy()
-    combos = [combo for combo, keep in zip(combos, used, strict=True) if keep]
-    counts = counts[used]
+    combos, tables = _upset_counts(overlaps, names, show_empty, color_by)
+    color_map = _upset_colors(overlaps.values(), color_by, palette, category_labels)
 
     apply_science_style(base_size=fontsize)
     fig = plt.figure(
@@ -337,61 +594,50 @@ def plot_significance_upset(
         layout=ConstrainedLayoutEngine(hspace=0.0, h_pad=0.02),
     )
     grid = fig.add_gridspec(2, len(tiers), height_ratios=[3.0, 0.45 * len(names) + 0.2])
-    x = np.arange(len(combos))
-    top = max(int(counts.to_numpy().max()), 1) * 1.15
-    rows = len(names)
+    top = max(max(int(table.sum(axis=1).max()) for table in tables.values()), 1) * 1.15
     for index, tier in enumerate(tiers):
         bars = fig.add_subplot(grid[0, index])
         dots = fig.add_subplot(grid[1, index], sharex=bars)
-        values = counts[tier].to_numpy()
-        bars.bar(x, values, width=0.62, color=_BAR_COLOR, zorder=2)
-        for xi, value in zip(x.tolist(), values, strict=True):
-            bars.text(xi, value, f"{value}", ha="center", va="bottom", fontsize=fontsize - 1)
-        bars.set_ylim(0, top)
+        passing = {name: int(overlaps[tier][f"{name} significant"].sum()) for name in names}
+        _draw_upset(
+            bars, dots, combos, tables[tier], color_map, names, set_labels, passing, fontsize, top
+        )
         bars.set_title(tier_labels.get(tier, tier))
         if panel_letters:
             _letter(bars, index)
         bars.set_ylabel("Number of features" if index == 0 else "")
-        bars.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
-        bars.grid(axis="x", visible=False)
-        for side in ("top", "right"):
-            bars.spines[side].set_visible(False)
-
-        size = 3.2 * fontsize
-        for row, name in enumerate(names):
-            y = rows - 1 - row  # the first result on top
-            member = np.array([name in combo for combo in combos])
-            dots.scatter(x[member], np.full(member.sum(), y), s=size, color="black", zorder=3)
-            dots.scatter(
-                x[~member],
-                np.full((~member).sum(), y),
-                s=size,
-                facecolors="white",  # the joining line passes behind it
-                edgecolors=_NONSIG_EDGE,
-                linewidths=0.8,
-                zorder=3,
-            )
-        for xi, combo in zip(x.tolist(), combos, strict=True):
-            ys = [rows - 1 - names.index(name) for name in combo]
-            if len(ys) > 1:
-                dots.plot([xi, xi], [min(ys), max(ys)], color="black", linewidth=1.6, zorder=2)
-        passing = overlaps[tier]
-        dots.set_yticks(range(rows))
-        dots.set_yticklabels(
-            [
-                f"{set_labels[name]} ({int(passing[f'{name} significant'].sum())})"
-                for name in reversed(names)
-            ]
+    if color_map:
+        handles = [
+            Patch(facecolor=colour, edgecolor=outline_color(colour), label=str(category))
+            for category, colour in color_map.items()
+        ]
+        fig.legend(
+            handles=handles,
+            loc="outside lower center",
+            ncol=len(handles),
+            frameon=False,
+            fontsize=fontsize - 1,
         )
-        dots.set_ylim(-0.6, rows - 0.4)
-        dots.set_xlim(-0.6, len(combos) - 0.4)
-        dots.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
-        dots.tick_params(axis="y", which="both", left=False, right=False)
-        dots.grid(False)
-        for spine in dots.spines.values():
-            spine.set_visible(False)
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
+
+
+def _upset_colors(
+    overlaps: Any,
+    color_by: str | None,
+    palette: Mapping[str, Any] | None,
+    category_labels: Mapping[str, str] | None,
+) -> dict[str, Any]:
+    """The colour of each *color_by* category of the features that pass in some result."""
+    frames = [
+        pd.DataFrame({"_sig": overlap["pattern"] != "none", color_by: overlap[color_by]})
+        for overlap in overlaps
+        if color_by and color_by in overlap.columns
+    ]
+    if not frames:
+        return {}
+    shown = pd.concat(frames, ignore_index=True)
+    return _volcano_encodings(shown, color_by, None, palette, category_labels)[0]
 
 
 def plot_effect_agreement(
@@ -399,6 +645,7 @@ def plot_effect_agreement(
     tiers: Sequence[str],
     *,
     pairs: Sequence[tuple[str, str]] | None = None,
+    set_labels: Mapping[str, str] | None = None,
     axis_labels: Mapping[str, str] | None = None,
     units: Mapping[str, str] | None = None,
     tier_labels: Mapping[str, str] | None = None,
@@ -437,13 +684,17 @@ def plot_effect_agreement(
     pairs : sequence of (str, str), optional
         The (x, y) results of each column (default: every pair, in the order of
         *results*).
+    set_labels : mapping, optional
+        A short label for each result (default: the name). With one tier, each
+        panel has the title "<short x> vs <short y>"; with several tiers, the
+        panels keep the tier titles.
     axis_labels : mapping, optional
         The axis label of each result (default: the name).
     units : mapping, optional
         The unit of the effect of each result. Equal units give the line of equal
         effect.
     tier_labels : mapping, optional
-        A panel title for each tier (default: the tier name).
+        A panel title for each tier (default: the tier name), with several tiers.
     color_by, marker_by, palette, category_labels
         As in :func:`~eigenradiomics.feature_models.plot_volcano`.
     fdr_alpha : float
@@ -470,65 +721,25 @@ def plot_effect_agreement(
     matplotlib.figure.Figure
     """
     import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
-    from matplotlib.ticker import MaxNLocator
 
     from eigenradiomics._plotting import apply_science_style
 
     tiers = list(tiers)
     _check_results(results, tiers)
     names = list(results)
-    pairs = (
-        [(a, b) for a, b in pairs] if pairs is not None else list(itertools.combinations(names, 2))
-    )
-    unknown = sorted({name for pair in pairs for name in pair} - set(names))
-    if unknown:
-        raise KeyError(f"pairs name unknown result(s): {', '.join(unknown)}.")
+    pairs = _check_pairs(pairs, names)
+    set_labels = {**{name: name for name in names}, **(set_labels or {})}
     axis_labels = {**{name: name for name in names}, **(axis_labels or {})}
     units = units or {}
     tier_labels = tier_labels or {}
-    # Each pair on its own: a panel shows the features fitted in its two results, even
-    # when other results have other features (for example another plaque component).
-    overlaps = {
-        (tier, a, b): significance_overlap(
-            {a: results[a], b: results[b]}, tier, fdr_alpha=fdr_alpha
-        )
+    panels = {
+        (tier, a, b): frame
         for tier in tiers
-        for a, b in pairs
+        for (a, b), frame in _agreement_frames(
+            results, tier, pairs, color_by, marker_by, fdr_alpha
+        ).items()
     }
-
-    def effects(table: pd.DataFrame, name: str) -> pd.Series:
-        return _on_plot_scale(results[name], table[f"{name} effect"])
-
-    limits = {
-        name: _symmetric_xlim(
-            np.concatenate(
-                [
-                    effects(table, name).to_numpy()
-                    for key, table in overlaps.items()
-                    if name in key[1:]
-                ]
-            ),
-            "include",
-            100.0,
-        )
-        for name in {name for pair in pairs for name in pair}
-    }
-    panels = {}
-    for tier in tiers:
-        for a, b in pairs:
-            table = overlaps[tier, a, b]
-            frame = pd.DataFrame(
-                {
-                    "_x": effects(table, a),
-                    "_y": effects(table, b),
-                    "_sig": table[f"{a} significant"] & table[f"{b} significant"],
-                }
-            )
-            for column in {color_by, marker_by} - {None}:
-                if column in table.columns:
-                    frame[column] = table[column]
-            panels[tier, a, b] = frame
+    limits = _agreement_limits(panels)
     everything = pd.concat(panels.values(), ignore_index=True)
     color_map, marker_map, labels = _volcano_encodings(
         everything, color_by, marker_by, palette, category_labels
@@ -539,66 +750,29 @@ def plot_effect_agreement(
     fig, axes = plt.subplots(
         rows, cols, figsize=figsize or (cols * 3.0, rows * 3.0 + 0.9), squeeze=False
     )
-    lines = {}
+    kinds = set()
     for row, tier in enumerate(tiers):
         for col, (a, b) in enumerate(pairs):
-            ax = axes[row, col]
-            frame = panels[tier, a, b]
-            _draw_volcano_panel(
-                ax,
-                frame,
-                tier_labels.get(tier, tier),
-                color_by,
-                marker_by,
-                color_map,
-                marker_map,
-                fdr_alpha,
-                limits[a],
-                limits[b],
-                axis_labels[a] if row == rows - 1 else "",
-                fontsize,
-                threshold_lines=False,
+            title = (
+                f"{set_labels[a]} vs {set_labels[b]}" if rows == 1 else tier_labels.get(tier, tier)
             )
-            ax.axhline(0, color="black", linestyle="-", linewidth=0.6, alpha=0.6, zorder=1)
-            known = frame[["_x", "_y"]].dropna()
-            if units.get(a) is not None and units.get(a) == units.get(b):
-                low = max(limits[a][0], limits[b][0])
-                high = min(limits[a][1], limits[b][1])
-                ax.plot(
-                    [low, high],
-                    [low, high],
-                    color="black",
-                    linestyle="--",
-                    linewidth=1.0,
-                    zorder=4,
+            kinds.add(
+                _draw_agreement(
+                    axes[row, col],
+                    panels[tier, a, b],
+                    (a, b),
+                    limits,
+                    units,
+                    title,
+                    axis_labels[a] if row == rows - 1 else "",
+                    axis_labels[b],
+                    (color_by, marker_by, color_map, marker_map),
+                    fdr_alpha,
+                    fontsize,
                 )
-                lines["equal"] = Line2D(
-                    [0], [0], color="black", linestyle="--", label="Equal effect (dashed)"
-                )
-            elif len(known) > 1:
-                slope, intercept = np.polyfit(known["_x"], known["_y"], 1)
-                ends = np.array(limits[a])
-                ax.plot(ends, intercept + slope * ends, color="black", linewidth=1.0, zorder=4)
-                lines["fit"] = Line2D([0], [0], color="black", label="Least-squares line (solid)")
-            if len(known) > 1:
-                r = known["_x"].corr(known["_y"])
-                ax.text(
-                    0.04,
-                    0.96,
-                    f"r = {r:.3f}",
-                    transform=ax.transAxes,
-                    ha="left",
-                    va="top",
-                    fontsize=fontsize - 1,
-                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5},
-                    zorder=5,
-                )
-            ax.set_xlim(limits[a])
-            ax.set_ylim(limits[b])
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 5, 10]))
-            ax.set_ylabel(axis_labels[b])
+            )
             if panel_letters:
-                _letter(ax, row * cols + col)
+                _letter(axes[row, col], row * cols + col)
     legend = _volcano_legend(
         fig,
         everything,
@@ -610,9 +784,315 @@ def plot_effect_agreement(
         fdr_alpha,
         fontsize,
         significance_labels=(f"FDR < {fdr_alpha:g} in both (filled)", "Otherwise (open)"),
-        extra=[lines[key] for key in ("equal", "fit") if key in lines],
+        extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
         columns=legend_columns,
     )
     _place_legend(fig, legend)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return fig
+
+
+def plot_agreement_overview(
+    results: Mapping[str, FeatureAssociationResult],
+    tier: str,
+    *,
+    pairs: Sequence[tuple[str, str]] | None = None,
+    set_labels: Mapping[str, str] | None = None,
+    axis_labels: Mapping[str, str] | None = None,
+    units: Mapping[str, str] | None = None,
+    color_by: str | None = "family_group",
+    marker_by: str | None = "family_group",
+    palette: Mapping[str, Any] | None = None,
+    category_labels: Mapping[str, str] | None = None,
+    fdr_alpha: float = 0.05,
+    show_empty: bool = True,
+    max_columns: int = 3,
+    panel_letters: bool = True,
+    fontsize: float = 10,
+    page: Any = "full",
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> Any:
+    """One figure for one model tier: the UpSet chart above the effect agreement of each pair.
+
+    Panel A is the UpSet chart of the tier (as :func:`plot_significance_upset`).
+    Panels B, C, ... show the effect agreement of each pair (as
+    :func:`plot_effect_agreement`): square panels of one size, in rows of at most
+    *max_columns*, each titled "<short x> vs <short y>" with the *set_labels*;
+    the axes keep the long *axis_labels*. No title shows the tier. One legend
+    serves all panels: it goes right of the UpSet chart when it fits there, and
+    else into a band at the bottom, with the block rule of the other figures.
+    The bold panel letters stand outside each panel, at its top left, on the
+    title line.
+
+    The layout is in millimetres. The page width is fixed, and the height follows
+    from the content; above the height limit of the page, the pair panels shrink.
+    When they would become smaller than 25 mm, the figure keeps them at 25 mm,
+    grows above the limit and warns.
+
+    Parameters
+    ----------
+    results : mapping of str to FeatureAssociationResult
+        Two or more results of the same features, keyed by a name.
+    tier : str
+        The model tier, present in every result.
+    pairs : sequence of (str, str), optional
+        The (x, y) results of each pair panel (default: every pair).
+    set_labels : mapping, optional
+        A short label for each result: the dot rows and the pair titles.
+    axis_labels : mapping, optional
+        The axis label of each result (default: the name).
+    units : mapping, optional
+        The unit of the effect of each result. Equal units give the line of equal
+        effect; other pairs get the least-squares line.
+    color_by, marker_by, palette, category_labels
+        As in :func:`~eigenradiomics.feature_models.plot_volcano`.
+    fdr_alpha : float
+        The FDR threshold.
+    show_empty : bool
+        Show the bar of the features that pass in no result.
+    max_columns : int
+        The most pair panels in one row.
+    panel_letters : bool
+        Put a bold letter (A, B, ...) at the top left of each panel.
+    fontsize : float
+        The base font size in points.
+    page : str, float or (float, float)
+        A page preset of the clustered heatmap ("full": 180 mm wide, at most
+        170 mm high; "one-and-half", "a4-text", "a5-landscape"), a width in mm,
+        or a fixed (width, height) in mm.
+    figsize : tuple, optional
+        A fixed figure size in inches, instead of *page*.
+    path, dpi, save_pdf, save_tiff
+        As in :func:`~eigenradiomics.feature_models.plot_volcano`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    import warnings
+
+    import matplotlib.pyplot as plt
+    from matplotlib.transforms import offset_copy
+
+    from eigenradiomics._heatmap_layout import page_size, text_width
+    from eigenradiomics._plotting import apply_science_style
+
+    _check_results(results, [tier])
+    names = list(results)
+    pairs = _check_pairs(pairs, names)
+    if isinstance(max_columns, bool) or not isinstance(max_columns, int) or max_columns < 1:
+        raise ValueError(f"max_columns must be a positive integer, got {max_columns!r}.")
+    set_labels = {**{name: name for name in names}, **(set_labels or {})}
+    axis_labels = {**{name: name for name in names}, **(axis_labels or {})}
+    units = units or {}
+    limit: float | None
+    if figsize is not None:
+        width, limit, fixed = figsize[0] * 25.4, figsize[1] * 25.4, True
+    else:
+        width, limit, fixed = page_size(page)
+
+    overlap = significance_overlap(results, tier, fdr_alpha=fdr_alpha)
+    combos, tables = _upset_counts({tier: overlap}, names, show_empty, color_by)
+    frames = _agreement_frames(results, tier, pairs, color_by, marker_by, fdr_alpha)
+    limits = _agreement_limits(frames)
+    points = pd.DataFrame({"_sig": overlap["pattern"] != "none"})
+    if color_by and color_by in overlap.columns:
+        points[color_by] = overlap[color_by]
+    everything = pd.concat([*frames.values(), points], ignore_index=True)
+    color_map, marker_map, labels = _volcano_encodings(
+        everything, color_by, marker_by, palette, category_labels
+    )
+
+    # Draw everything once at provisional places, then measure the text.
+    apply_science_style(base_size=fontsize)
+    fig: Any = plt.figure(figsize=(width / 25.4, 150 / 25.4))
+    bars = fig.add_axes((0.3, 0.75, 0.4, 0.2))
+    dots = fig.add_axes((0.3, 0.62, 0.4, 0.1), sharex=bars)
+    table = tables[tier]
+    passing = {name: int(overlap[f"{name} significant"].sum()) for name in names}
+    top = max(int(table.sum(axis=1).max()) if len(table) else 0, 1) * 1.15
+    _draw_upset(bars, dots, combos, table, color_map, names, set_labels, passing, fontsize, top)
+    bars.set_title(f"Features with FDR < {fdr_alpha:g}")
+    bars.set_ylabel("Features")
+    columns = min(max_columns, len(pairs))
+    rows = -(-len(pairs) // columns)
+    trial = (width - 4.0 - 25.0 * columns) / columns  # a provisional side
+    axes = []
+    kinds = set()
+    for index, (a, b) in enumerate(pairs):
+        ax = fig.add_axes((0.15 + 0.3 * (index % columns), 0.1, trial / width, trial / 150))
+        kinds.add(
+            _draw_agreement(
+                ax,
+                frames[a, b],
+                (a, b),
+                limits,
+                units,
+                f"{set_labels[a]} vs {set_labels[b]}",
+                axis_labels[a],
+                axis_labels[b],
+                (color_by, marker_by, color_map, marker_map),
+                fdr_alpha,
+                fontsize,
+            )
+        )
+        axes.append(ax)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    mm = 25.4 / fig.dpi
+    margin, pad, smallest = 2.0, 1.5, 30.0
+    letter_w = text_width(["M"], fontsize + 2, bold=True) if panel_letters else 0.0
+    bars_h = 34.0 * fontsize / 11.0
+    dots_h = len(names) * 1.2 * (fontsize - 1) * 1.25 * 25.4 / 72.0
+
+    def extent(ax: Any) -> tuple[float, float, float, float, float]:
+        """The room around an axes in mm: left, below, above, right, and the title width."""
+        box = ax.get_window_extent(renderer)
+        y_axis = ax.yaxis.get_tightbbox(renderer) or box  # an axis without text: no room
+        x_axis = ax.xaxis.get_tightbbox(renderer) or box
+        title = ax.title.get_window_extent(renderer)
+        return (
+            (box.x0 - y_axis.x0) * mm,
+            (box.y0 - x_axis.y0) * mm,
+            max(title.y1 - box.y1, 0.0) * mm,
+            max(x_axis.x1 - box.x1, 0.0) * mm,
+            title.width * mm,
+        )
+
+    make_legend = partial(
+        _volcano_legend,
+        fig,
+        everything,
+        color_by,
+        marker_by,
+        color_map,
+        marker_map,
+        labels,
+        fdr_alpha,
+        fontsize,
+        significance_labels=(f"FDR < {fdr_alpha:g} (filled)", f"FDR ≥ {fdr_alpha:g} (open)"),
+        extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
+    )
+
+    def legend_size(**place: Any) -> tuple[float, float]:
+        """The width and height (mm) of the legend at a place."""
+        trial_legend = make_legend(**place)
+        box = trial_legend.get_window_extent(renderer)
+        trial_legend.remove()
+        return box.width * mm, box.height * mm
+
+    def place(ax: Any, box: tuple[float, float, float, float], height: float) -> None:
+        """Put an axes at x, y (mm from the top left) with width w and height h (mm)."""
+        x, y, w, h = box
+        ax.set_position((x / width, 1 - (y + h) / height, w / width, h / height))
+
+    # Measure, lay out in millimetres, and measure again: the tick labels of the
+    # final panels can differ from the provisional ones.
+    used: tuple[float, ...] = ()
+    for _ in range(3):
+        rooms = [extent(ax) for ax in axes]
+        y_room, x_room, title_room, overhang, title_w = (
+            max(r[i] for r in rooms) for i in range(5)
+        )
+        bars_room, dots_room = extent(bars), extent(dots)
+        upset_left = margin + max(bars_room[0], dots_room[0], letter_w) + pad
+        upset_title = bars_room[2]
+        measured = (y_room, x_room, title_room, overhang, upset_left, upset_title)
+        if used and all(new <= old + 0.3 for new, old in zip(measured, used, strict=True)):
+            break
+        used = tuple(max(new, old) for new, old in zip(measured, used or measured, strict=True))
+        y_room, x_room, title_room, overhang, upset_left, upset_title = used
+        gap = y_room + overhang + 2 * pad
+        first_left = margin + max(y_room, letter_w)
+        free = width - first_left - margin - overhang
+
+        # Fewer pair panels in a row when a panel gets smaller than 30 mm, or when a
+        # centred title would reach the letter of the next panel.
+        needed = max(smallest, title_w - 2 * (gap - y_room - pad))
+        columns = min(max_columns, len(pairs))
+        while columns > 1 and (free - (columns - 1) * gap) / columns < needed:
+            columns -= 1
+        rows = -(-len(pairs) // columns)
+        side = (free - (columns - 1) * gap) / columns
+
+        # The legend: right of the UpSet chart when it fits, else in a bottom band.
+        room_right = width - margin - upset_left - max(40.0, 7.0 * len(combos)) - 2 * pad
+        legend_w, legend_h = (
+            legend_size(loc="center left", anchor=(0.0, 0.5), max_width=room_right / width)
+            if room_right > 10.0
+            else (np.inf, np.inf)
+        )
+        right = legend_w <= room_right and legend_h <= upset_title + bars_h + 1.0 + dots_h
+        band = 0.0 if right else legend_size()[1] + 2 * pad
+        upset_w = width - margin - upset_left - (legend_w + 2 * pad if right else 0.0)
+
+        # The height; above the limit of the page, the pair panels shrink.
+        above = margin + upset_title + bars_h + 1.0 + dots_h + 2 * pad
+        fixed_height = above + rows * (title_room + x_room) + (rows - 1) * pad + band + margin
+        if limit is not None and fixed_height + rows * side > limit:
+            side = max((limit - fixed_height) / rows, 25.0)
+        height = limit if fixed and limit is not None else fixed_height + rows * side
+        fig.set_size_inches(width / 25.4, height / 25.4)
+
+        place(bars, (upset_left, margin + upset_title, upset_w, bars_h), height)
+        place(dots, (upset_left, margin + upset_title + bars_h + 1.0, upset_w, dots_h), height)
+        grid_w = columns * side + (columns - 1) * gap
+        start = first_left + max((free - grid_w) / 2, 0.0)
+        for index, ax in enumerate(axes):
+            row, column = divmod(index, columns)
+            y = above + row * (title_room + side + x_room + pad) + title_room
+            place(ax, (start + column * (side + gap), y, side, side), height)
+        fig.canvas.draw()
+    if limit is not None and fixed_height + rows * side > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {fixed_height + rows * side:.0f} mm, more than the "
+            f"{limit:.0f} mm of the page; use a larger page, fewer pairs or a smaller fontsize.",
+            stacklevel=2,
+        )
+    if right:
+        center = margin + upset_title + (bars_h + 1.0 + dots_h) / 2
+        legend = make_legend(
+            loc="center left",
+            anchor=((upset_left + upset_w + 2 * pad) / width, 1 - center / height),
+            max_width=room_right / width,
+        )
+    else:
+        legend = make_legend(anchor=(0.5, margin / height))
+
+    if panel_letters:
+        fig.canvas.draw()
+        for index, ax in enumerate([bars, *axes]):
+            box = ax.get_window_extent(renderer)
+            left_mm = margin if index == 0 else box.x0 * mm - y_room
+            on_title = offset_copy(
+                ax.transAxes, fig=fig, y=plt.rcParams["axes.titlepad"], units="points"
+            )
+            letter = ax.text(
+                (left_mm / mm - box.x0) / box.width,
+                1.0,
+                _LETTERS[index % len(_LETTERS)],
+                transform=on_title,
+                ha="left",
+                va="baseline",
+                fontweight="bold",
+                fontsize=plt.rcParams["axes.titlesize"],
+            )
+            title = ax.title.get_window_extent(renderer)
+            letter_box = letter.get_window_extent(renderer)
+            if ax.get_title() and letter_box.x1 + pad / mm > title.x0:
+                shift = letter_box.x1 + pad / mm - title.x0
+                new_left = max(letter_box.x0 - shift, 0.0)
+                letter.set_x((new_left - box.x0) / box.width)
+                if new_left + letter_box.width + pad / mm > title.x0:
+                    warnings.warn(
+                        f"Panel letter {letter.get_text()} touches its title; shorten the "
+                        "title or use a wider page.",
+                        stacklevel=2,
+                    )
+    del legend
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig

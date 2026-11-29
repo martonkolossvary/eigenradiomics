@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -277,4 +280,222 @@ def test_a_narrow_legend_stacks_whole_groups():
     cells = legend_cells(fig)
     assert together(cells, ["Intensity", "Texture"]) and together(cells, [FILLED, OPEN])
     assert cells[EQUAL][1] > max(cells[FILLED][1], cells[OPEN][1])  # in a lower band
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# The UpSet design, one-tier titles and plot_agreement_overview
+# ---------------------------------------------------------------------------
+
+from matplotlib.colors import to_hex  # noqa: E402
+
+from eigenradiomics import plot_agreement_overview  # noqa: E402
+from eigenradiomics._colors import outline_color  # noqa: E402
+
+GROUPS = ["Intensity", "Texture", "Morphology"]
+
+
+def _synthetic(n_results=3, n_families=2, seed=0, outcome="continuous", n_features=60):
+    """Results of one tier with correlated effects; n_families=0 gives no family column."""
+    from scipy import stats
+
+    rng = np.random.default_rng(seed)
+    base = rng.normal(scale=0.2, size=n_features)
+    results = {}
+    for k in range(n_results):
+        effect = base * (1 + 0.1 * k) + rng.normal(scale=0.03, size=n_features)
+        p = 2 * stats.norm.sf(np.abs(effect / 0.05))
+        table = pd.DataFrame(
+            {
+                "feature": [f"f{i}" for i in range(n_features)],
+                "model": "M3",
+                "coef": effect,
+                "effect": np.exp(effect) if outcome == "binary" else effect,
+                "p_value": p,
+                "p_fdr": np.minimum(1.0, p * 10),
+                "status": "ok",
+            }
+        )
+        if n_families:
+            table["family_group"] = [GROUPS[i % n_families] for i in range(n_features)]
+        results[f"Result {k}"] = FeatureAssociationResult(
+            table=table, outcome_type=outcome, tiers=["M3"]
+        )
+    return results
+
+
+def _box(fig, artist):
+    fig.canvas.draw()
+    return artist.get_window_extent(fig.canvas.get_renderer())
+
+
+def test_upset_bars_stack_the_categories_and_the_none_bar_is_open():
+    results = _synthetic(n_families=2)
+    fig = plot_significance_upset(results, ["M3"], show_empty=True)
+    bars, dots = fig.axes[0], fig.axes[1]
+    colours = {"Intensity": "#ee84e6", "Texture": "#5fecd4"}
+    faces = [to_hex(patch.get_facecolor()) for patch in bars.patches]
+    edges = [to_hex(patch.get_edgecolor()) for patch in bars.patches]
+    for face, edge in zip(faces, edges, strict=True):
+        if face == "#ffffff":
+            assert edge == "#767676"  # the open bar: features that pass in no result
+        else:
+            assert face in colours.values() and edge == outline_color(face).lower()
+    assert faces.count("#ffffff") == 1
+    first = [patch for patch in bars.patches if patch.get_x() < 0.5]  # the first bar
+    assert [to_hex(p.get_facecolor()) for p in first] == ["#ee84e6", "#5fecd4"]  # legend order
+    filled = [c for c in dots.collections if len(c.get_offsets())]
+    assert to_hex(filled[0].get_facecolor()[0]) == "#333333"
+    assert all(to_hex(line.get_color()) == "#333333" for line in dots.lines)
+    counts = [int(t.get_text()) for t in bars.texts]
+    heights = {}
+    for patch in bars.patches:
+        x = round(patch.get_x(), 3)
+        heights[x] = heights.get(x, 0) + patch.get_height()
+    assert sorted(counts) == sorted(int(h) for h in heights.values())
+    labels = [label.get_text() for label in dots.get_yticklabels()]
+    assert all(label.endswith(")") and "(" in label for label in labels)
+    legend = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert legend == ["Intensity", "Texture"]
+    plt.close(fig)
+
+
+def test_upset_without_categories_keeps_one_bar_colour():
+    fig = plot_significance_upset(_synthetic(n_families=0), ["M3"])
+    faces = {to_hex(patch.get_facecolor()) for patch in fig.axes[0].patches}
+    assert faces <= {"#4d4d4d", "#ffffff"} and not fig.legends
+    plt.close(fig)
+
+
+def test_one_tier_titles_name_the_pair_and_several_tiers_keep_the_tier():
+    results = _synthetic(n_results=2)
+    fig = plot_effect_agreement(results, ["M3"], set_labels={"Result 0": "A0", "Result 1": "B1"})
+    assert fig.axes[0].get_title() == "A0 vs B1"
+    plt.close(fig)
+    fig = plot_effect_agreement(_results(), TIERS, pairs=[("A", "B")])
+    assert [ax.get_title() for ax in fig.axes] == TIERS
+    plt.close(fig)
+
+
+def test_a_volcano_grid_with_an_empty_row_label_has_only_the_axis_label():
+    fig = plot_volcano_grid(_results(), TIERS[:1], row_labels={TIERS[0]: ""})
+    assert fig.axes[0].get_ylabel() == r"$-\log_{10}$(p-value)"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("n_results", [2, 3, 4])
+@pytest.mark.parametrize("n_families", [0, 1, 2, 3])
+def test_the_overview_joins_upset_and_square_pair_panels(n_results, n_families):
+    results = _synthetic(n_results=n_results, n_families=n_families, seed=n_results)
+    short = {name: f"S{k}" for k, name in enumerate(results)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the default page fits: no warning
+        fig = plot_agreement_overview(results, "M3", set_labels=short)
+    width, height = fig.get_size_inches() * 25.4
+    assert width == pytest.approx(180.0) and height <= 170.0 + 1e-6
+    pairs = list(itertools.combinations(results, 2))
+    panels = fig.axes[2:]
+    assert len(panels) == len(pairs)
+    assert [ax.get_title() for ax in panels] == [f"{short[a]} vs {short[b]}" for a, b in pairs]
+    sizes = {(round(_box(fig, ax).width), round(_box(fig, ax).height)) for ax in panels}
+    assert len(sizes) == 1 and abs(next(iter(sizes))[0] - next(iter(sizes))[1]) <= 1
+    titles = [ax.get_title() for ax in fig.axes]
+    assert not any("M3" in title for title in titles)  # no title shows the tier
+    legend = fig.legends[0]
+    box = _box(fig, legend)
+    assert box.x0 >= 0 and box.x1 <= fig.bbox.width and box.y0 >= 0
+    texts = [t.get_text() for t in legend.get_texts()]
+    assert {"FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)", "Least-squares line (solid)"} <= set(texts)
+    plt.close(fig)
+
+
+def test_the_legend_goes_right_of_the_upset_chart_when_it_fits():
+    results = _synthetic(n_results=3, n_families=2)
+    units = dict.fromkeys(results, "SD")
+    fig = plot_agreement_overview(results, "M3", units=units)
+    bars, legend = fig.axes[0], fig.legends[0]
+    legend_box, bars_box = _box(fig, legend), _box(fig, bars)
+    assert legend_box.x0 > bars_box.x1
+    assert legend_box.y0 >= _box(fig, fig.axes[1]).y0 - 1  # beside the UpSet chart
+    texts = [t.get_text() for t in legend.get_texts()]
+    assert "Equal effect (dashed)" in texts and "Least-squares line (solid)" not in texts
+    cells = legend_cells(fig)
+    assert together(cells, ["Intensity", "Texture"])
+    assert together(cells, ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"])
+    plt.close(fig)
+
+
+def test_a_wide_legend_goes_into_the_bottom_band():
+    results = _synthetic(n_results=3, n_families=3)
+    labels = {name: f"A long category name for {name}" for name in GROUPS}
+    fig = plot_agreement_overview(results, "M3", page="one-and-half", category_labels=labels)
+    legend_box = _box(fig, fig.legends[0])
+    lowest = min(_box(fig, ax).y0 for ax in fig.axes[2:])
+    assert legend_box.y1 < lowest
+    assert legend_box.x0 >= 0 and legend_box.x1 <= fig.bbox.width
+    plt.close(fig)
+
+
+def test_panel_letters_stand_on_the_title_line_and_never_touch_a_title():
+    results = _synthetic(n_results=4, n_families=2)
+    fig = plot_agreement_overview(results, "M3")
+    renderer = fig.canvas.get_renderer()
+    fig.canvas.draw()
+    letters = [t for ax in fig.axes for t in ax.texts if t.get_fontweight() == "bold"]
+    assert [t.get_text() for t in letters] == list("ABCDEFG")
+    for ax in [fig.axes[0], *fig.axes[2:]]:
+        letter = next(t for t in ax.texts if t.get_fontweight() == "bold")
+        box, title = letter.get_window_extent(renderer), ax.title.get_window_extent(renderer)
+        assert box.x1 < title.x0  # clear of the title
+        assert abs(box.y0 - title.y0) < 0.5 * title.height  # on the title line
+    plt.close(fig)
+
+
+def test_too_many_pairs_for_the_page_warn():
+    results = _synthetic(n_results=6, n_families=2)  # 15 pairs
+    with pytest.warns(UserWarning, match="more than the 170 mm of the page"):
+        fig = plot_agreement_overview(results, "M3")
+    plt.close(fig)
+
+
+def test_ratios_partial_features_and_errors():
+    results = _synthetic(n_results=3, outcome="binary")
+    extra = results["Result 0"].table.iloc[[0]].assign(feature="only_here")
+    results["Result 0"] = FeatureAssociationResult(
+        table=pd.concat([results["Result 0"].table, extra]), outcome_type="binary", tiers=["M3"]
+    )
+    fig = plot_agreement_overview(results, "M3", pairs=[("Result 0", "Result 1")], max_columns=1)
+    low, high = fig.axes[2].get_xlim()
+    assert low < 0 < high  # log2 scale: a ratio of 1 is 0
+    assert sum(int(t.get_text()) for t in fig.axes[0].texts if t.get_text().isdigit()) == 60
+    plt.close(fig)
+    with pytest.raises(ValueError, match="max_columns"):
+        plot_agreement_overview(results, "M3", max_columns=0)
+    with pytest.raises(KeyError, match="unknown"):
+        plot_agreement_overview(results, "M3", pairs=[("Result 0", "Nope")])
+    with pytest.raises(ValueError, match="lacks the tier"):
+        plot_agreement_overview(results, "M9")
+
+
+def test_the_overview_is_saved(tmp_path):
+    fig = plot_agreement_overview(
+        _synthetic(), "M3", path=tmp_path / "overview.png", save_pdf=True
+    )
+    assert {p.name for p in tmp_path.iterdir()} == {"overview.png", "overview.pdf"}
+    plt.close(fig)
+
+
+def test_a_fixed_figsize_keeps_its_size():
+    fig = plot_agreement_overview(_synthetic(), "M3", figsize=(7.0, 5.0))
+    np.testing.assert_allclose(fig.get_size_inches(), [7.0, 5.0])
+    plt.close(fig)
+
+
+def test_a_title_too_long_for_its_letter_warns():
+    results = _synthetic(n_results=2)
+    long_names = {
+        name: f"A very long and descriptive result name {k}" for k, name in enumerate(results)
+    }
+    with pytest.warns(UserWarning, match="touches its title"):
+        fig = plot_agreement_overview(results, "M3", set_labels=long_names, page=120)
     plt.close(fig)

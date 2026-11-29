@@ -24,6 +24,7 @@ from eigenradiomics.clinical import (
 )
 from eigenradiomics.cohort import baseline_table, plot_flow_diagram
 from eigenradiomics.comparison import (
+    plot_agreement_overview,
     plot_effect_agreement,
     plot_significance_upset,
     plot_volcano_grid,
@@ -210,6 +211,7 @@ __all__ = [
     "plot_volcano_grid",
     "plot_significance_upset",
     "plot_effect_agreement",
+    "plot_agreement_overview",
     "significance_overlap",
     "baseline_table",
     "plot_flow_diagram",

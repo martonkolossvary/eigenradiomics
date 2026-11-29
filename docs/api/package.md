@@ -16,7 +16,7 @@ docstrings live on the per-area API pages linked in each row.
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability`, `spurious_correlation_level`, `compare_modules`, `compare_components`, `embedding_quality`, `check_new_samples` | [Clinical & Module-Trait](clinical.md) |
 | Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test`, `subtype_consensus` | [Patient Subtypes](subtypes.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
-| Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement` | [Comparison](comparison.md) |
+| Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement`, `plot_agreement_overview` | [Comparison](comparison.md) |
 | Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |
 | Mediation & linearity | `compute_mediation_effects`, `MediationResult`, `describe_mediator_overlap`, `plot_mediation_example`, `plot_mediation_summary`, `plot_mediation_groups`, `plot_mediation_qq`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
 | Version | `__version__` | package version string |
@@ -44,6 +44,7 @@ from eigenradiomics import (
     compute_feature_associations, compute_exposure_effects, plot_volcano, plot_forest,
     # several exposures side by side
     significance_overlap, plot_volcano_grid, plot_significance_upset, plot_effect_agreement,
+    plot_agreement_overview,
     # cohort description
     baseline_table, plot_flow_diagram,
     # mediation and the shape of a continuous exposure

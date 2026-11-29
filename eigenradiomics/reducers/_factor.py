@@ -19,7 +19,10 @@ from eigenradiomics.reducers._modules import _feature_correlation, _is_integer
 
 
 def _parallel_analysis(
-    X: NDArray[np.float64], n_permutations: int, random_state: Any
+    X: NDArray[np.float64],
+    n_permutations: int,
+    random_state: Any,
+    weights: NDArray[np.float64] | None = None,
 ) -> tuple[int, pd.DataFrame]:
     """Return the number of components by Horn's parallel analysis, and its table.
 
@@ -27,14 +30,16 @@ def _parallel_analysis(
     that exceed the 95% quantile of the same eigenvalue in data with each feature
     shuffled on its own. A pair with missing values uses the rows where both
     features have a value. Constant features are left out. At least one
-    component is kept.
+    component is kept. With *weights*, the eigenvalues are those of the weighted
+    z-scores (the correlations times w_i w_j), as in multiple factor analysis.
     """
     varying = np.nanstd(X, axis=0) > 0
     data = X[:, varying]
     pairwise = bool(np.isnan(data).any())
+    scale = 1.0 if weights is None else np.outer(weights[varying], weights[varying])
 
     def eigenvalues(values: NDArray[np.float64]) -> NDArray[np.float64]:
-        r = np.nan_to_num(_feature_correlation(values, "pearson", pairwise))
+        r = np.nan_to_num(_feature_correlation(values, "pearson", pairwise)) * scale
         return np.sort(np.linalg.eigvalsh(r))[::-1]
 
     observed = eigenvalues(data)
@@ -52,6 +57,39 @@ def _parallel_analysis(
         }
     )
     return k, table
+
+
+def _varimax(loadings: NDArray) -> tuple[NDArray, NDArray]:
+    """R's varimax with Kaiser normalization: the rotated loadings and the rotation.
+
+    The stop rule is tighter than R's default (eps = 1e-12 instead of 1e-5).
+    """
+    norms = np.sqrt((loadings**2).sum(axis=1))
+    norms = np.where(norms > 0, norms, 1.0)
+    x = loadings / norms[:, None]
+    p, k = x.shape
+    rotation = np.eye(k)
+    total = 0.0
+    for _ in range(1000):
+        z = x @ rotation
+        u, s, vt = np.linalg.svd(x.T @ (z**3 - z * (z**2).sum(axis=0) / p))
+        rotation = u @ vt
+        previous, total = total, float(s.sum())
+        if total < previous * (1 + 1e-12):
+            break
+    return x @ rotation * norms[:, None], rotation
+
+
+def _promax(loadings: NDArray) -> tuple[NDArray, NDArray]:
+    """R's promax (m = 4): the pattern loadings and T, with pattern = loadings @ T.
+
+    A varimax first; then the least-squares fit of the varimax loadings to their
+    fourth power (sign kept), with each column of the fit rescaled as R does.
+    """
+    x, rotation = _varimax(loadings)
+    fit = np.linalg.lstsq(x, x * np.abs(x) ** 3, rcond=None)[0]
+    fit = fit * np.sqrt(np.diag(np.linalg.inv(fit.T @ fit)))
+    return x @ fit, rotation @ fit
 
 
 def _check_n_components(reducer: Any, n_features: int) -> None:
@@ -80,6 +118,13 @@ class FactorAnalysisReducer(BaseReducer):
     rotation then makes each feature load on few factors, so that a factor is
     easier to name. The rotation changes neither the fit nor the uniquenesses.
 
+    Radiomic factors often correlate (size moves texture). The oblique promax
+    rotation (Hendrickson and White 1964) allows this: R's ``promax`` with
+    m = 4, a varimax with Kaiser normalization followed by a fit to the fourth
+    power of its loadings. The loadings are then the pattern (the weight of each
+    factor in a feature), and ``factor_correlations_`` holds the correlations
+    of the factors.
+
     Give z-scored features (for example from ``RadiomicsPrepTransformer``): the
     loadings are then on the scale of correlations. The factors are sorted by
     their sum of squared loadings, and each factor has its largest abs(loading)
@@ -89,8 +134,9 @@ class FactorAnalysisReducer(BaseReducer):
     ----------
     n_components : int or "parallel", default="parallel"
         The number of factors, or "parallel" for Horn's parallel analysis.
-    rotation : {"varimax", "quartimax"} or None, default="varimax"
-        The orthogonal rotation of the loadings.
+    rotation : {"varimax", "quartimax", "promax"} or None, default="varimax"
+        The rotation of the loadings: orthogonal (varimax, quartimax) or
+        oblique (promax).
     n_permutations : int, default=100
         The shuffled data sets of the parallel analysis.
     tol : float, default=1e-8
@@ -106,6 +152,9 @@ class FactorAnalysisReducer(BaseReducer):
         The loadings W.
     noise_variance_ : ndarray of shape (n_features,)
         The uniqueness of each feature.
+    factor_correlations_ : ndarray of shape (n_components_, n_components_)
+        The correlations of the factors: the identity matrix, unless the
+        rotation is promax.
     mean_ : ndarray of shape (n_features,)
         The training mean of each feature.
     n_components_ : int
@@ -147,9 +196,10 @@ class FactorAnalysisReducer(BaseReducer):
         """
         X_arr = self._validate_input(X, reset=True, allow_nan=False)
         _check_n_components(self, X_arr.shape[1])
-        if self.rotation not in ("varimax", "quartimax", None):
+        if self.rotation not in ("varimax", "quartimax", "promax", None):
             raise ValueError(
-                f"rotation must be 'varimax', 'quartimax' or None, got {self.rotation!r}."
+                "rotation must be 'varimax', 'quartimax', 'promax' or None, "
+                f"got {self.rotation!r}."
             )
         self.parallel_table_: pd.DataFrame | None = None
         k = self.n_components
@@ -159,17 +209,24 @@ class FactorAnalysisReducer(BaseReducer):
             )
         model = FactorAnalysis(
             n_components=int(k),
-            rotation=self.rotation,
+            rotation=None if self.rotation == "promax" else self.rotation,
             tol=self.tol,
             max_iter=self.max_iter,
             svd_method="lapack",
         ).fit(X_arr)
         loadings = model.components_
+        correlations = np.eye(int(k))
+        if self.rotation == "promax" and int(k) > 1:
+            pattern, rotation = _promax(loadings.T)
+            inverse = np.linalg.inv(rotation)
+            loadings, correlations = pattern.T, inverse @ inverse.T
         order = np.argsort(-(loadings**2).sum(axis=1), kind="stable")
         loadings = loadings[order]
         peaks = np.abs(loadings).argmax(axis=1)
         signs = np.sign(loadings[np.arange(len(loadings)), peaks])
-        self.components_ = loadings * np.where(signs == 0, 1.0, signs)[:, None]
+        signs = np.where(signs == 0, 1.0, signs)
+        self.components_ = loadings * signs[:, None]
+        self.factor_correlations_ = correlations[np.ix_(order, order)] * np.outer(signs, signs)
         self.noise_variance_ = model.noise_variance_
         self.mean_ = model.mean_
         self.n_iter_ = int(model.n_iter_)
@@ -177,12 +234,16 @@ class FactorAnalysisReducer(BaseReducer):
         return self
 
     def transform(self, X: NDArray | pd.DataFrame) -> NDArray:
-        """Return the posterior mean of the factors of each row."""
+        """Return the posterior mean of the factors of each row.
+
+        The prior of the factors has the covariance ``factor_correlations_``,
+        so promax scores are the posterior means of the correlated factors.
+        """
         check_is_fitted(self, "components_")
         X_arr = self._validate_input(X, reset=False, allow_nan=False)
         weighted = self.components_ / self.noise_variance_
-        covariance = np.linalg.inv(np.eye(self.n_components_) + weighted @ self.components_.T)
-        scores: NDArray = (X_arr - self.mean_) @ weighted.T @ covariance
+        precision = np.linalg.inv(self.factor_correlations_) + weighted @ self.components_.T
+        scores: NDArray = (X_arr - self.mean_) @ weighted.T @ np.linalg.inv(precision)
         return scores
 
     def inverse_transform(self, Y: NDArray) -> NDArray:

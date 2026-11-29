@@ -1,0 +1,1 @@
+`PPCAReducer(noise=...)`: one noise variance for all features (`"shared"`, the default), one for each feature (`"feature"`: factor analysis with missing values, equal to R `factanal` on complete data), or one for each block (`"block"`, with `groups`). A patient who lacks a whole block still gets scores.

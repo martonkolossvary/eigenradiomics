@@ -1,0 +1,1 @@
+`PCAReducer` and `MFAReducer` take `n_components="parallel"` (Horn's parallel analysis, with `n_permutations` and `parallel_table_`), as factor analysis, ICA and PPCA do. For MFA, the analysis uses the weighted blocks.

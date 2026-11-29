@@ -19,6 +19,7 @@ from eigenradiomics.reducers._mfa import MFAReducer, make_groupwise_reducer
 from eigenradiomics.reducers._modules import BaseModuleReducer
 from eigenradiomics.reducers._pca import PCAReducer, SparsePCAReducer
 from eigenradiomics.reducers._ppca import PPCAReducer
+from eigenradiomics.reducers._robust_pca import RobustPCAReducer
 from eigenradiomics.reducers._transitivity import (  # noqa: F401  (experimental: not in __all__)
     TransitivityModuleReducer,
 )
@@ -33,6 +34,7 @@ __all__ = [
     "AffinityModuleReducer",
     "DensityPeakModuleReducer",
     "PCAReducer",
+    "RobustPCAReducer",
     "FactorAnalysisReducer",
     "ICAReducer",
     "PPCAReducer",

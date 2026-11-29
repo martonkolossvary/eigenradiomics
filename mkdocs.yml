@@ -96,6 +96,7 @@ nav:
       - Reduce with density peaks (CDP): reducers/density_peaks.md
       - Reduce with transitivity clustering (TC, experimental): reducers/transitivity.md
       - Reduce with PCA &amp; Sparse PCA: reducers/pca.md
+      - Reduce with robust PCA (outliers): reducers/robust_pca.md
       - Reduce with factor analysis: reducers/factor_analysis.md
       - Reduce with ICA: reducers/ica.md
       - Reduce with probabilistic PCA (missing values): reducers/ppca.md

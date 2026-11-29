@@ -17,6 +17,7 @@ from sklearn.decomposition import PCA, SparsePCA
 from sklearn.utils.validation import check_is_fitted
 
 from eigenradiomics.reducers._base import BaseReducer
+from eigenradiomics.reducers._factor import _parallel_analysis
 
 
 class PCAReducer(BaseReducer):
@@ -29,11 +30,12 @@ class PCAReducer(BaseReducer):
 
     Parameters
     ----------
-    n_components : int, float or None (default=None)
+    n_components : int, float, "parallel" or None (default=None)
         Number of components to keep. If None, all components are kept.
         If 0 < n_components < 1, select the number of components such that
         the amount of variance that needs to be explained is greater than
-        the percentage specified.
+        the percentage specified. "parallel" keeps the components of Horn's
+        parallel analysis of the feature correlations; give z-scored features.
     whiten : bool (default=False)
         When True, the components_ vectors are multiplied by the square root
         of n_samples and then divided by the singular values to ensure uncorrelated
@@ -44,20 +46,30 @@ class PCAReducer(BaseReducer):
         Tolerance for singular values estimated by svd_solver == "arpack".
     iterated_power : int or "auto" (default="auto")
         Number of iterations for the power method in randomized SVD solver.
+    n_permutations : int (default=100)
+        The shuffled data sets of the parallel analysis.
     random_state : int, RandomState instance or None (default=None)
-        Used when randomized or arpack solver is used.
+        Used when randomized or arpack solver is used, and by the parallel
+        analysis.
+
+    Attributes
+    ----------
+    parallel_table_ : DataFrame or None
+        For ``n_components="parallel"``: each eigenvalue, its 95% threshold and
+        whether its component is kept.
     """
 
     _reducer_prefix: str = "pca"
 
     def __init__(
         self,
-        n_components: int | float | None = None,
+        n_components: int | float | str | None = None,
         *,
         whiten: bool = False,
         svd_solver: str = "auto",
         tol: float = 0.0,
         iterated_power: int | str = "auto",
+        n_permutations: int = 100,
         random_state: int | np.random.RandomState | None = None,
     ) -> None:
         self.n_components = n_components
@@ -65,6 +77,7 @@ class PCAReducer(BaseReducer):
         self.svd_solver = svd_solver
         self.tol = tol
         self.iterated_power = iterated_power
+        self.n_permutations = n_permutations
         self.random_state = random_state
 
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> PCAReducer:
@@ -82,9 +95,15 @@ class PCAReducer(BaseReducer):
             Fitted estimator.
         """
         X_arr = self._validate_input(X, reset=True, allow_nan=False)
+        self.parallel_table_: pd.DataFrame | None = None
+        k = self.n_components
+        if k == "parallel":
+            k, self.parallel_table_ = _parallel_analysis(
+                X_arr, self.n_permutations, self.random_state
+            )
 
         self.pca_ = PCA(
-            n_components=self.n_components,
+            n_components=k,
             whiten=self.whiten,
             svd_solver=self.svd_solver,
             tol=self.tol,

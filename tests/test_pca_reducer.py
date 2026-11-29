@@ -260,3 +260,16 @@ def test_transform_paired_keys_counts_and_relative_warning(small_feature_df):
         pca.transform_paired(dup, small_feature_df.iloc[[0, 1]])
     with pytest.warns(UserWarning, match="no meaningful zero"):
         pca.transform_paired(pre, pre, relative=True)
+
+
+def test_parallel_analysis_chooses_the_number_of_components(small_feature_matrix):
+    X = (small_feature_matrix - small_feature_matrix.mean(axis=0)) / small_feature_matrix.std(
+        axis=0
+    )
+    pca = PCAReducer(n_components="parallel", random_state=0).fit(X)
+    assert pca.n_components_ == 2  # the two planted factors
+    table = pca.parallel_table_
+    assert table["kept"].tolist() == [True, True] + [False] * 8
+    n = len(X)  # the correlation eigenvalues are the PCA variances of z-scores
+    np.testing.assert_allclose(table["eigenvalue"][:2], pca.explained_variance_ * (n - 1) / n)
+    assert PCAReducer(n_components=2).fit(X).parallel_table_ is None

@@ -12,6 +12,7 @@ from sklearn.utils.estimator_checks import parametrize_with_checks
 
 from eigenradiomics import compare_components
 from eigenradiomics.reducers import PPCAReducer
+from tests.module_cases import R_REFERENCE, reference_features
 
 
 def _data(seed: int = 0, n: int = 300, p: int = 20, k: int = 3) -> np.ndarray:
@@ -67,14 +68,55 @@ def test_missing_values_keep_the_loadings_and_impute_better_than_the_mean() -> N
     assert error < 0.6 * np.sqrt(np.mean(X[missing] ** 2))  # well below mean filling
 
 
-def test_the_log_likelihood_never_falls_over_the_iterations() -> None:
+BLOCKS = {f"feature_{j}": "a" if j < 10 else "b" for j in range(20)}
+
+
+@pytest.mark.parametrize("noise", ["shared", "feature", "block"])
+def test_the_log_likelihood_never_falls_over_the_iterations(noise: str) -> None:
     X_missing, _ = _with_missing(_data(seed=4), 0.2, seed=5)
     values = []
     for max_iter in (2, 5, 10, 40):
+        model = PPCAReducer(n_components=3, noise=noise, groups=BLOCKS, max_iter=max_iter, tol=0.0)
         with pytest.warns(ConvergenceWarning, match="did not converge"):
-            values.append(PPCAReducer(n_components=3, max_iter=max_iter).fit(X_missing))
+            values.append(model.fit(X_missing))
     likelihoods = [model.log_likelihood_ for model in values]
     assert likelihoods == sorted(likelihoods)
+
+
+def test_feature_noise_equals_r_factanal() -> None:
+    """noise="feature" is maximum-likelihood factor analysis: R factanal, features_a."""
+    X = reference_features("features_a").to_numpy()
+    X = (X - X.mean(axis=0)) / X.std(axis=0)
+    entry = R_REFERENCE["features"]["features_a"]["factanal"]
+    model = PPCAReducer(n_components=4, noise="feature", tol=1e-12, max_iter=10000).fit(X)
+    np.testing.assert_allclose(model.noise_variance_, entry["uniquenesses"], atol=1e-4)
+    loadings = np.asarray(entry["varimax_loadings"])  # W W' does not depend on the rotation
+    np.testing.assert_allclose(
+        model.components_.T @ model.components_, loadings @ loadings.T, atol=1e-3
+    )
+
+
+def test_block_noise_finds_the_noise_of_each_block_and_scores_a_missing_block() -> None:
+    rng = np.random.default_rng(11)
+    names = list(BLOCKS)
+    noise = np.where(np.arange(20) < 10, 0.1, 1.0)  # block a is clean, block b is noisy
+    X = rng.normal(size=(400, 2)) @ rng.normal(size=(2, 20)) + rng.normal(
+        size=(400, 20)
+    ) * np.sqrt(noise)
+    frame = pd.DataFrame(X, columns=names)
+    model = PPCAReducer(n_components=2, noise="block", groups=BLOCKS).fit(frame)
+    assert (
+        np.unique(model.noise_variance_[:10]).size
+        == np.unique(model.noise_variance_[10:]).size
+        == 1
+    )
+    assert model.noise_variance_[0] == pytest.approx(0.1, rel=0.2)
+    assert model.noise_variance_[10] == pytest.approx(1.0, rel=0.2)
+    assert model.log_likelihood_ > PPCAReducer(n_components=2).fit(frame).log_likelihood_
+    # A patient without block b gets scores from block a alone, close to the full scores.
+    full = model.transform(frame)
+    partial = model.transform(frame.assign(**dict.fromkeys(names[10:], np.nan)))
+    assert min(np.corrcoef(full[:, c], partial[:, c])[0, 1] for c in range(2)) > 0.95
 
 
 def test_parallel_analysis_dataframes_impute_and_pickle() -> None:
@@ -103,6 +145,9 @@ def test_a_row_without_values_gets_zero_scores() -> None:
         ({"n_components": 20}, "below the number of features"),
         ({"n_components": 0}, "n_components"),
         ({"max_iter": 0}, "max_iter"),
+        ({"noise": "diagonal"}, "noise must be"),
+        ({"noise": "block"}, "needs groups"),
+        ({"noise": "block", "groups": {"feature_0": "a"}}, "no block for 19 feature"),
     ],
 )
 def test_invalid_parameters_raise(params: dict, message: str) -> None:

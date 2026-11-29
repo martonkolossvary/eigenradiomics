@@ -1,0 +1,1 @@
+`FactorAnalysisReducer(rotation="promax")`: the oblique promax rotation (R's `promax`, m = 4), so that factors can correlate, with the new attribute `factor_correlations_`. `transform` gives the posterior mean of the correlated factors. The loadings and factor correlations equal R within 1e-3 on the test data.

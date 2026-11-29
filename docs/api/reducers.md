@@ -20,6 +20,8 @@ The reducer framework is centered around a common base class plus reducer-specif
 
 ::: eigenradiomics.reducers.PCAReducer
 
+::: eigenradiomics.reducers.RobustPCAReducer
+
 ::: eigenradiomics.reducers.SparsePCAReducer
 
 ::: eigenradiomics.reducers.FactorAnalysisReducer

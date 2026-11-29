@@ -13,6 +13,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.utils.validation import check_is_fitted
 
 from eigenradiomics.reducers._base import BaseReducer
+from eigenradiomics.reducers._factor import _parallel_analysis
 from eigenradiomics.reducers._modules import _is_integer
 
 
@@ -21,6 +22,28 @@ def _blocks(groups: Mapping[str, Any] | pd.Series) -> dict[str, list[str]]:
     blocks: dict[str, list[str]] = {}
     for feature, block in dict(groups).items():
         blocks.setdefault(str(block), []).append(str(feature))
+    return blocks
+
+
+def _block_columns(
+    groups: Mapping[str, Any] | pd.Series, names: list[str]
+) -> dict[str, list[int]]:
+    """Return the column positions of each block; names that are not features are ignored.
+
+    Raises a ValueError when a feature has no block.
+    """
+    position = {name: j for j, name in enumerate(names)}
+    blocks = {
+        block: [position[f] for f in features if f in position]
+        for block, features in _blocks(groups).items()
+    }
+    blocks = {block: columns for block, columns in blocks.items() if columns}
+    listed = {j for columns in blocks.values() for j in columns}
+    missing = [name for j, name in enumerate(names) if j not in listed]
+    if missing:
+        raise ValueError(
+            f"groups has no block for {len(missing)} feature(s): {', '.join(missing[:5])}."
+        )
     return blocks
 
 
@@ -66,8 +89,14 @@ class MFAReducer(BaseReducer):
         The block of each feature, by feature name. Every feature needs a
         block; names that are not features are ignored. None puts all features
         into one block, which gives a PCA of the z-scored features.
-    n_components : int, default=5
-        The number of components (at most the rank of the data).
+    n_components : int or "parallel", default=5
+        The number of components (at most the rank of the data), or "parallel"
+        for Horn's parallel analysis of the weighted blocks (the block weights
+        stay as fitted).
+    n_permutations : int, default=100
+        The shuffled data sets of the parallel analysis.
+    random_state : int, RandomState instance or None, default=None
+        The seed of the parallel analysis.
 
     Attributes
     ----------
@@ -88,15 +117,24 @@ class MFAReducer(BaseReducer):
         The training mean and population SD of each feature.
     n_components_ : int
         The number of components.
+    parallel_table_ : DataFrame or None
+        For ``n_components="parallel"``: the table of the parallel analysis.
     """
 
     _reducer_prefix: str = "mfa"
 
     def __init__(
-        self, groups: Mapping[str, Any] | pd.Series | None = None, *, n_components: int = 5
+        self,
+        groups: Mapping[str, Any] | pd.Series | None = None,
+        *,
+        n_components: int | str = 5,
+        n_permutations: int = 100,
+        random_state: int | np.random.RandomState | None = None,
     ) -> None:
         self.groups = groups
         self.n_components = n_components
+        self.n_permutations = n_permutations
+        self.random_state = random_state
 
     def fit(self, X: NDArray | pd.DataFrame, y: None = None) -> MFAReducer:
         """Weight the blocks and fit the global PCA.
@@ -110,37 +148,30 @@ class MFAReducer(BaseReducer):
         X_arr = self._validate_input(X, reset=True, allow_nan=False)
         n, p = X_arr.shape
         k = self.n_components
-        if isinstance(k, (bool, np.bool_)) or not _is_integer(k) or k < 1:
-            raise ValueError(f"n_components must be a positive integer, got {k!r}.")
+        if k != "parallel" and (
+            isinstance(k, (bool, np.bool_)) or not _is_integer(k) or int(k) < 1
+        ):
+            raise ValueError(f"n_components must be 'parallel' or a positive integer, got {k!r}.")
         names = [str(name) for name in self.feature_names_in_]
-        if self.groups is None:
-            blocks = {"all": names}
-        else:
-            known = set(names)
-            blocks = {
-                block: [f for f in features if f in known]
-                for block, features in _blocks(self.groups).items()
-            }
-            blocks = {block: features for block, features in blocks.items() if features}
-            listed = {feature for features in blocks.values() for feature in features}
-            missing = [name for name in names if name not in listed]
-            if missing:
-                raise ValueError(
-                    f"groups has no block for {len(missing)} feature(s): {', '.join(missing[:5])}."
-                )
+        blocks = (
+            {"all": list(range(p))} if self.groups is None else _block_columns(self.groups, names)
+        )
         self.mean_ = X_arr.mean(axis=0)
         scale = X_arr.std(axis=0)
         self.scale_ = np.where(scale > 0, scale, 1.0)
         Z = (X_arr - self.mean_) / self.scale_
-        position = {name: j for j, name in enumerate(names)}
         weights = np.ones(p)
         block_weight = {}
-        for block, features in blocks.items():
-            columns = [position[f] for f in features]
+        for block, columns in blocks.items():
             first = np.linalg.svd(Z[:, columns], compute_uv=False)[0] / np.sqrt(n)
             block_weight[block] = 1.0 / first if first > 0 else 1.0
             weights[columns] = block_weight[block]
         self.weights_ = weights
+        self.parallel_table_: pd.DataFrame | None = None
+        if k == "parallel":
+            k, self.parallel_table_ = _parallel_analysis(
+                X_arr, self.n_permutations, self.random_state, weights=weights
+            )
         _, S, Vt = np.linalg.svd(Z * weights / np.sqrt(n), full_matrices=False)
         k = min(int(k), int(np.count_nonzero(S / S[0] > 1e-10)))
         axes = Vt[:k]
@@ -155,8 +186,8 @@ class MFAReducer(BaseReducer):
         columns_out = list(self.get_feature_names_out())
         self.block_contributions_ = pd.DataFrame(
             {
-                block: 100 * (axes[:, [position[f] for f in features]] ** 2).sum(axis=1)
-                for block, features in blocks.items()
+                block: 100 * (axes[:, columns] ** 2).sum(axis=1)
+                for block, columns in blocks.items()
             },
             index=columns_out,
         ).T

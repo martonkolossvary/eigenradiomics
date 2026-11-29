@@ -21,7 +21,13 @@ pca = PCAReducer(n_components=0.95)
 Y = pca.fit_transform(X)
 
 print(Y.shape)  # output columns are named 'pca_0', 'pca_1', ...
+
+# Or let Horn's parallel analysis choose (give z-scored features)
+pca = PCAReducer(n_components="parallel", random_state=0).fit(X)
+pca.parallel_table_  # each eigenvalue against its 95% threshold
 ```
+
+For outlying patients, see [robust PCA](robust_pca.md).
 
 ---
 

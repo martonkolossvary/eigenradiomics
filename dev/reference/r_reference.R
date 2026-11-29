@@ -122,6 +122,7 @@ result <- list(
     cluster = as.character(packageVersion("cluster")),
     dynamicTreeCut = as.character(packageVersion("dynamicTreeCut")),
     jsonlite = as.character(packageVersion("jsonlite")),
+    rrcov = as.character(packageVersion("rrcov")),
     WGCNA = as.character(packageVersion("WGCNA")),
     input_md5 = md5,
     note = "Labels, medoids and clusterings are 1-based."
@@ -152,10 +153,34 @@ for (name in feature_sets) {
 # normalization, as scikit-learn rotates.
 fa <- factanal(read_matrix("features_a"), factors = 4, rotation = "none",
                control = list(nstart = 1, opt = list(factr = 1e3)))
+# stats::promax (m = 4), with a tight varimax stop rule (eps = 1e-12, not 1e-5).
+promax_tight <- function(x, m = 4) {
+  xx <- varimax(x, eps = 1e-12)
+  x <- xx$loadings
+  U <- lm.fit(x, x * abs(x)^(m - 1))$coefficients
+  U <- U %*% diag(sqrt(diag(solve(t(U) %*% U))))
+  list(loadings = x %*% U, rotmat = xx$rotmat %*% U)
+}
+pm <- promax_tight(loadings(fa))
+inverse <- solve(pm$rotmat)
 result$features$features_a$factanal <- list(
   factors = 4,
   uniquenesses = unname(fa$uniquenesses),
-  varimax_loadings = unname(unclass(varimax(loadings(fa), normalize = FALSE, eps = 1e-12)$loadings))
+  varimax_loadings = unname(unclass(varimax(loadings(fa), normalize = FALSE, eps = 1e-12)$loadings)),
+  promax_loadings = unname(unclass(pm$loadings)),
+  promax_correlations = unname(inverse %*% t(inverse))
+)
+
+# Spherical PCA (rrcov::PcaLocantore) of features_a: MAD scaling, 4 components,
+# and the stop rule delta = 1e-8 of RobustPCAReducer.
+sph <- rrcov::PcaLocantore(read_matrix("features_a"), k = 4, scale = TRUE, delta = 1e-8)
+result$features$features_a$pca_locantore <- list(
+  k = 4,
+  center = unname(sph@center),
+  scale = unname(sph@scale),
+  loadings = unname(unclass(sph@loadings)),
+  eigenvalues = unname(sph@eigenvalues),
+  scores = unname(sph@scores)
 )
 
 for (name in patient_sets) {

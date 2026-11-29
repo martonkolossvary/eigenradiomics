@@ -207,7 +207,8 @@ scores = pipe.fit_transform(X_train)   # X_train can have missing values
 | [`DensityPeakModuleReducer`](density_peaks.md) | Inductive | Feature modules from clustering by density peaks (CDP), with a decision graph and a silhouette search. |
 | [`TransitivityModuleReducer`](transitivity.md) | Inductive (experimental) | Feature modules from transitivity clustering (TC): exact cluster editing for small components, a local search for large ones. |
 | [`PCAReducer`](pca.md) | Inductive | Standard linear Principal Component Analysis with full reconstruction support. |
-| [`FactorAnalysisReducer`](factor_analysis.md) | Inductive | Maximum-likelihood factor analysis with varimax rotation and Horn's parallel analysis. |
+| [`RobustPCAReducer`](robust_pca.md) | Inductive | Spherical PCA (Locantore et al. 1999): a few outlying patients cannot turn the axes. |
+| [`FactorAnalysisReducer`](factor_analysis.md) | Inductive | Maximum-likelihood factor analysis with a varimax, quartimax or promax rotation and Horn's parallel analysis. |
 | [`ICAReducer`](ica.md) | Inductive | Independent components (FastICA) with an Icasso-type stability over bootstrap runs. |
 | [`PPCAReducer`](ppca.md) | Inductive | Probabilistic PCA fitted by EM on the observed values; scores and imputes rows with missing values. |
 | [`MFAReducer`](mfa.md) | Inductive | Multiple factor analysis: a PCA in which each block of features (family, filter, region) has equal weight. |

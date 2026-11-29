@@ -11,7 +11,7 @@ docstrings live on the per-area API pages linked in each row.
 | Preprocessing & selection | `RadiomicsPrepTransformer`, `RadiomicsFeatureRemover`, `FeatureScoreSelector`, `RedundantFeatureRemover`, `SizeAdjuster`, `CovariateAdjuster`, `ComBatHarmonizer` | [Preprocessing](preprocessing.md) |
 | Reproducibility QC | `compute_reproducibility`, `plot_reproducibility_histograms`, `write_reproducibility_excel` | [Reproducibility](reproducibility.md) |
 | Batch-effect QC | `compute_batch_effects`, `plot_batch_effects`, `write_batch_effects_excel` | [Batch Effects](batch_effects.md) |
-| Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `AffinityModuleReducer`, `DensityPeakModuleReducer`, `PCAReducer`, `SparsePCAReducer`, `FactorAnalysisReducer`, `ICAReducer`, `PPCAReducer`, `MFAReducer`, `make_groupwise_reducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
+| Dimensionality reduction | `BaseReducer`, `BaseModuleReducer`, `WGCNAReducer`, `HierarchicalModuleReducer`, `MedoidModuleReducer`, `AffinityModuleReducer`, `DensityPeakModuleReducer`, `PCAReducer`, `RobustPCAReducer`, `SparsePCAReducer`, `FactorAnalysisReducer`, `ICAReducer`, `PPCAReducer`, `MFAReducer`, `make_groupwise_reducer`, `ReductionArtifacts`, `PairedReductionResult` | [Reducers](reducers.md) |
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `module_palette`, `module_color_map`, `rename_modules` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability`, `spurious_correlation_level`, `compare_modules`, `compare_components`, `embedding_quality`, `check_new_samples` | [Clinical & Module-Trait](clinical.md) |
 | Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test`, `subtype_consensus` | [Patient Subtypes](subtypes.md) |
@@ -32,7 +32,8 @@ from eigenradiomics import (
     # pre-analysis QC
     compute_reproducibility, compute_batch_effects,
     # dimensionality reduction
-    WGCNAReducer, PCAReducer, SparsePCAReducer, FactorAnalysisReducer, ICAReducer, PPCAReducer,
+    WGCNAReducer, PCAReducer, RobustPCAReducer, SparsePCAReducer, FactorAnalysisReducer, ICAReducer,
+    PPCAReducer,
     MFAReducer, make_groupwise_reducer, ReductionArtifacts, PairedReductionResult,
     # visualization
     plot_clustered_heatmap, Strip, Bar, CorrPanel, plot_module_composition,

@@ -33,7 +33,7 @@ the first two components.
 | Parameter | Default | Guidance |
 |-----------|---------|----------|
 | `groups` | None | The block of each feature, by name. Every feature needs a block. None gives one block: a PCA of the z-scored features. |
-| `n_components` | `5` | At most the rank of the data. |
+| `n_components` | `5` | At most the rank of the data. `"parallel"` chooses it by Horn's parallel analysis of the weighted blocks (the block weights stay as fitted). |
 
 ---
 

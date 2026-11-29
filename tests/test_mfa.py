@@ -85,10 +85,21 @@ def test_the_number_of_components_stops_at_the_rank_and_constant_features_work()
     assert np.isfinite(mfa.transform(X)).all()
 
 
+def test_parallel_analysis_of_the_weighted_blocks() -> None:
+    X, groups = _two_blocks(seed=8)
+    mfa = MFAReducer(groups, n_components="parallel", random_state=0).fit(X)
+    assert mfa.n_components_ == 2  # one signal in each block
+    table = mfa.parallel_table_
+    assert table["kept"].sum() == 2
+    np.testing.assert_allclose(table["eigenvalue"][:2], mfa.eigenvalues_)
+    assert MFAReducer(groups, n_components=2).fit(X).parallel_table_ is None
+
+
 @pytest.mark.parametrize(
     ("params", "message"),
     [
         ({"n_components": 0}, "n_components"),
+        ({"n_components": "auto"}, "n_components"),
         ({"n_components": 2.5}, "n_components"),
         ({"groups": {"t0": "Texture"}}, "no block for 54 feature"),
     ],

@@ -33,6 +33,7 @@ from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
     UNASSIGNED_BRANCH,
+    family_colors,
     line_color,
     line_on,
     luminance,
@@ -76,7 +77,8 @@ class Strip:
         the Series name).
     colors : mapping, optional
         ``{category: colour}``. Otherwise IBSI family groups get
-        :data:`FAMILY_GROUP_COLORS`, up to 3 other categories get the same three
+        :data:`FAMILY_GROUP_COLORS` (an IBSI family, such as glcm, the colour of
+        its group), up to 3 other categories get the same three
         light colours, and more categories get further light colours that stay
         apart from the module colours (above 5, a warning says that colour alone
         no longer separates them). A feature without a category is white.
@@ -577,9 +579,9 @@ def _strip_colors(categories: Sequence[Any], explicit: Mapping[Any, Any] | None)
     """
     if explicit is not None:
         return {category: explicit.get(category, "lightgrey") for category in categories}
-    family = {name.lower(): color for name, color in FAMILY_GROUP_COLORS.items()}
-    if categories and all(str(category).lower() in family for category in categories):
-        return {category: family[str(category).lower()] for category in categories}
+    family = family_colors(categories)
+    if family is not None:
+        return family
     ordered = sorted(categories, key=_natural_key)
     return dict(zip(ordered, strip_palette(len(ordered)), strict=True))
 
@@ -592,10 +594,8 @@ def _strip_legend_order(
         return [c for c in explicit if c in color_map] + [
             c for c in color_map if c not in explicit
         ]
-    family = [name.lower() for name in FAMILY_GROUP_COLORS]
-    if all(str(category).lower() in family for category in color_map):
-        return sorted(color_map, key=lambda category: family.index(str(category).lower()))
-    return sorted(color_map, key=_natural_key)
+    family = family_colors(color_map)
+    return list(family) if family is not None else sorted(color_map, key=_natural_key)
 
 
 def _link_colors(
@@ -1342,6 +1342,11 @@ def plot_module_composition(
         raise ValueError("cluster_labels has no module to draw.")
     sizes = cats.value_counts()
     order = sorted(dict.fromkeys(cats), key=lambda category: -int(sizes[category]))
+    known = [category for category in order if category != "unknown"]
+    family = family_colors(known) if colors is None else None
+    if family is not None:  # family groups and families: the group colours, in group order
+        colors = {**family, "unknown": NOT_ASSIGNED_COLOR}
+        order = [*family, *(["unknown"] if "unknown" in sizes else [])]
     counts = pd.crosstab(labels, cats).reindex(index=modules, columns=order, fill_value=0)
     values = counts.div(counts.sum(axis=1), axis=0) if shares else counts
     palette = _assign_colors(order, colors, _CVD_SAFE)
@@ -2365,10 +2370,15 @@ def plot_reproducibility_synteny(
         "#1D4ED8",  # Navy Blue
         "#4338CA",  # Dark Indigo
     ]
-    group_colors = {
-        grp: FAMILY_COLORS_POOL[idx % len(FAMILY_COLORS_POOL)]
-        for idx, grp in enumerate(unique_groups)
-    }
+    family = family_colors(unique_groups)  # family groups and families: the group colours
+    group_colors = (
+        {grp: family[grp] for grp in unique_groups}
+        if family
+        else {
+            grp: FAMILY_COLORS_POOL[idx % len(FAMILY_COLORS_POOL)]
+            for idx, grp in enumerate(unique_groups)
+        }
+    )
 
     # If only 1 group exists (e.g. All Features), hide the family ribbon dynamically
     if len(unique_groups) <= 1:
@@ -2507,7 +2517,8 @@ def plot_reproducibility_synteny(
                         y_max - y_min,
                         color=group_colors[grp],
                         alpha=0.8,
-                        ec="none",
+                        ec="white",  # families of one group stay apart
+                        lw=0.5,
                         zorder=2,
                     )
                 )
@@ -2518,7 +2529,8 @@ def plot_reproducibility_synteny(
                         y_max - y_min,
                         color=group_colors[grp],
                         alpha=0.8,
-                        ec="none",
+                        ec="white",  # families of one group stay apart
+                        lw=0.5,
                         zorder=2,
                     )
                 )

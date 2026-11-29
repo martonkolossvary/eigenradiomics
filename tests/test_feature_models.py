@@ -814,12 +814,47 @@ def test_volcano_one_column_for_colour_and_marker():
     fig = plot_volcano(res, color_by="family_group", marker_by="family_group")
     texts = [text.get_text() for text in fig.legends[0].get_texts()]
     groups = ("Intensity", "Morphology", "Texture")
-    assert sorted(texts[:-2]) == list(groups)  # each group once, no headings
+    assert texts[:-2] == list(groups)  # each group once, in the group order, no headings
     assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
     handles = dict(zip(texts, fig.legends[0].legend_handles, strict=True))
-    assert handles["Texture"].get_markerfacecolor() == "#E69F00"  # the IBSI group colour
+    assert handles["Texture"].get_markerfacecolor() == "#8AFDE7"  # the family-group colour
     assert len({handles[group].get_marker() for group in groups}) == 3
     assert all(text.get_fontweight() != "bold" for text in fig.legends[0].get_texts())
+    plt.close(fig)
+
+
+def _faces_edges(points):
+    return points.get_facecolors(), points.get_edgecolors()
+
+
+def test_volcano_and_manhattan_colour_families_by_their_group():
+    from matplotlib.colors import to_hex
+
+    from eigenradiomics.feature_models import plot_rwas_manhattan
+
+    res = _volcano_result(n_tiers=1)
+    families = ["glcm", "histogram", "morphology", "glrlm", "intensity", "glszm", "ivh", "ngtdm"]
+    names = sorted(res.table["feature"])
+    families = families[: len(names)]  # the fitted features
+    res.table["family"] = res.table["feature"].map(dict(zip(names, families, strict=True)))
+    res.table.loc[res.table["family"] == "glrlm", ["p_value", "p_fdr"]] = [1e-5, 1e-4]
+    group = {"#fb9ef3", "#dbdd4f", "#8afde7"}
+    fig = plot_volcano(res, color_by="family", marker_by=None)
+    handles = fig.legends[0].legend_handles[:-2]  # the families, then the two FDR entries
+    assert {to_hex(h.get_markerfacecolor()) for h in handles} <= group
+    plt.close(fig)
+    fig = plot_rwas_manhattan(res, group_by="family")
+    points = fig.axes[0].collections[0]
+    filled = {to_hex(c) for c in points.get_facecolors()} - {"#b8b8b8"}
+    assert filled and filled <= group  # significant points: the group colours
+    faces, edgecolors = _faces_edges(points)
+    pairs = zip(faces, edgecolors, strict=True)
+    edges = {to_hex(face): to_hex(edge, keep_alpha=True) for face, edge in pairs}
+    assert edges["#b8b8b8"] == "#00000000"  # no outline on the grey points
+    assert {edges[colour] for colour in filled} == {"#1a1a1acc"}  # a dark outline
+    legend = next(ax.get_legend() for ax in fig.axes if ax.get_legend() is not None)
+    colours = {to_hex(h.get_facecolor()) for h in legend.legend_handles}
+    assert colours == group  # eight families, three colours
     plt.close(fig)
 
 

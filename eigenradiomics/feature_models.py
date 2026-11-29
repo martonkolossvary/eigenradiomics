@@ -1414,8 +1414,10 @@ def plot_volcano(
         Catalog column whose categories set the point markers (for example
         ``"family"``).
     palette : mapping, optional
-        The colour of each *color_by* category, in legend order. Default: the IBSI
-        group colours for ``family_group`` values, else a qualitative palette.
+        The colour of each *color_by* category, in legend order. Default: the
+        family-group colours (:data:`~eigenradiomics.plotting.FAMILY_GROUP_COLORS`)
+        for family groups and IBSI families (a family takes the colour of its
+        group), else a qualitative palette.
     category_labels : mapping, optional
         A legend label for a category value (for example ``{"glcm": "GLCM"}``).
         Its key order also sets the order of the marker categories. Default for
@@ -1561,7 +1563,7 @@ def _volcano_encodings(
 ) -> tuple[dict[str, Any], dict[str, str], Mapping[str, str]]:
     """The colour of each *color_by* category (of the significant rows), the marker of
     each *marker_by* category, and the legend labels of the marker categories."""
-    from eigenradiomics._plotting import IBSI_GROUP_COLORS
+    from eigenradiomics._colors import family_colors
     from eigenradiomics.catalog import IBSI_FAMILY_LABELS
     from eigenradiomics.plotting import _assign_colors
 
@@ -1571,8 +1573,8 @@ def _volcano_encodings(
         if has_color
         else []
     )
-    if palette is None and categories and set(categories) <= set(IBSI_GROUP_COLORS):
-        palette = IBSI_GROUP_COLORS
+    if palette is None and categories:
+        palette = family_colors(categories)  # family groups and families: the group colours
     if palette is not None:
         categories = _in_order(categories, palette)
     color_map = _assign_colors(categories, palette) if categories else {}
@@ -1884,8 +1886,10 @@ def plot_rwas_manhattan(
     matplotlib.figure.Figure
     """
     import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgba
     from matplotlib.patches import Patch
 
+    from eigenradiomics._colors import family_colors
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics.plotting import (
         _assign_colors,
@@ -1967,7 +1971,12 @@ def plot_rwas_manhattan(
         unique_groups = [g for g in unique_groups if g in present]
     else:
         unique_groups = sorted(df_ordered[group_by].dropna().unique())
-    group_colors = _assign_colors(unique_groups, None)
+    family = family_colors(unique_groups)  # family groups and families: the group colours
+    group_colors = (
+        {group: family[group] for group in unique_groups}
+        if family
+        else _assign_colors(unique_groups, None)
+    )
 
     # Color map for the points
     colors = []
@@ -2000,7 +2009,8 @@ def plot_rwas_manhattan(
         for index, strip in enumerate(strips):
             ordered_cats = strip.data.reindex(order_names)
             unique_cats = list(dict.fromkeys(ordered_cats.dropna()))
-            color_map = _assign_colors(unique_cats, strip.colors)
+            explicit = strip.colors if strip.colors is not None else family_colors(unique_cats)
+            color_map = _assign_colors(unique_cats, explicit)
             strip_color_maps.append(color_map)
             legend_blocks.append((strip.title or f"strip {index + 1}", color_map))
 
@@ -2057,10 +2067,13 @@ def plot_rwas_manhattan(
     ax_main.scatter(
         x_coords,
         y_coords,
-        c=colors,
+        c=[to_rgba(color, 0.8) for color in colors],
         s=18,
-        alpha=0.8,
-        edgecolors="none",
+        edgecolors=[  # a dark outline for the pale fills of the significant points
+            to_rgba(_POINT_EDGE, 0.8) if sig else (0.0, 0.0, 0.0, 0.0)
+            for sig in df_ordered["_sig"]
+        ],
+        linewidths=0.4,
         zorder=3,
     )
 

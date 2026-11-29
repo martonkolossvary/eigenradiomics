@@ -17,6 +17,8 @@ from eigenradiomics._colors import (
     _oklab,
     _rgb,
     _views,
+    family_color,
+    family_colors,
     line_color,
     line_on,
     luminance,
@@ -92,6 +94,19 @@ def test_strip_palette_starts_with_the_family_colours_and_stays_light() -> None:
     assert _distance(_views(colors[3:]), modules).min() >= 8
     with pytest.warns(UserWarning, match="6 categories"):
         strip_palette(6)
+
+
+def test_family_colours_are_the_three_group_colours() -> None:
+    groups = family_colors(["texture", "Shape", "Intensity"])
+    assert groups == {"Intensity": "#FB9EF3", "Shape": "#DBDD4F", "texture": "#8AFDE7"}
+    assert list(groups) == ["Intensity", "Shape", "texture"]  # the group order, any case
+    families = family_colors(["glszm", "morphology", "glcm", "histogram", "firstorder", "gldm"])
+    assert families is not None
+    assert list(families) == ["firstorder", "histogram", "morphology", "glcm", "glszm", "gldm"]
+    assert families["glcm"] == families["gldm"] == "#8AFDE7"  # a family takes its group colour
+    assert families["firstorder"] == "#FB9EF3"  # also the PyRadiomics names
+    assert family_colors(["glcm", "wavelet"]) is None and family_colors([]) is None
+    assert family_color("TEXTURE") == "#8AFDE7" and family_color("wavelet") is None
 
 
 def test_line_colours_show_on_white_and_on_dark_cells() -> None:

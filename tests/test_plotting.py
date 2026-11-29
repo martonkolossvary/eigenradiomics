@@ -470,6 +470,52 @@ def _composition_case():
     return labels, families
 
 
+def test_family_strips_composition_and_synteny_use_the_group_colours():
+    from matplotlib.patches import Rectangle
+
+    from eigenradiomics.plotting import plot_reproducibility_synteny
+
+    group = {"#fb9ef3", "#dbdd4f", "#8afde7"}
+    df, _, lab = _blocks()
+    families = pd.Series(["glcm", "histogram", "morphology"] * 10, index=df.index, name="Family")
+    fig = plot_clustered_heatmap(df, cluster_labels=lab, top=[families])
+    strip = _image_axes(fig, (1, 30))[0]
+    assert {to_hex(c) for c in np.asarray(strip.images[0].get_array()).reshape(-1, 4)} == group
+    assert _legend_entries(fig, "Family") == ["histogram", "morphology", "glcm"]  # group order
+    plt.close(fig)
+
+    labels, _ = _composition_case()
+    groups = ["Texture", "Shape", "Intensity", "Texture", None, "Intensity", "Texture"]
+    groups = pd.Series([*groups, "Shape", "Texture", "Texture"], index=labels.index, name="Group")
+    fig = plot_module_composition(labels, groups)
+    legend = fig.axes[0].get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == [
+        "Intensity",
+        "Shape",
+        "Texture",
+        "unknown",
+    ]
+    colours = [to_hex(h.get_facecolor()) for h in legend.legend_handles]
+    assert colours == ["#fb9ef3", "#dbdd4f", "#8afde7", "#dddddd"]
+    plt.close(fig)
+
+    features = [f"f{i}" for i in range(9)]
+    repro = pd.DataFrame({"feature": features, "icc": np.linspace(0.4, 0.95, 9)})
+    family = ["intensity"] * 3 + ["glcm"] * 3 + ["glrlm"] * 3
+    fig = plot_reproducibility_synteny(
+        repro, catalog=pd.DataFrame({"feature": features, "family": family})
+    )
+    ribbons = [
+        p
+        for ax in fig.axes
+        for p in ax.patches
+        if isinstance(p, Rectangle) and p.get_width() == 0.03
+    ]
+    assert ribbons and {to_hex(p.get_facecolor()) for p in ribbons} == {"#fb9ef3", "#8afde7"}
+    assert {to_hex(p.get_edgecolor()) for p in ribbons} == {"#ffffff"}  # families stay apart
+    plt.close(fig)
+
+
 def test_module_composition_draws_the_shares_largest_module_first():
     labels, families = _composition_case()
     fig = plot_module_composition(labels, families)

@@ -8,7 +8,7 @@ severity 1.0, in linear RGB.
 from __future__ import annotations
 
 import warnings
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -42,6 +42,8 @@ FAMILY_GROUP_COLORS: dict[str, str] = {
     "Texture": "#8AFDE7",
 }
 _FAMILY_TRIO = ("#FB9EF3", "#DBDD4F", "#8AFDE7")
+#: PyRadiomics family names and the IBSI family that they match.
+_PYRADIOMICS_FAMILIES = {"firstorder": "intensity", "shape2d": "morphology", "gldm": "ngldm"}
 
 NOT_ASSIGNED_COLOR = "#DDDDDD"  # the features in no module
 UNASSIGNED_BRANCH = "#B0B0B0"  # a tree branch of features in no module
@@ -87,6 +89,51 @@ _CVD = (  # deuteranopia, protanopia, tritanopia
         ]
     ),
 )
+
+
+@lru_cache(maxsize=1)
+def _family_lookup() -> dict[str, tuple[tuple[int, int], str]]:
+    """Return the order and the colour of each family-group or IBSI family name (lower case).
+
+    An IBSI family (catalog column ``family``, also the PyRadiomics names) takes
+    the colour of its family group, so that colour always shows the group.
+    """
+    from eigenradiomics.catalog import IBSI_FAMILY_GROUPS
+
+    groups = list(FAMILY_GROUP_COLORS)
+    lookup = {
+        name.lower(): ((rank, -1), color)
+        for rank, (name, color) in enumerate(FAMILY_GROUP_COLORS.items())
+    }
+    for group, families in IBSI_FAMILY_GROUPS.items():
+        for position, family in enumerate(families):
+            lookup.setdefault(
+                family, ((groups.index(group), position), FAMILY_GROUP_COLORS[group])
+            )
+    for alias, family in _PYRADIOMICS_FAMILIES.items():
+        lookup[alias] = lookup[family]
+    return lookup
+
+
+def family_color(name: Any) -> str | None:
+    """Return the colour of a family group or an IBSI family name (any case), or None."""
+    found = _family_lookup().get(str(name).lower())
+    return found[1] if found else None
+
+
+def family_colors(categories: Iterable[Any]) -> dict[Any, str] | None:
+    """Return the family-group colour of each category, or None when one is no family name.
+
+    The categories are family groups (Intensity, Morphology or Shape, Texture) or
+    IBSI families (glcm, histogram, ...); a family takes the colour of its group.
+    The result lists the groups in this order, and the families in IBSI order.
+    """
+    lookup = _family_lookup()
+    found = {category: lookup.get(str(category).lower()) for category in categories}
+    if not found or not all(found.values()):
+        return None
+    ordered = sorted(found, key=lambda category: (found[category], str(category)))
+    return {category: found[category][1] for category in ordered}  # type: ignore[index]
 
 
 def _to_linear(rgb: NDArray) -> NDArray:

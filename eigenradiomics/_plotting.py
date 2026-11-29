@@ -23,16 +23,6 @@ OKABE_ITO: list[str] = [
 CVD_MARKERS: list[str] = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
 
 
-#: Colours of the IBSI feature groups (catalog column ``family_group``). Each passes
-#: 3:1 against white, and the intensity and texture colours differ in lightness
-#: (4.8:1), so the groups stay apart in grey scale. Points get a dark outline.
-IBSI_GROUP_COLORS: dict[str, str] = {
-    "Intensity": "#00447C",  # dark blue
-    "Texture": "#E69F00",  # orange (Okabe-Ito)
-    "Morphology": "#009E73",  # bluish green (Okabe-Ito)
-}
-
-
 def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> None:
     """Apply the SciencePlots accessible style with a safe sans-serif fallback.
 

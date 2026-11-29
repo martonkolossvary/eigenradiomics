@@ -339,6 +339,14 @@ def test_mediation_plots(tmp_path):
         {"Set 1": result, "Set 2": result}, summary_group="all", path=tmp_path / "summary.png"
     )
     assert (tmp_path / "summary.png").exists() and len(fig.axes) == 4
+    result.table["family_group"] = result.table["feature"].map({"a": "Texture", "b": "Shape"})
+    fig = plot_mediation_summary({"Set 1": result}, summary_group="all")
+    handles = {
+        t.get_text(): h
+        for t, h in zip(fig.legends[0].get_texts(), fig.legends[0].legend_handles, strict=True)
+    }
+    assert handles["Texture"].get_markerfacecolor() == "#8AFDE7"  # the family-group colours
+    assert handles["Shape"].get_markerfacecolor() == "#DBDD4F"
     fig = plot_mediation_groups({"Set 1": result}, path=tmp_path / "groups.png")
     assert (tmp_path / "groups.png").exists()
     assert [t.get_text() for t in fig.axes[0].get_yticklabels()] == ["all", "a"]

@@ -29,7 +29,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from eigenradiomics._plotting import IBSI_GROUP_COLORS, apply_science_style
+from eigenradiomics._colors import family_color
+from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
 from eigenradiomics.mediation import MediationResult, describe_mediator_overlap
@@ -423,7 +424,7 @@ def plot_mediation_summary(
                 )
         for group, part in frame.groupby("group"):
             marker = _FEATURE_MARKERS.get(group, "o")
-            colour = IBSI_GROUP_COLORS.get(group, "#4D4D4D")
+            colour = family_color(group) or "#4D4D4D"
             clear = part["total_fdr"] < fdr_alpha
             ax.scatter(
                 part.loc[clear, "total"],
@@ -455,7 +456,7 @@ def plot_mediation_summary(
         log_p = -np.log10(frame["p"].clip(lower=1e-300))
         for group, part in frame.assign(log_p=log_p).groupby("group"):
             marker = _FEATURE_MARKERS.get(group, "o")
-            colour = IBSI_GROUP_COLORS.get(group, "#4D4D4D")
+            colour = family_color(group) or "#4D4D4D"
             hit = part["fdr"] < fdr_alpha
             ax.scatter(
                 part.loc[hit, "indirect"],
@@ -505,7 +506,7 @@ def plot_mediation_summary(
             [],
             marker=_FEATURE_MARKERS.get(g, "o"),
             linestyle="",
-            markerfacecolor=IBSI_GROUP_COLORS.get(g, "#4D4D4D"),
+            markerfacecolor=family_color(g) or "#4D4D4D",
             markeredgecolor=_EDGE,
             label=g,
         )

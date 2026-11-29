@@ -4,7 +4,7 @@ This page is generated automatically by `dev/generate_docs.py`.
 
 ## Test Coverage
 
-**Status:** ✅ Pass (99.44% Coverage)
+**Status:** ✅ Pass (99.48% Coverage)
 
 ## Static Type Checking (Mypy)
 
@@ -16,7 +16,7 @@ This page is generated automatically by `dev/generate_docs.py`.
 
 ## sklearn Estimator Checks
 
-**Status:** ✅ Pass (13/13 estimators passed)
+**Status:** ✅ Pass (18/18 estimators passed)
 
 | Estimator | Status | Detail |
 |:--|:--:|:--|
@@ -30,7 +30,12 @@ This page is generated automatically by `dev/generate_docs.py`.
 | DensityPeakModuleReducer | ✅ Pass | OK |
 | TransitivityModuleReducer | ✅ Pass | OK |
 | PCAReducer | ✅ Pass | OK |
+| FactorAnalysisReducer | ✅ Pass | OK |
+| ICAReducer | ✅ Pass | OK |
+| PPCAReducer | ✅ Pass | OK |
+| MFAReducer | ✅ Pass | OK |
 | SparsePCAReducer | ✅ Pass | OK |
+| SubtypeClusterer | ✅ Pass | OK |
 | SubtypeClusterer | ✅ Pass | OK |
 | SubtypeClusterer | ✅ Pass | OK |
 

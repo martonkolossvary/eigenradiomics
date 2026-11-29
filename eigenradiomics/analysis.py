@@ -513,3 +513,122 @@ def compute_group_enrichment(
         df["fdr_q_value"] = np.nan
 
     return df
+
+
+def compute_module_stability(
+    reducer: Any,
+    X: pd.DataFrame | NDArray,
+    *,
+    n_resamples: int = 100,
+    fraction: float = 0.8,
+    random_state: int | None = 42,
+    n_jobs: int | None = None,
+) -> dict[str, pd.DataFrame]:
+    """How stable the modules of a module reducer are over subsamples of the patients.
+
+    1. Fit a clone of *reducer* on all rows. Its modules are the reference.
+    2. Draw *fraction* of the rows without replacement, *n_resamples* times, and
+       fit a clone on each draw. Draws without replacement give no repeated rows,
+       which would add ties to the rank correlations.
+    3. For each reference module, take the Jaccard index with the best-matching
+       module of each draw (Hennig 2007). A module that a draw dissolves gets 0.
+
+    Hennig (2007) calls a mean Jaccard index of 0.75 or more stable, and one of
+    0.5 or less dissolved. Wiwie et al. (2015) found that the silhouette alone
+    can pick a poor number of modules when groups overlap, so check it here.
+
+    Parameters
+    ----------
+    reducer : BaseModuleReducer
+        A module reducer (fitted or not); only its parameters are used.
+    X : DataFrame or array of shape (n_samples, n_features)
+        The data of the fit.
+    n_resamples : int, default=100
+        The number of draws.
+    fraction : float, default=0.8
+        The share of the rows in each draw, in (0, 1).
+    random_state : int, optional, default=42
+        The seed of the draws (as in ``compute_reproducibility``).
+    n_jobs : int, optional
+        Parallel fits (threads).
+
+    Returns
+    -------
+    tables : dict of DataFrame
+        ``"modules"``: for each reference module, its size, the mean and the SD
+        of the Jaccard index, and the share of draws below 0.5 and above 0.75.
+        ``"features"``: for each module feature, its module and the share of
+        draws in which it stays with most of its module (its module in the draw
+        holds more than half of the reference members).
+    """
+    from joblib import Parallel, delayed
+    from sklearn.base import clone
+
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, (int, np.integer)):
+        raise ValueError(f"n_resamples must be a positive integer, got {n_resamples!r}.")
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be a positive integer, got {n_resamples!r}.")
+    if not isinstance(fraction, (int, float)) or not 0 < fraction < 1:
+        raise ValueError(f"fraction must be a number in (0, 1), got {fraction!r}.")
+    data = X if isinstance(X, pd.DataFrame) else pd.DataFrame(np.asarray(X))
+    n_rows = len(data)
+    size = int(round(fraction * n_rows))
+    if size < 3:
+        raise ValueError(
+            f"Each draw needs at least 3 rows; fraction * n_samples gives {size}. "
+            "Raise fraction or give more rows."
+        )
+    rng = np.random.default_rng(random_state)
+    draws = [np.sort(rng.choice(n_rows, size=size, replace=False)) for _ in range(n_resamples)]
+
+    def modules_of(rows: NDArray | None) -> dict[str, set[str]]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model = clone(reducer).fit(data if rows is None else data.iloc[rows])
+        assignments = model.get_module_assignments()
+        return {m: set(map(str, f)) for m, f in assignments.items() if m != "grey"}
+
+    reference = modules_of(None)
+    fits = Parallel(n_jobs=n_jobs, prefer="threads")(delayed(modules_of)(rows) for rows in draws)
+    jaccard: dict[str, list[float]] = {module: [] for module in reference}
+    together: dict[tuple[str, str], int] = {}
+    for draw in fits:
+        module_of = {feature: other for other, members in draw.items() for feature in members}
+        for module, members in reference.items():
+            jaccard[module].append(
+                max((len(members & m) / len(members | m) for m in draw.values()), default=0.0)
+            )
+            for feature in members:
+                home = draw.get(module_of.get(feature, ""), set())
+                stays = len(home & members) > len(members) / 2
+                together[module, feature] = together.get((module, feature), 0) + int(stays)
+    module_rows = []
+    for module, values in jaccard.items():
+        scores = np.asarray(values)
+        module_rows.append(
+            {
+                "module": module,
+                "size": len(reference[module]),
+                "mean_jaccard": float(scores.mean()),
+                "sd_jaccard": float(scores.std(ddof=1)) if scores.size > 1 else np.nan,
+                "share_below_0_5": float((scores < 0.5).mean()),
+                "share_above_0_75": float((scores > 0.75).mean()),
+            }
+        )
+    feature_rows = [
+        {"feature": feature, "module": module, "share_together": count / n_resamples}
+        for (module, feature), count in sorted(together.items())
+    ]
+    modules = pd.DataFrame(
+        module_rows,
+        columns=[
+            "module",
+            "size",
+            "mean_jaccard",
+            "sd_jaccard",
+            "share_below_0_5",
+            "share_above_0_75",
+        ],
+    )
+    features = pd.DataFrame(feature_rows, columns=["feature", "module", "share_together"])
+    return {"modules": modules, "features": features}

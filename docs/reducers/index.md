@@ -124,6 +124,8 @@ artifacts.similarity     # feature × feature DataFrame, or None
 | [`WGCNAReducer`](wgcna.md) | Inductive | Weighted Gene Co-expression Network Analysis with missingness & sign alignment. |
 | [`HierarchicalModuleReducer`](hierarchical.md) | Inductive | Feature modules from hierarchical clustering of a correlation similarity, with a representative feature for each module. |
 | [`MedoidModuleReducer`](medoid.md) | Inductive | Feature modules from partitioning around medoids (PAM), with a silhouette search for the number of modules. |
+| [`AffinityModuleReducer`](affinity.md) | Inductive | Feature modules from affinity propagation (AP), with a silhouette search for the preference. |
+| [`DensityPeakModuleReducer`](density_peaks.md) | Inductive | Feature modules from clustering by density peaks (CDP), with a decision graph and a silhouette search. |
 | [`PCAReducer`](pca.md) | Inductive | Standard linear Principal Component Analysis with full reconstruction support. |
 | [`SparsePCAReducer`](pca.md) | Inductive | Sparse PCA with $L_1$ penalty yielding sparse, interpretable loadings. |
 | [`UMAPReducer`](../user_guide/embeddings.md) | Inductive | Uniform Manifold Approximation and Projection for non-linear manifold learning. |

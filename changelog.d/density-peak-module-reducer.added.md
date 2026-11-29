@@ -1,0 +1,1 @@
+`DensityPeakModuleReducer`: feature modules from clustering by density peaks (Rodriguez and Laio 2014), with a Gaussian or a cutoff kernel, `dc="auto"` (2% of the distances), a silhouette search for the number of modules, and `plot_decision_graph()` (rho against delta, with the centres marked).

@@ -1,4 +1,6 @@
+from eigenradiomics.reducers._affinity import AffinityModuleReducer
 from eigenradiomics.reducers._base import BaseReducer
+from eigenradiomics.reducers._density_peaks import DensityPeakModuleReducer
 from eigenradiomics.reducers._embeddings import (
     IsomapReducer,
     LLEReducer,
@@ -21,6 +23,8 @@ __all__ = [
     "WGCNAReducer",
     "HierarchicalModuleReducer",
     "MedoidModuleReducer",
+    "AffinityModuleReducer",
+    "DensityPeakModuleReducer",
     "PCAReducer",
     "SparsePCAReducer",
     "TSNEReducer",

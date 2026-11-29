@@ -35,12 +35,16 @@ from eigenradiomics.reducers import (  # noqa: E402
     HierarchicalModuleReducer,
     MedoidModuleReducer,
 )
+from eigenradiomics.reducers._affinity import AffinityModuleReducer  # noqa: E402
+from eigenradiomics.reducers._density_peaks import DensityPeakModuleReducer  # noqa: E402
 from tests.module_cases import fit_quietly, module_data, partition  # noqa: E402
 
 REDUCERS: dict[str, Callable[..., BaseModuleReducer]] = {
     "hierarchical": lambda **kw: HierarchicalModuleReducer(**{"min_similarity": 0.5, **kw}),
     "hierarchical_dynamic": lambda **kw: HierarchicalModuleReducer(**{"cut": "dynamic", **kw}),
     "medoid": lambda **kw: MedoidModuleReducer(**{"n_modules": 3, **kw}),
+    "affinity": lambda **kw: AffinityModuleReducer(**{"random_state": 0, **kw}),
+    "density_peak": lambda **kw: DensityPeakModuleReducer(**{"n_modules": 3, **kw}),
 }
 
 

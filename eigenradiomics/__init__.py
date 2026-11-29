@@ -2,6 +2,7 @@ from eigenradiomics._version import __version__
 from eigenradiomics.analysis import (
     compute_group_enrichment,
     compute_module_membership,
+    compute_module_stability,
     effective_number_of_features,
     identify_hub_features,
 )
@@ -83,8 +84,10 @@ from eigenradiomics.preprocessing import (
     SizeAdjuster,
 )
 from eigenradiomics.reducers import (
+    AffinityModuleReducer,
     BaseModuleReducer,
     BaseReducer,
+    DensityPeakModuleReducer,
     HierarchicalModuleReducer,
     IsomapReducer,
     LLEReducer,
@@ -120,6 +123,8 @@ __all__ = [
     "WGCNAReducer",
     "HierarchicalModuleReducer",
     "MedoidModuleReducer",
+    "AffinityModuleReducer",
+    "DensityPeakModuleReducer",
     "PCAReducer",
     "SparsePCAReducer",
     "TSNEReducer",
@@ -190,6 +195,7 @@ __all__ = [
     "plot_exposure_curves",
     "LinearityResult",
     "compute_module_membership",
+    "compute_module_stability",
     "effective_number_of_features",
     "identify_hub_features",
     "compute_group_enrichment",

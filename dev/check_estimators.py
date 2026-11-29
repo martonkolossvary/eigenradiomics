@@ -7,6 +7,8 @@ from sklearn.utils.estimator_checks import check_estimator
 
 from eigenradiomics.preprocessing import RadiomicsFeatureRemover, RadiomicsPrepTransformer
 from eigenradiomics.reducers import (
+    AffinityModuleReducer,
+    DensityPeakModuleReducer,
     HierarchicalModuleReducer,
     MedoidModuleReducer,
     PCAReducer,
@@ -24,6 +26,8 @@ def run_estimator_checks() -> tuple[bool, list[tuple[str, bool, str]]]:
         HierarchicalModuleReducer(cut="n_modules", n_modules=2, min_module_size=1),
         HierarchicalModuleReducer(cut="dynamic", min_module_size=1),
         MedoidModuleReducer(n_modules=2, min_module_size=1),
+        AffinityModuleReducer(random_state=0, min_module_size=1),
+        DensityPeakModuleReducer(n_modules=2, min_module_size=1),
         PCAReducer(n_components=2),
         SparsePCAReducer(n_components=2, random_state=42),
     ]

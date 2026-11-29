@@ -269,3 +269,22 @@ scores = cross_val_score(
     cv=cv,
 )
 ```
+
+---
+
+## Module stability
+
+`compute_module_stability` refits a module reducer on subsamples of the patients
+and measures how well each module comes back: the Jaccard index with its best
+match in each draw (Hennig 2007). A mean of 0.75 or more is stable, and 0.5 or
+less means that the module dissolves. Wiwie et al. (2015) found that the
+silhouette alone can choose a poor number of modules when groups overlap, so
+check the modules of any method this way.
+
+```python
+from eigenradiomics import MedoidModuleReducer, compute_module_stability
+
+tables = compute_module_stability(MedoidModuleReducer(), X, n_resamples=100, fraction=0.8)
+tables["modules"]    # mean and SD of the Jaccard index, share below 0.5 and above 0.75
+tables["features"]   # share of draws in which each feature stays with most of its module
+```

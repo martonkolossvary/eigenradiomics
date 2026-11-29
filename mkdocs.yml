@@ -92,6 +92,8 @@ nav:
       - Reduce with WGCNA: reducers/wgcna.md
       - Reduce with hierarchical modules: reducers/hierarchical.md
       - Reduce with medoid modules (PAM): reducers/medoid.md
+      - Reduce with affinity propagation (AP): reducers/affinity.md
+      - Reduce with density peaks (CDP): reducers/density_peaks.md
       - Reduce with PCA &amp; Sparse PCA: reducers/pca.md
       - Non-linear embeddings: user_guide/embeddings.md
       - Visualize the clustered heatmap: user_guide/clustered_heatmap.md

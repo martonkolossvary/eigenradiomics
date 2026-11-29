@@ -1984,6 +1984,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#eigenradiomics._excel.write_workbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_workbook
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#eigenradiomics.feature_models.plot_volcano" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2404,6 +2415,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenradiomics._excel.write_workbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_workbook
+      
+    </span>
+  </a>
   
 </li>
       
@@ -4537,7 +4559,7 @@ diagnostics (<code>n</code>, <code>status</code>, ...), and catalog annotations.
 <a id="__codelineno-0-400" name="__codelineno-0-400"></a><span class="sd">        &quot;&quot;&quot;</span>
 <a id="__codelineno-0-401" name="__codelineno-0-401"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <a id="__codelineno-0-402" name="__codelineno-0-402"></a>
-<a id="__codelineno-0-403" name="__codelineno-0-403"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._excel</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_styled_workbook</span>
+<a id="__codelineno-0-403" name="__codelineno-0-403"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._excel</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_workbook</span>
 <a id="__codelineno-0-404" name="__codelineno-0-404"></a>
 <a id="__codelineno-0-405" name="__codelineno-0-405"></a>        <span class="n">table</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span>
 <a id="__codelineno-0-406" name="__codelineno-0-406"></a>        <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -4574,7 +4596,7 @@ diagnostics (<code>n</code>, <code>status</code>, ...), and catalog annotations.
 <a id="__codelineno-0-437" name="__codelineno-0-437"></a>            <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;associations&quot;</span><span class="p">,</span> <span class="s2">&quot;top_hits&quot;</span><span class="p">):</span>
 <a id="__codelineno-0-438" name="__codelineno-0-438"></a>                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;the extra sheet </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the name of a result sheet.&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-439" name="__codelineno-0-439"></a>            <span class="n">sheets</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span>
-<a id="__codelineno-0-440" name="__codelineno-0-440"></a>        <span class="n">write_styled_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_association_number_format</span><span class="p">)</span>
+<a id="__codelineno-0-440" name="__codelineno-0-440"></a>        <span class="n">write_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
               </details>
 
@@ -5736,7 +5758,7 @@ result sheet.</p>
 <a id="__codelineno-0-400" name="__codelineno-0-400"></a><span class="sd">    &quot;&quot;&quot;</span>
 <a id="__codelineno-0-401" name="__codelineno-0-401"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <a id="__codelineno-0-402" name="__codelineno-0-402"></a>
-<a id="__codelineno-0-403" name="__codelineno-0-403"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._excel</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_styled_workbook</span>
+<a id="__codelineno-0-403" name="__codelineno-0-403"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._excel</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_workbook</span>
 <a id="__codelineno-0-404" name="__codelineno-0-404"></a>
 <a id="__codelineno-0-405" name="__codelineno-0-405"></a>    <span class="n">table</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span>
 <a id="__codelineno-0-406" name="__codelineno-0-406"></a>    <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -5773,7 +5795,7 @@ result sheet.</p>
 <a id="__codelineno-0-437" name="__codelineno-0-437"></a>        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;associations&quot;</span><span class="p">,</span> <span class="s2">&quot;top_hits&quot;</span><span class="p">):</span>
 <a id="__codelineno-0-438" name="__codelineno-0-438"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;the extra sheet </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has the name of a result sheet.&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-439" name="__codelineno-0-439"></a>        <span class="n">sheets</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span>
-<a id="__codelineno-0-440" name="__codelineno-0-440"></a>    <span class="n">write_styled_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_association_number_format</span><span class="p">)</span>
+<a id="__codelineno-0-440" name="__codelineno-0-440"></a>    <span class="n">write_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -5940,6 +5962,124 @@ mode keeps only rows with the status <code>"ok"</code>.</p>
 
   </div>
 
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="eigenradiomics._excel.write_workbook" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">eigenradiomics._excel.write_workbook</span>
+
+
+</h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">write_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>Write tables to a styled Excel workbook, one sheet for each table.</p>
+<p>Each sheet gets a dark header row that stays in view, filters, thin borders
+and column widths that fit the content, as
+:meth:<code>~eigenradiomics.FeatureAssociationResult.to_excel</code> does. p-values (a
+column named <code>p</code>, starting with <code>p_</code>, or with <code>p_value</code> or <code>p_fdr</code>
+in its name) show 4 decimals, or scientific notation below 1e-4; counts (a
+column named <code>n</code> or starting with <code>n_</code>) show whole numbers; other
+numbers show 3 decimals. True and False stay TRUE and FALSE, and a missing
+value (NaN or <code>pd.NA</code>) gives an empty cell.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>sheets</code>
+            </td>
+            <td>
+                  <code>mapping of str to DataFrame</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The sheet name and the table of each sheet, in this order.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> or <span title="pathlib.Path">Path</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The <code>.xlsx</code> file.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>eigenradiomics/_excel.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-37">37</a></span>
+<span class="normal"><a href="#__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#__codelineno-0-39">39</a></span>
+<span class="normal"><a href="#__codelineno-0-40">40</a></span>
+<span class="normal"><a href="#__codelineno-0-41">41</a></span>
+<span class="normal"><a href="#__codelineno-0-42">42</a></span>
+<span class="normal"><a href="#__codelineno-0-43">43</a></span>
+<span class="normal"><a href="#__codelineno-0-44">44</a></span>
+<span class="normal"><a href="#__codelineno-0-45">45</a></span>
+<span class="normal"><a href="#__codelineno-0-46">46</a></span>
+<span class="normal"><a href="#__codelineno-0-47">47</a></span>
+<span class="normal"><a href="#__codelineno-0-48">48</a></span>
+<span class="normal"><a href="#__codelineno-0-49">49</a></span>
+<span class="normal"><a href="#__codelineno-0-50">50</a></span>
+<span class="normal"><a href="#__codelineno-0-51">51</a></span>
+<span class="normal"><a href="#__codelineno-0-52">52</a></span>
+<span class="normal"><a href="#__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#__codelineno-0-55">55</a></span>
+<span class="normal"><a href="#__codelineno-0-56">56</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-37" name="__codelineno-0-37"></a><span class="k">def</span><span class="w"> </span><span class="nf">write_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">],</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Write tables to a styled Excel workbook, one sheet for each table.</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39"></a>
+<a id="__codelineno-0-40" name="__codelineno-0-40"></a><span class="sd">    Each sheet gets a dark header row that stays in view, filters, thin borders</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41"></a><span class="sd">    and column widths that fit the content, as</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42"></a><span class="sd">    :meth:`~eigenradiomics.FeatureAssociationResult.to_excel` does. p-values (a</span>
+<a id="__codelineno-0-43" name="__codelineno-0-43"></a><span class="sd">    column named ``p``, starting with ``p_``, or with ``p_value`` or ``p_fdr``</span>
+<a id="__codelineno-0-44" name="__codelineno-0-44"></a><span class="sd">    in its name) show 4 decimals, or scientific notation below 1e-4; counts (a</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45"></a><span class="sd">    column named ``n`` or starting with ``n_``) show whole numbers; other</span>
+<a id="__codelineno-0-46" name="__codelineno-0-46"></a><span class="sd">    numbers show 3 decimals. True and False stay TRUE and FALSE, and a missing</span>
+<a id="__codelineno-0-47" name="__codelineno-0-47"></a><span class="sd">    value (NaN or ``pd.NA``) gives an empty cell.</span>
+<a id="__codelineno-0-48" name="__codelineno-0-48"></a>
+<a id="__codelineno-0-49" name="__codelineno-0-49"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-50" name="__codelineno-0-50"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-51" name="__codelineno-0-51"></a><span class="sd">    sheets : mapping of str to DataFrame</span>
+<a id="__codelineno-0-52" name="__codelineno-0-52"></a><span class="sd">        The sheet name and the table of each sheet, in this order.</span>
+<a id="__codelineno-0-53" name="__codelineno-0-53"></a><span class="sd">    path : str or Path</span>
+<a id="__codelineno-0-54" name="__codelineno-0-54"></a><span class="sd">        The ``.xlsx`` file.</span>
+<a id="__codelineno-0-55" name="__codelineno-0-55"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-56" name="__codelineno-0-56"></a>    <span class="n">write_styled_workbook</span><span class="p">(</span><span class="n">sheets</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">_number_format</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
     </div>
 
 </div>
@@ -6395,7 +6535,13 @@ variable (falling back to <code>dpi</code>).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>eigenradiomics/feature_models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1467">1467</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1461">1461</a></span>
+<span class="normal"><a href="#__codelineno-0-1462">1462</a></span>
+<span class="normal"><a href="#__codelineno-0-1463">1463</a></span>
+<span class="normal"><a href="#__codelineno-0-1464">1464</a></span>
+<span class="normal"><a href="#__codelineno-0-1465">1465</a></span>
+<span class="normal"><a href="#__codelineno-0-1466">1466</a></span>
+<span class="normal"><a href="#__codelineno-0-1467">1467</a></span>
 <span class="normal"><a href="#__codelineno-0-1468">1468</a></span>
 <span class="normal"><a href="#__codelineno-0-1469">1469</a></span>
 <span class="normal"><a href="#__codelineno-0-1470">1470</a></span>
@@ -6576,200 +6722,194 @@ variable (falling back to <code>dpi</code>).</p>
 <span class="normal"><a href="#__codelineno-0-1645">1645</a></span>
 <span class="normal"><a href="#__codelineno-0-1646">1646</a></span>
 <span class="normal"><a href="#__codelineno-0-1647">1647</a></span>
-<span class="normal"><a href="#__codelineno-0-1648">1648</a></span>
-<span class="normal"><a href="#__codelineno-0-1649">1649</a></span>
-<span class="normal"><a href="#__codelineno-0-1650">1650</a></span>
-<span class="normal"><a href="#__codelineno-0-1651">1651</a></span>
-<span class="normal"><a href="#__codelineno-0-1652">1652</a></span>
-<span class="normal"><a href="#__codelineno-0-1653">1653</a></span>
-<span class="normal"><a href="#__codelineno-0-1654">1654</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-1467" name="__codelineno-0-1467"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_volcano</span><span class="p">(</span>
-<a id="__codelineno-0-1468" name="__codelineno-0-1468"></a>    <span class="n">result</span><span class="p">:</span> <span class="n">FeatureAssociationResult</span><span class="p">,</span>
-<a id="__codelineno-0-1469" name="__codelineno-0-1469"></a>    <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-0-1470" name="__codelineno-0-1470"></a>    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1471" name="__codelineno-0-1471"></a>    <span class="n">color_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;family_group&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1472" name="__codelineno-0-1472"></a>    <span class="n">marker_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1473" name="__codelineno-0-1473"></a>    <span class="n">palette</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1474" name="__codelineno-0-1474"></a>    <span class="n">category_labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1475" name="__codelineno-0-1475"></a>    <span class="n">fdr_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
-<a id="__codelineno-0-1476" name="__codelineno-0-1476"></a>    <span class="n">threshold_lines</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-0-1477" name="__codelineno-0-1477"></a>    <span class="n">layout</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1478" name="__codelineno-0-1478"></a>    <span class="n">axis_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;panel&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1479" name="__codelineno-0-1479"></a>    <span class="n">outlier_strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;clip&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1480" name="__codelineno-0-1480"></a>    <span class="n">core_percentile</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">99.0</span><span class="p">,</span>
-<a id="__codelineno-0-1481" name="__codelineno-0-1481"></a>    <span class="n">x_label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1482" name="__codelineno-0-1482"></a>    <span class="n">fontsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
-<a id="__codelineno-0-1483" name="__codelineno-0-1483"></a>    <span class="n">square</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-1484" name="__codelineno-0-1484"></a>    <span class="n">figsize</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1485" name="__codelineno-0-1485"></a>    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1486" name="__codelineno-0-1486"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-1487" name="__codelineno-0-1487"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
-<a id="__codelineno-0-1488" name="__codelineno-0-1488"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-1489" name="__codelineno-0-1489"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-1490" name="__codelineno-0-1490"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<a id="__codelineno-0-1491" name="__codelineno-0-1491"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Volcano plot of the feature-association results, one panel per model tier.</span>
+<span class="normal"><a href="#__codelineno-0-1648">1648</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-1461" name="__codelineno-0-1461"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_volcano</span><span class="p">(</span>
+<a id="__codelineno-0-1462" name="__codelineno-0-1462"></a>    <span class="n">result</span><span class="p">:</span> <span class="n">FeatureAssociationResult</span><span class="p">,</span>
+<a id="__codelineno-0-1463" name="__codelineno-0-1463"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-1464" name="__codelineno-0-1464"></a>    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1465" name="__codelineno-0-1465"></a>    <span class="n">color_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;family_group&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-1466" name="__codelineno-0-1466"></a>    <span class="n">marker_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1467" name="__codelineno-0-1467"></a>    <span class="n">palette</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1468" name="__codelineno-0-1468"></a>    <span class="n">category_labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1469" name="__codelineno-0-1469"></a>    <span class="n">fdr_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+<a id="__codelineno-0-1470" name="__codelineno-0-1470"></a>    <span class="n">threshold_lines</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-0-1471" name="__codelineno-0-1471"></a>    <span class="n">layout</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-1472" name="__codelineno-0-1472"></a>    <span class="n">axis_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;panel&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-1473" name="__codelineno-0-1473"></a>    <span class="n">outlier_strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;clip&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-1474" name="__codelineno-0-1474"></a>    <span class="n">core_percentile</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">99.0</span><span class="p">,</span>
+<a id="__codelineno-0-1475" name="__codelineno-0-1475"></a>    <span class="n">x_label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1476" name="__codelineno-0-1476"></a>    <span class="n">fontsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<a id="__codelineno-0-1477" name="__codelineno-0-1477"></a>    <span class="n">square</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-1478" name="__codelineno-0-1478"></a>    <span class="n">figsize</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1479" name="__codelineno-0-1479"></a>    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1480" name="__codelineno-0-1480"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-1481" name="__codelineno-0-1481"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+<a id="__codelineno-0-1482" name="__codelineno-0-1482"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-1483" name="__codelineno-0-1483"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-1484" name="__codelineno-0-1484"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="__codelineno-0-1485" name="__codelineno-0-1485"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Volcano plot of the feature-association results, one panel per model tier.</span>
+<a id="__codelineno-0-1486" name="__codelineno-0-1486"></a>
+<a id="__codelineno-0-1487" name="__codelineno-0-1487"></a><span class="sd">    The panel grid is chosen from the number of tiers shown: 1 -&gt; 1x1, 2 -&gt; 1x2,</span>
+<a id="__codelineno-0-1488" name="__codelineno-0-1488"></a><span class="sd">    3 -&gt; 1x3, 4 -&gt; 2x2, and 5-9 -&gt; 3x3 (unused cells hidden). Pass an explicit</span>
+<a id="__codelineno-0-1489" name="__codelineno-0-1489"></a><span class="sd">    ``layout=(rows, cols)`` to override. A p-value of 0 (underflow) is plotted at</span>
+<a id="__codelineno-0-1490" name="__codelineno-0-1490"></a><span class="sd">    ``-log10`` of the smallest positive float (about 323.3), so no fitted row is lost.</span>
+<a id="__codelineno-0-1491" name="__codelineno-0-1491"></a><span class="sd">    Only rows with the status ``&quot;ok&quot;`` are plotted.</span>
 <a id="__codelineno-0-1492" name="__codelineno-0-1492"></a>
-<a id="__codelineno-0-1493" name="__codelineno-0-1493"></a><span class="sd">    The panel grid is chosen from the number of tiers shown: 1 -&gt; 1x1, 2 -&gt; 1x2,</span>
-<a id="__codelineno-0-1494" name="__codelineno-0-1494"></a><span class="sd">    3 -&gt; 1x3, 4 -&gt; 2x2, and 5-9 -&gt; 3x3 (unused cells hidden). Pass an explicit</span>
-<a id="__codelineno-0-1495" name="__codelineno-0-1495"></a><span class="sd">    ``layout=(rows, cols)`` to override. A p-value of 0 (underflow) is plotted at</span>
-<a id="__codelineno-0-1496" name="__codelineno-0-1496"></a><span class="sd">    ``-log10`` of the smallest positive float (about 323.3), so no fitted row is lost.</span>
-<a id="__codelineno-0-1497" name="__codelineno-0-1497"></a><span class="sd">    Only rows with the status ``&quot;ok&quot;`` are plotted.</span>
-<a id="__codelineno-0-1498" name="__codelineno-0-1498"></a>
-<a id="__codelineno-0-1499" name="__codelineno-0-1499"></a><span class="sd">    Significance does not depend on colour: FDR-significant points are filled</span>
-<a id="__codelineno-0-1500" name="__codelineno-0-1500"></a><span class="sd">    (with an outline in a deeper shade of their colour), the others are open grey</span>
-<a id="__codelineno-0-1501" name="__codelineno-0-1501"></a><span class="sd">    markers. Two lines carry direct labels: the FDR cut (dashed, the largest</span>
-<a id="__codelineno-0-1502" name="__codelineno-0-1502"></a><span class="sd">    p-value with FDR &lt; ``fdr_alpha``) and</span>
-<a id="__codelineno-0-1503" name="__codelineno-0-1503"></a><span class="sd">    the nominal p = ``fdr_alpha`` (dotted). ``threshold_lines=False`` leaves both out,</span>
-<a id="__codelineno-0-1504" name="__codelineno-0-1504"></a><span class="sd">    so only the fill shows significance. Without *color_by*, the significant points</span>
-<a id="__codelineno-0-1505" name="__codelineno-0-1505"></a><span class="sd">    have one highlight colour.</span>
+<a id="__codelineno-0-1493" name="__codelineno-0-1493"></a><span class="sd">    Significance does not depend on colour: FDR-significant points are filled</span>
+<a id="__codelineno-0-1494" name="__codelineno-0-1494"></a><span class="sd">    (with an outline in a deeper shade of their colour), the others are open grey</span>
+<a id="__codelineno-0-1495" name="__codelineno-0-1495"></a><span class="sd">    markers. Two lines carry direct labels: the FDR cut (dashed, the largest</span>
+<a id="__codelineno-0-1496" name="__codelineno-0-1496"></a><span class="sd">    p-value with FDR &lt; ``fdr_alpha``) and</span>
+<a id="__codelineno-0-1497" name="__codelineno-0-1497"></a><span class="sd">    the nominal p = ``fdr_alpha`` (dotted). ``threshold_lines=False`` leaves both out,</span>
+<a id="__codelineno-0-1498" name="__codelineno-0-1498"></a><span class="sd">    so only the fill shows significance. Without *color_by*, the significant points</span>
+<a id="__codelineno-0-1499" name="__codelineno-0-1499"></a><span class="sd">    have one highlight colour.</span>
+<a id="__codelineno-0-1500" name="__codelineno-0-1500"></a>
+<a id="__codelineno-0-1501" name="__codelineno-0-1501"></a><span class="sd">    When each *marker_by* category lies in one *color_by* category (for example</span>
+<a id="__codelineno-0-1502" name="__codelineno-0-1502"></a><span class="sd">    the IBSI families in their large groups), the legend lists the marker</span>
+<a id="__codelineno-0-1503" name="__codelineno-0-1503"></a><span class="sd">    categories under a heading for each colour category. When *marker_by* and</span>
+<a id="__codelineno-0-1504" name="__codelineno-0-1504"></a><span class="sd">    *color_by* are the same column, each category has one legend entry with its</span>
+<a id="__codelineno-0-1505" name="__codelineno-0-1505"></a><span class="sd">    colour and marker.</span>
 <a id="__codelineno-0-1506" name="__codelineno-0-1506"></a>
-<a id="__codelineno-0-1507" name="__codelineno-0-1507"></a><span class="sd">    When each *marker_by* category lies in one *color_by* category (for example</span>
-<a id="__codelineno-0-1508" name="__codelineno-0-1508"></a><span class="sd">    the IBSI families in their large groups), the legend lists the marker</span>
-<a id="__codelineno-0-1509" name="__codelineno-0-1509"></a><span class="sd">    categories under a heading for each colour category. When *marker_by* and</span>
-<a id="__codelineno-0-1510" name="__codelineno-0-1510"></a><span class="sd">    *color_by* are the same column, each category has one legend entry with its</span>
-<a id="__codelineno-0-1511" name="__codelineno-0-1511"></a><span class="sd">    colour and marker.</span>
-<a id="__codelineno-0-1512" name="__codelineno-0-1512"></a>
-<a id="__codelineno-0-1513" name="__codelineno-0-1513"></a><span class="sd">    Parameters</span>
-<a id="__codelineno-0-1514" name="__codelineno-0-1514"></a><span class="sd">    ----------</span>
-<a id="__codelineno-0-1515" name="__codelineno-0-1515"></a><span class="sd">    result : FeatureAssociationResult</span>
-<a id="__codelineno-0-1516" name="__codelineno-0-1516"></a><span class="sd">        Output of :func:`compute_feature_associations`.</span>
-<a id="__codelineno-0-1517" name="__codelineno-0-1517"></a><span class="sd">    tiers : sequence of str, optional</span>
-<a id="__codelineno-0-1518" name="__codelineno-0-1518"></a><span class="sd">        Which model tiers to show as panels (default: all, capped at 9).</span>
-<a id="__codelineno-0-1519" name="__codelineno-0-1519"></a><span class="sd">    color_by : str, optional</span>
-<a id="__codelineno-0-1520" name="__codelineno-0-1520"></a><span class="sd">        Catalog column whose categories colour the FDR-significant points</span>
-<a id="__codelineno-0-1521" name="__codelineno-0-1521"></a><span class="sd">        (default ``&quot;family_group&quot;``).</span>
-<a id="__codelineno-0-1522" name="__codelineno-0-1522"></a><span class="sd">    marker_by : str, optional</span>
-<a id="__codelineno-0-1523" name="__codelineno-0-1523"></a><span class="sd">        Catalog column whose categories set the point markers (for example</span>
-<a id="__codelineno-0-1524" name="__codelineno-0-1524"></a><span class="sd">        ``&quot;family&quot;``).</span>
-<a id="__codelineno-0-1525" name="__codelineno-0-1525"></a><span class="sd">    palette : mapping, optional</span>
-<a id="__codelineno-0-1526" name="__codelineno-0-1526"></a><span class="sd">        The colour of each *color_by* category, in legend order. Default: the</span>
-<a id="__codelineno-0-1527" name="__codelineno-0-1527"></a><span class="sd">        family-group colours (:data:`~eigenradiomics.plotting.FAMILY_GROUP_COLORS`)</span>
-<a id="__codelineno-0-1528" name="__codelineno-0-1528"></a><span class="sd">        for family groups and IBSI families (a family takes the colour of its</span>
-<a id="__codelineno-0-1529" name="__codelineno-0-1529"></a><span class="sd">        group), else a qualitative palette.</span>
-<a id="__codelineno-0-1530" name="__codelineno-0-1530"></a><span class="sd">    category_labels : mapping, optional</span>
-<a id="__codelineno-0-1531" name="__codelineno-0-1531"></a><span class="sd">        A legend label for a category value (for example ``{&quot;glcm&quot;: &quot;GLCM&quot;}``).</span>
-<a id="__codelineno-0-1532" name="__codelineno-0-1532"></a><span class="sd">        Its key order also sets the order of the marker categories. Default for</span>
-<a id="__codelineno-0-1533" name="__codelineno-0-1533"></a><span class="sd">        IBSI families: :data:`~eigenradiomics.catalog.IBSI_FAMILY_LABELS`.</span>
-<a id="__codelineno-0-1534" name="__codelineno-0-1534"></a><span class="sd">    fdr_alpha : float</span>
-<a id="__codelineno-0-1535" name="__codelineno-0-1535"></a><span class="sd">        FDR threshold for &quot;significant&quot; points.</span>
-<a id="__codelineno-0-1536" name="__codelineno-0-1536"></a><span class="sd">    threshold_lines : bool, default=True</span>
-<a id="__codelineno-0-1537" name="__codelineno-0-1537"></a><span class="sd">        Whether to draw the FDR cut and the nominal p = ``fdr_alpha`` line, with</span>
-<a id="__codelineno-0-1538" name="__codelineno-0-1538"></a><span class="sd">        their labels.</span>
-<a id="__codelineno-0-1539" name="__codelineno-0-1539"></a><span class="sd">    layout : &quot;auto&quot; or (rows, cols)</span>
-<a id="__codelineno-0-1540" name="__codelineno-0-1540"></a><span class="sd">        Panel grid.</span>
-<a id="__codelineno-0-1541" name="__codelineno-0-1541"></a><span class="sd">    axis_mode : {&quot;panel&quot;, &quot;shared&quot;}</span>
-<a id="__codelineno-0-1542" name="__codelineno-0-1542"></a><span class="sd">        Per-panel or shared axis limits.</span>
-<a id="__codelineno-0-1543" name="__codelineno-0-1543"></a><span class="sd">    outlier_strategy : {&quot;clip&quot;, &quot;include&quot;}</span>
-<a id="__codelineno-0-1544" name="__codelineno-0-1544"></a><span class="sd">        ``&quot;clip&quot;`` bounds the x-axis to ``core_percentile`` of \\|effect\\| (extreme</span>
-<a id="__codelineno-0-1545" name="__codelineno-0-1545"></a><span class="sd">        points pinned to the edge); ``&quot;include&quot;`` shows the full range.</span>
-<a id="__codelineno-0-1546" name="__codelineno-0-1546"></a><span class="sd">    core_percentile : float</span>
-<a id="__codelineno-0-1547" name="__codelineno-0-1547"></a><span class="sd">        Percentile of \\|x\\| used for the &quot;clip&quot; x-limit.</span>
-<a id="__codelineno-0-1548" name="__codelineno-0-1548"></a><span class="sd">    x_label : str, optional</span>
-<a id="__codelineno-0-1549" name="__codelineno-0-1549"></a><span class="sd">        The x-axis label (default: from the outcome type, for example &quot;coefficient&quot;).</span>
-<a id="__codelineno-0-1550" name="__codelineno-0-1550"></a><span class="sd">    fontsize : float</span>
-<a id="__codelineno-0-1551" name="__codelineno-0-1551"></a><span class="sd">        The base font size in points. Use 12 for a figure read at its printed size.</span>
-<a id="__codelineno-0-1552" name="__codelineno-0-1552"></a><span class="sd">    square : bool, default=False</span>
-<a id="__codelineno-0-1553" name="__codelineno-0-1553"></a><span class="sd">        Square plot areas. The legend then goes right of the panels when it fits</span>
-<a id="__codelineno-0-1554" name="__codelineno-0-1554"></a><span class="sd">        in the room that they leave free, and else below them. The default</span>
-<a id="__codelineno-0-1555" name="__codelineno-0-1555"></a><span class="sd">        figure is 2 inches wider, to give the legend that room.</span>
-<a id="__codelineno-0-1556" name="__codelineno-0-1556"></a><span class="sd">    figsize : tuple, optional</span>
-<a id="__codelineno-0-1557" name="__codelineno-0-1557"></a><span class="sd">        Figure size.</span>
-<a id="__codelineno-0-1558" name="__codelineno-0-1558"></a><span class="sd">    title : str, optional</span>
-<a id="__codelineno-0-1559" name="__codelineno-0-1559"></a><span class="sd">        Figure title.</span>
-<a id="__codelineno-0-1560" name="__codelineno-0-1560"></a><span class="sd">    path : str or Path, optional</span>
-<a id="__codelineno-0-1561" name="__codelineno-0-1561"></a><span class="sd">        Destination path.</span>
-<a id="__codelineno-0-1562" name="__codelineno-0-1562"></a><span class="sd">    dpi : int, default=300</span>
-<a id="__codelineno-0-1563" name="__codelineno-0-1563"></a><span class="sd">        The resolution in dots per inch (DPI) for saving the image.</span>
-<a id="__codelineno-0-1564" name="__codelineno-0-1564"></a><span class="sd">    save_pdf : bool, default=False</span>
-<a id="__codelineno-0-1565" name="__codelineno-0-1565"></a><span class="sd">        Whether to also save a PDF copy of the plot. Enabled globally by the</span>
-<a id="__codelineno-0-1566" name="__codelineno-0-1566"></a><span class="sd">        ``SAVE_PDF`` environment variable.</span>
-<a id="__codelineno-0-1567" name="__codelineno-0-1567"></a><span class="sd">    save_tiff : bool, default=False</span>
-<a id="__codelineno-0-1568" name="__codelineno-0-1568"></a><span class="sd">        Whether to also save a TIFF copy of the plot. Enabled globally by the</span>
-<a id="__codelineno-0-1569" name="__codelineno-0-1569"></a><span class="sd">        ``SAVE_TIFF`` environment variable. DPI is set by the ``TIFF_DPI`` environment</span>
-<a id="__codelineno-0-1570" name="__codelineno-0-1570"></a><span class="sd">        variable (falling back to ``dpi``).</span>
+<a id="__codelineno-0-1507" name="__codelineno-0-1507"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-1508" name="__codelineno-0-1508"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-1509" name="__codelineno-0-1509"></a><span class="sd">    result : FeatureAssociationResult</span>
+<a id="__codelineno-0-1510" name="__codelineno-0-1510"></a><span class="sd">        Output of :func:`compute_feature_associations`.</span>
+<a id="__codelineno-0-1511" name="__codelineno-0-1511"></a><span class="sd">    tiers : sequence of str, optional</span>
+<a id="__codelineno-0-1512" name="__codelineno-0-1512"></a><span class="sd">        Which model tiers to show as panels (default: all, capped at 9).</span>
+<a id="__codelineno-0-1513" name="__codelineno-0-1513"></a><span class="sd">    color_by : str, optional</span>
+<a id="__codelineno-0-1514" name="__codelineno-0-1514"></a><span class="sd">        Catalog column whose categories colour the FDR-significant points</span>
+<a id="__codelineno-0-1515" name="__codelineno-0-1515"></a><span class="sd">        (default ``&quot;family_group&quot;``).</span>
+<a id="__codelineno-0-1516" name="__codelineno-0-1516"></a><span class="sd">    marker_by : str, optional</span>
+<a id="__codelineno-0-1517" name="__codelineno-0-1517"></a><span class="sd">        Catalog column whose categories set the point markers (for example</span>
+<a id="__codelineno-0-1518" name="__codelineno-0-1518"></a><span class="sd">        ``&quot;family&quot;``).</span>
+<a id="__codelineno-0-1519" name="__codelineno-0-1519"></a><span class="sd">    palette : mapping, optional</span>
+<a id="__codelineno-0-1520" name="__codelineno-0-1520"></a><span class="sd">        The colour of each *color_by* category, in legend order. Default: the</span>
+<a id="__codelineno-0-1521" name="__codelineno-0-1521"></a><span class="sd">        family-group colours (:data:`~eigenradiomics.plotting.FAMILY_GROUP_COLORS`)</span>
+<a id="__codelineno-0-1522" name="__codelineno-0-1522"></a><span class="sd">        for family groups and IBSI families (a family takes the colour of its</span>
+<a id="__codelineno-0-1523" name="__codelineno-0-1523"></a><span class="sd">        group), else a qualitative palette.</span>
+<a id="__codelineno-0-1524" name="__codelineno-0-1524"></a><span class="sd">    category_labels : mapping, optional</span>
+<a id="__codelineno-0-1525" name="__codelineno-0-1525"></a><span class="sd">        A legend label for a category value (for example ``{&quot;glcm&quot;: &quot;GLCM&quot;}``).</span>
+<a id="__codelineno-0-1526" name="__codelineno-0-1526"></a><span class="sd">        Its key order also sets the order of the marker categories. Default for</span>
+<a id="__codelineno-0-1527" name="__codelineno-0-1527"></a><span class="sd">        IBSI families: :data:`~eigenradiomics.catalog.IBSI_FAMILY_LABELS`.</span>
+<a id="__codelineno-0-1528" name="__codelineno-0-1528"></a><span class="sd">    fdr_alpha : float</span>
+<a id="__codelineno-0-1529" name="__codelineno-0-1529"></a><span class="sd">        FDR threshold for &quot;significant&quot; points.</span>
+<a id="__codelineno-0-1530" name="__codelineno-0-1530"></a><span class="sd">    threshold_lines : bool, default=True</span>
+<a id="__codelineno-0-1531" name="__codelineno-0-1531"></a><span class="sd">        Whether to draw the FDR cut and the nominal p = ``fdr_alpha`` line, with</span>
+<a id="__codelineno-0-1532" name="__codelineno-0-1532"></a><span class="sd">        their labels.</span>
+<a id="__codelineno-0-1533" name="__codelineno-0-1533"></a><span class="sd">    layout : &quot;auto&quot; or (rows, cols)</span>
+<a id="__codelineno-0-1534" name="__codelineno-0-1534"></a><span class="sd">        Panel grid.</span>
+<a id="__codelineno-0-1535" name="__codelineno-0-1535"></a><span class="sd">    axis_mode : {&quot;panel&quot;, &quot;shared&quot;}</span>
+<a id="__codelineno-0-1536" name="__codelineno-0-1536"></a><span class="sd">        Per-panel or shared axis limits.</span>
+<a id="__codelineno-0-1537" name="__codelineno-0-1537"></a><span class="sd">    outlier_strategy : {&quot;clip&quot;, &quot;include&quot;}</span>
+<a id="__codelineno-0-1538" name="__codelineno-0-1538"></a><span class="sd">        ``&quot;clip&quot;`` bounds the x-axis to ``core_percentile`` of \\|effect\\| (extreme</span>
+<a id="__codelineno-0-1539" name="__codelineno-0-1539"></a><span class="sd">        points pinned to the edge); ``&quot;include&quot;`` shows the full range.</span>
+<a id="__codelineno-0-1540" name="__codelineno-0-1540"></a><span class="sd">    core_percentile : float</span>
+<a id="__codelineno-0-1541" name="__codelineno-0-1541"></a><span class="sd">        Percentile of \\|x\\| used for the &quot;clip&quot; x-limit.</span>
+<a id="__codelineno-0-1542" name="__codelineno-0-1542"></a><span class="sd">    x_label : str, optional</span>
+<a id="__codelineno-0-1543" name="__codelineno-0-1543"></a><span class="sd">        The x-axis label (default: from the outcome type, for example &quot;coefficient&quot;).</span>
+<a id="__codelineno-0-1544" name="__codelineno-0-1544"></a><span class="sd">    fontsize : float</span>
+<a id="__codelineno-0-1545" name="__codelineno-0-1545"></a><span class="sd">        The base font size in points. Use 12 for a figure read at its printed size.</span>
+<a id="__codelineno-0-1546" name="__codelineno-0-1546"></a><span class="sd">    square : bool, default=False</span>
+<a id="__codelineno-0-1547" name="__codelineno-0-1547"></a><span class="sd">        Square plot areas. The legend then goes right of the panels when it fits</span>
+<a id="__codelineno-0-1548" name="__codelineno-0-1548"></a><span class="sd">        in the room that they leave free, and else below them. The default</span>
+<a id="__codelineno-0-1549" name="__codelineno-0-1549"></a><span class="sd">        figure is 2 inches wider, to give the legend that room.</span>
+<a id="__codelineno-0-1550" name="__codelineno-0-1550"></a><span class="sd">    figsize : tuple, optional</span>
+<a id="__codelineno-0-1551" name="__codelineno-0-1551"></a><span class="sd">        Figure size.</span>
+<a id="__codelineno-0-1552" name="__codelineno-0-1552"></a><span class="sd">    title : str, optional</span>
+<a id="__codelineno-0-1553" name="__codelineno-0-1553"></a><span class="sd">        Figure title.</span>
+<a id="__codelineno-0-1554" name="__codelineno-0-1554"></a><span class="sd">    path : str or Path, optional</span>
+<a id="__codelineno-0-1555" name="__codelineno-0-1555"></a><span class="sd">        Destination path.</span>
+<a id="__codelineno-0-1556" name="__codelineno-0-1556"></a><span class="sd">    dpi : int, default=300</span>
+<a id="__codelineno-0-1557" name="__codelineno-0-1557"></a><span class="sd">        The resolution in dots per inch (DPI) for saving the image.</span>
+<a id="__codelineno-0-1558" name="__codelineno-0-1558"></a><span class="sd">    save_pdf : bool, default=False</span>
+<a id="__codelineno-0-1559" name="__codelineno-0-1559"></a><span class="sd">        Whether to also save a PDF copy of the plot. Enabled globally by the</span>
+<a id="__codelineno-0-1560" name="__codelineno-0-1560"></a><span class="sd">        ``SAVE_PDF`` environment variable.</span>
+<a id="__codelineno-0-1561" name="__codelineno-0-1561"></a><span class="sd">    save_tiff : bool, default=False</span>
+<a id="__codelineno-0-1562" name="__codelineno-0-1562"></a><span class="sd">        Whether to also save a TIFF copy of the plot. Enabled globally by the</span>
+<a id="__codelineno-0-1563" name="__codelineno-0-1563"></a><span class="sd">        ``SAVE_TIFF`` environment variable. DPI is set by the ``TIFF_DPI`` environment</span>
+<a id="__codelineno-0-1564" name="__codelineno-0-1564"></a><span class="sd">        variable (falling back to ``dpi``).</span>
+<a id="__codelineno-0-1565" name="__codelineno-0-1565"></a>
+<a id="__codelineno-0-1566" name="__codelineno-0-1566"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-1567" name="__codelineno-0-1567"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-1568" name="__codelineno-0-1568"></a><span class="sd">    matplotlib.figure.Figure</span>
+<a id="__codelineno-0-1569" name="__codelineno-0-1569"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-1570" name="__codelineno-0-1570"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <a id="__codelineno-0-1571" name="__codelineno-0-1571"></a>
-<a id="__codelineno-0-1572" name="__codelineno-0-1572"></a><span class="sd">    Returns</span>
-<a id="__codelineno-0-1573" name="__codelineno-0-1573"></a><span class="sd">    -------</span>
-<a id="__codelineno-0-1574" name="__codelineno-0-1574"></a><span class="sd">    matplotlib.figure.Figure</span>
-<a id="__codelineno-0-1575" name="__codelineno-0-1575"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-1576" name="__codelineno-0-1576"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<a id="__codelineno-0-1572" name="__codelineno-0-1572"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_science_style</span>
+<a id="__codelineno-0-1573" name="__codelineno-0-1573"></a>
+<a id="__codelineno-0-1574" name="__codelineno-0-1574"></a>    <span class="k">if</span> <span class="n">axis_mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;panel&quot;</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">):</span>
+<a id="__codelineno-0-1575" name="__codelineno-0-1575"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;axis_mode must be &#39;panel&#39; or &#39;shared&#39;, got </span><span class="si">{</span><span class="n">axis_mode</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-1576" name="__codelineno-0-1576"></a>    <span class="n">_check_outlier_strategy</span><span class="p">(</span><span class="n">outlier_strategy</span><span class="p">)</span>
 <a id="__codelineno-0-1577" name="__codelineno-0-1577"></a>
-<a id="__codelineno-0-1578" name="__codelineno-0-1578"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_science_style</span>
-<a id="__codelineno-0-1579" name="__codelineno-0-1579"></a>
-<a id="__codelineno-0-1580" name="__codelineno-0-1580"></a>    <span class="k">if</span> <span class="n">axis_mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;panel&quot;</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">):</span>
-<a id="__codelineno-0-1581" name="__codelineno-0-1581"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;axis_mode must be &#39;panel&#39; or &#39;shared&#39;, got </span><span class="si">{</span><span class="n">axis_mode</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-1582" name="__codelineno-0-1582"></a>    <span class="n">_check_outlier_strategy</span><span class="p">(</span><span class="n">outlier_strategy</span><span class="p">)</span>
-<a id="__codelineno-0-1583" name="__codelineno-0-1583"></a>
-<a id="__codelineno-0-1584" name="__codelineno-0-1584"></a>    <span class="n">panels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">)</span>
-<a id="__codelineno-0-1585" name="__codelineno-0-1585"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">9</span><span class="p">:</span>
-<a id="__codelineno-0-1586" name="__codelineno-0-1586"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;plot_volcano supports 1-9 panels, got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-1587" name="__codelineno-0-1587"></a>
-<a id="__codelineno-0-1588" name="__codelineno-0-1588"></a>    <span class="n">shown</span> <span class="o">=</span> <span class="n">_volcano_points</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">panels</span><span class="p">,</span> <span class="n">fdr_alpha</span><span class="p">)</span>
-<a id="__codelineno-0-1589" name="__codelineno-0-1589"></a>    <span class="n">color_map</span><span class="p">,</span> <span class="n">marker_map</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">_volcano_encodings</span><span class="p">(</span>
-<a id="__codelineno-0-1590" name="__codelineno-0-1590"></a>        <span class="n">shown</span><span class="p">,</span> <span class="n">color_by</span><span class="p">,</span> <span class="n">marker_by</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">category_labels</span>
-<a id="__codelineno-0-1591" name="__codelineno-0-1591"></a>    <span class="p">)</span>
+<a id="__codelineno-0-1578" name="__codelineno-0-1578"></a>    <span class="n">panels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">)</span>
+<a id="__codelineno-0-1579" name="__codelineno-0-1579"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">9</span><span class="p">:</span>
+<a id="__codelineno-0-1580" name="__codelineno-0-1580"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;plot_volcano supports 1-9 panels, got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-1581" name="__codelineno-0-1581"></a>
+<a id="__codelineno-0-1582" name="__codelineno-0-1582"></a>    <span class="n">shown</span> <span class="o">=</span> <span class="n">_volcano_points</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">panels</span><span class="p">,</span> <span class="n">fdr_alpha</span><span class="p">)</span>
+<a id="__codelineno-0-1583" name="__codelineno-0-1583"></a>    <span class="n">color_map</span><span class="p">,</span> <span class="n">marker_map</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">_volcano_encodings</span><span class="p">(</span>
+<a id="__codelineno-0-1584" name="__codelineno-0-1584"></a>        <span class="n">shown</span><span class="p">,</span> <span class="n">color_by</span><span class="p">,</span> <span class="n">marker_by</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">category_labels</span>
+<a id="__codelineno-0-1585" name="__codelineno-0-1585"></a>    <span class="p">)</span>
+<a id="__codelineno-0-1586" name="__codelineno-0-1586"></a>
+<a id="__codelineno-0-1587" name="__codelineno-0-1587"></a>    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">_resolve_layout</span><span class="p">(</span><span class="n">layout</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">))</span>
+<a id="__codelineno-0-1588" name="__codelineno-0-1588"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">base_size</span><span class="o">=</span><span class="n">fontsize</span><span class="p">)</span>
+<a id="__codelineno-0-1589" name="__codelineno-0-1589"></a>    <span class="n">default_size</span> <span class="o">=</span> <span class="p">(</span><span class="n">cols</span> <span class="o">*</span> <span class="mf">3.3</span> <span class="o">+</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">rows</span> <span class="o">*</span> <span class="mf">3.3</span><span class="p">)</span> <span class="k">if</span> <span class="n">square</span> <span class="k">else</span> <span class="p">(</span><span class="n">cols</span> <span class="o">*</span> <span class="mf">3.4</span><span class="p">,</span> <span class="n">rows</span> <span class="o">*</span> <span class="mf">3.3</span><span class="p">)</span>
+<a id="__codelineno-0-1590" name="__codelineno-0-1590"></a>    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="n">figsize</span> <span class="ow">or</span> <span class="n">default_size</span><span class="p">,</span> <span class="n">squeeze</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-0-1591" name="__codelineno-0-1591"></a>    <span class="n">flat</span> <span class="o">=</span> <span class="n">axes</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
 <a id="__codelineno-0-1592" name="__codelineno-0-1592"></a>
-<a id="__codelineno-0-1593" name="__codelineno-0-1593"></a>    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">_resolve_layout</span><span class="p">(</span><span class="n">layout</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">))</span>
-<a id="__codelineno-0-1594" name="__codelineno-0-1594"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">base_size</span><span class="o">=</span><span class="n">fontsize</span><span class="p">)</span>
-<a id="__codelineno-0-1595" name="__codelineno-0-1595"></a>    <span class="n">default_size</span> <span class="o">=</span> <span class="p">(</span><span class="n">cols</span> <span class="o">*</span> <span class="mf">3.3</span> <span class="o">+</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">rows</span> <span class="o">*</span> <span class="mf">3.3</span><span class="p">)</span> <span class="k">if</span> <span class="n">square</span> <span class="k">else</span> <span class="p">(</span><span class="n">cols</span> <span class="o">*</span> <span class="mf">3.4</span><span class="p">,</span> <span class="n">rows</span> <span class="o">*</span> <span class="mf">3.3</span><span class="p">)</span>
-<a id="__codelineno-0-1596" name="__codelineno-0-1596"></a>    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="n">figsize</span> <span class="ow">or</span> <span class="n">default_size</span><span class="p">,</span> <span class="n">squeeze</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-0-1597" name="__codelineno-0-1597"></a>    <span class="n">flat</span> <span class="o">=</span> <span class="n">axes</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-<a id="__codelineno-0-1598" name="__codelineno-0-1598"></a>
-<a id="__codelineno-0-1599" name="__codelineno-0-1599"></a>    <span class="n">shared_xlim</span> <span class="o">=</span> <span class="n">_symmetric_xlim</span><span class="p">(</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;_x&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">outlier_strategy</span><span class="p">,</span> <span class="n">core_percentile</span><span class="p">)</span>
-<a id="__codelineno-0-1600" name="__codelineno-0-1600"></a>    <span class="n">shared_ylim</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;_y&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">*</span> <span class="mf">1.08</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
-<a id="__codelineno-0-1601" name="__codelineno-0-1601"></a>    <span class="n">x_label</span> <span class="o">=</span> <span class="n">x_label</span> <span class="ow">or</span> <span class="n">_X_LABELS</span><span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">outcome_type</span><span class="p">]</span>
-<a id="__codelineno-0-1602" name="__codelineno-0-1602"></a>
-<a id="__codelineno-0-1603" name="__codelineno-0-1603"></a>    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">tier</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">panels</span><span class="p">):</span>
-<a id="__codelineno-0-1604" name="__codelineno-0-1604"></a>        <span class="n">ax</span> <span class="o">=</span> <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
-<a id="__codelineno-0-1605" name="__codelineno-0-1605"></a>        <span class="n">tier_data</span> <span class="o">=</span> <span class="n">shown</span><span class="p">[</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="n">tier</span><span class="p">)]</span>
-<a id="__codelineno-0-1606" name="__codelineno-0-1606"></a>        <span class="k">if</span> <span class="n">axis_mode</span> <span class="o">==</span> <span class="s2">&quot;shared&quot;</span><span class="p">:</span>
-<a id="__codelineno-0-1607" name="__codelineno-0-1607"></a>            <span class="n">xlim</span><span class="p">,</span> <span class="n">ylim</span> <span class="o">=</span> <span class="n">shared_xlim</span><span class="p">,</span> <span class="n">shared_ylim</span>
-<a id="__codelineno-0-1608" name="__codelineno-0-1608"></a>        <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-1609" name="__codelineno-0-1609"></a>            <span class="n">xlim</span> <span class="o">=</span> <span class="n">_symmetric_xlim</span><span class="p">(</span><span class="n">tier_data</span><span class="p">[</span><span class="s2">&quot;_x&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">outlier_strategy</span><span class="p">,</span> <span class="n">core_percentile</span><span class="p">)</span>
-<a id="__codelineno-0-1610" name="__codelineno-0-1610"></a>            <span class="n">ylim</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">tier_data</span><span class="p">[</span><span class="s2">&quot;_y&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">*</span> <span class="mf">1.08</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tier_data</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
-<a id="__codelineno-0-1611" name="__codelineno-0-1611"></a>        <span class="n">_draw_volcano_panel</span><span class="p">(</span>
-<a id="__codelineno-0-1612" name="__codelineno-0-1612"></a>            <span class="n">ax</span><span class="p">,</span>
-<a id="__codelineno-0-1613" name="__codelineno-0-1613"></a>            <span class="n">tier_data</span><span class="p">,</span>
-<a id="__codelineno-0-1614" name="__codelineno-0-1614"></a>            <span class="n">tier</span><span class="p">,</span>
-<a id="__codelineno-0-1615" name="__codelineno-0-1615"></a>            <span class="n">color_by</span><span class="p">,</span>
-<a id="__codelineno-0-1616" name="__codelineno-0-1616"></a>            <span class="n">marker_by</span><span class="p">,</span>
-<a id="__codelineno-0-1617" name="__codelineno-0-1617"></a>            <span class="n">color_map</span><span class="p">,</span>
-<a id="__codelineno-0-1618" name="__codelineno-0-1618"></a>            <span class="n">marker_map</span><span class="p">,</span>
-<a id="__codelineno-0-1619" name="__codelineno-0-1619"></a>            <span class="n">fdr_alpha</span><span class="p">,</span>
-<a id="__codelineno-0-1620" name="__codelineno-0-1620"></a>            <span class="n">xlim</span><span class="p">,</span>
-<a id="__codelineno-0-1621" name="__codelineno-0-1621"></a>            <span class="n">ylim</span><span class="p">,</span>
-<a id="__codelineno-0-1622" name="__codelineno-0-1622"></a>            <span class="n">x_label</span><span class="p">,</span>
-<a id="__codelineno-0-1623" name="__codelineno-0-1623"></a>            <span class="n">fontsize</span><span class="p">,</span>
-<a id="__codelineno-0-1624" name="__codelineno-0-1624"></a>            <span class="n">threshold_lines</span><span class="p">,</span>
-<a id="__codelineno-0-1625" name="__codelineno-0-1625"></a>        <span class="p">)</span>
-<a id="__codelineno-0-1626" name="__codelineno-0-1626"></a>        <span class="k">if</span> <span class="n">index</span> <span class="o">%</span> <span class="n">cols</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-<a id="__codelineno-0-1627" name="__codelineno-0-1627"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$(p-value)&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-1628" name="__codelineno-0-1628"></a>        <span class="k">if</span> <span class="n">square</span><span class="p">:</span>
-<a id="__codelineno-0-1629" name="__codelineno-0-1629"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">set_box_aspect</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-1630" name="__codelineno-0-1630"></a>    <span class="k">for</span> <span class="n">hidden</span> <span class="ow">in</span> <span class="n">flat</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span> <span class="p">:]:</span>
-<a id="__codelineno-0-1631" name="__codelineno-0-1631"></a>        <span class="n">hidden</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-0-1632" name="__codelineno-0-1632"></a>
-<a id="__codelineno-0-1633" name="__codelineno-0-1633"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">make_legend</span><span class="p">(</span><span class="o">**</span><span class="n">place</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<a id="__codelineno-0-1634" name="__codelineno-0-1634"></a>        <span class="k">return</span> <span class="n">_volcano_legend</span><span class="p">(</span>
-<a id="__codelineno-0-1635" name="__codelineno-0-1635"></a>            <span class="n">fig</span><span class="p">,</span>
-<a id="__codelineno-0-1636" name="__codelineno-0-1636"></a>            <span class="n">shown</span><span class="p">,</span>
-<a id="__codelineno-0-1637" name="__codelineno-0-1637"></a>            <span class="n">color_by</span><span class="p">,</span>
-<a id="__codelineno-0-1638" name="__codelineno-0-1638"></a>            <span class="n">marker_by</span><span class="p">,</span>
-<a id="__codelineno-0-1639" name="__codelineno-0-1639"></a>            <span class="n">color_map</span><span class="p">,</span>
-<a id="__codelineno-0-1640" name="__codelineno-0-1640"></a>            <span class="n">marker_map</span><span class="p">,</span>
-<a id="__codelineno-0-1641" name="__codelineno-0-1641"></a>            <span class="n">labels</span><span class="p">,</span>
-<a id="__codelineno-0-1642" name="__codelineno-0-1642"></a>            <span class="n">fdr_alpha</span><span class="p">,</span>
-<a id="__codelineno-0-1643" name="__codelineno-0-1643"></a>            <span class="n">fontsize</span><span class="p">,</span>
-<a id="__codelineno-0-1644" name="__codelineno-0-1644"></a>            <span class="o">**</span><span class="n">place</span><span class="p">,</span>
-<a id="__codelineno-0-1645" name="__codelineno-0-1645"></a>        <span class="p">)</span>
-<a id="__codelineno-0-1646" name="__codelineno-0-1646"></a>
-<a id="__codelineno-0-1647" name="__codelineno-0-1647"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
-<a id="__codelineno-0-1648" name="__codelineno-0-1648"></a>        <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-1649" name="__codelineno-0-1649"></a>    <span class="k">if</span> <span class="n">square</span><span class="p">:</span>
-<a id="__codelineno-0-1650" name="__codelineno-0-1650"></a>        <span class="n">_place_legend_beside</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">flat</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)]),</span> <span class="n">make_legend</span><span class="p">)</span>
-<a id="__codelineno-0-1651" name="__codelineno-0-1651"></a>    <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-1652" name="__codelineno-0-1652"></a>        <span class="n">_place_legend</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">make_legend</span><span class="p">())</span>
-<a id="__codelineno-0-1653" name="__codelineno-0-1653"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">)</span>
-<a id="__codelineno-0-1654" name="__codelineno-0-1654"></a>    <span class="k">return</span> <span class="n">fig</span>
+<a id="__codelineno-0-1593" name="__codelineno-0-1593"></a>    <span class="n">shared_xlim</span> <span class="o">=</span> <span class="n">_symmetric_xlim</span><span class="p">(</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;_x&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">outlier_strategy</span><span class="p">,</span> <span class="n">core_percentile</span><span class="p">)</span>
+<a id="__codelineno-0-1594" name="__codelineno-0-1594"></a>    <span class="n">shared_ylim</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;_y&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">*</span> <span class="mf">1.08</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
+<a id="__codelineno-0-1595" name="__codelineno-0-1595"></a>    <span class="n">x_label</span> <span class="o">=</span> <span class="n">x_label</span> <span class="ow">or</span> <span class="n">_X_LABELS</span><span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">outcome_type</span><span class="p">]</span>
+<a id="__codelineno-0-1596" name="__codelineno-0-1596"></a>
+<a id="__codelineno-0-1597" name="__codelineno-0-1597"></a>    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">tier</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">panels</span><span class="p">):</span>
+<a id="__codelineno-0-1598" name="__codelineno-0-1598"></a>        <span class="n">ax</span> <span class="o">=</span> <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+<a id="__codelineno-0-1599" name="__codelineno-0-1599"></a>        <span class="n">tier_data</span> <span class="o">=</span> <span class="n">shown</span><span class="p">[</span><span class="n">shown</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="n">tier</span><span class="p">)]</span>
+<a id="__codelineno-0-1600" name="__codelineno-0-1600"></a>        <span class="k">if</span> <span class="n">axis_mode</span> <span class="o">==</span> <span class="s2">&quot;shared&quot;</span><span class="p">:</span>
+<a id="__codelineno-0-1601" name="__codelineno-0-1601"></a>            <span class="n">xlim</span><span class="p">,</span> <span class="n">ylim</span> <span class="o">=</span> <span class="n">shared_xlim</span><span class="p">,</span> <span class="n">shared_ylim</span>
+<a id="__codelineno-0-1602" name="__codelineno-0-1602"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-1603" name="__codelineno-0-1603"></a>            <span class="n">xlim</span> <span class="o">=</span> <span class="n">_symmetric_xlim</span><span class="p">(</span><span class="n">tier_data</span><span class="p">[</span><span class="s2">&quot;_x&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">outlier_strategy</span><span class="p">,</span> <span class="n">core_percentile</span><span class="p">)</span>
+<a id="__codelineno-0-1604" name="__codelineno-0-1604"></a>            <span class="n">ylim</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">tier_data</span><span class="p">[</span><span class="s2">&quot;_y&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">*</span> <span class="mf">1.08</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tier_data</span><span class="p">)</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
+<a id="__codelineno-0-1605" name="__codelineno-0-1605"></a>        <span class="n">_draw_volcano_panel</span><span class="p">(</span>
+<a id="__codelineno-0-1606" name="__codelineno-0-1606"></a>            <span class="n">ax</span><span class="p">,</span>
+<a id="__codelineno-0-1607" name="__codelineno-0-1607"></a>            <span class="n">tier_data</span><span class="p">,</span>
+<a id="__codelineno-0-1608" name="__codelineno-0-1608"></a>            <span class="n">tier</span><span class="p">,</span>
+<a id="__codelineno-0-1609" name="__codelineno-0-1609"></a>            <span class="n">color_by</span><span class="p">,</span>
+<a id="__codelineno-0-1610" name="__codelineno-0-1610"></a>            <span class="n">marker_by</span><span class="p">,</span>
+<a id="__codelineno-0-1611" name="__codelineno-0-1611"></a>            <span class="n">color_map</span><span class="p">,</span>
+<a id="__codelineno-0-1612" name="__codelineno-0-1612"></a>            <span class="n">marker_map</span><span class="p">,</span>
+<a id="__codelineno-0-1613" name="__codelineno-0-1613"></a>            <span class="n">fdr_alpha</span><span class="p">,</span>
+<a id="__codelineno-0-1614" name="__codelineno-0-1614"></a>            <span class="n">xlim</span><span class="p">,</span>
+<a id="__codelineno-0-1615" name="__codelineno-0-1615"></a>            <span class="n">ylim</span><span class="p">,</span>
+<a id="__codelineno-0-1616" name="__codelineno-0-1616"></a>            <span class="n">x_label</span><span class="p">,</span>
+<a id="__codelineno-0-1617" name="__codelineno-0-1617"></a>            <span class="n">fontsize</span><span class="p">,</span>
+<a id="__codelineno-0-1618" name="__codelineno-0-1618"></a>            <span class="n">threshold_lines</span><span class="p">,</span>
+<a id="__codelineno-0-1619" name="__codelineno-0-1619"></a>        <span class="p">)</span>
+<a id="__codelineno-0-1620" name="__codelineno-0-1620"></a>        <span class="k">if</span> <span class="n">index</span> <span class="o">%</span> <span class="n">cols</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-0-1621" name="__codelineno-0-1621"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$(p-value)&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-1622" name="__codelineno-0-1622"></a>        <span class="k">if</span> <span class="n">square</span><span class="p">:</span>
+<a id="__codelineno-0-1623" name="__codelineno-0-1623"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">set_box_aspect</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-1624" name="__codelineno-0-1624"></a>    <span class="k">for</span> <span class="n">hidden</span> <span class="ow">in</span> <span class="n">flat</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)</span> <span class="p">:]:</span>
+<a id="__codelineno-0-1625" name="__codelineno-0-1625"></a>        <span class="n">hidden</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-0-1626" name="__codelineno-0-1626"></a>
+<a id="__codelineno-0-1627" name="__codelineno-0-1627"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">make_legend</span><span class="p">(</span><span class="o">**</span><span class="n">place</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="__codelineno-0-1628" name="__codelineno-0-1628"></a>        <span class="k">return</span> <span class="n">_volcano_legend</span><span class="p">(</span>
+<a id="__codelineno-0-1629" name="__codelineno-0-1629"></a>            <span class="n">fig</span><span class="p">,</span>
+<a id="__codelineno-0-1630" name="__codelineno-0-1630"></a>            <span class="n">shown</span><span class="p">,</span>
+<a id="__codelineno-0-1631" name="__codelineno-0-1631"></a>            <span class="n">color_by</span><span class="p">,</span>
+<a id="__codelineno-0-1632" name="__codelineno-0-1632"></a>            <span class="n">marker_by</span><span class="p">,</span>
+<a id="__codelineno-0-1633" name="__codelineno-0-1633"></a>            <span class="n">color_map</span><span class="p">,</span>
+<a id="__codelineno-0-1634" name="__codelineno-0-1634"></a>            <span class="n">marker_map</span><span class="p">,</span>
+<a id="__codelineno-0-1635" name="__codelineno-0-1635"></a>            <span class="n">labels</span><span class="p">,</span>
+<a id="__codelineno-0-1636" name="__codelineno-0-1636"></a>            <span class="n">fdr_alpha</span><span class="p">,</span>
+<a id="__codelineno-0-1637" name="__codelineno-0-1637"></a>            <span class="n">fontsize</span><span class="p">,</span>
+<a id="__codelineno-0-1638" name="__codelineno-0-1638"></a>            <span class="o">**</span><span class="n">place</span><span class="p">,</span>
+<a id="__codelineno-0-1639" name="__codelineno-0-1639"></a>        <span class="p">)</span>
+<a id="__codelineno-0-1640" name="__codelineno-0-1640"></a>
+<a id="__codelineno-0-1641" name="__codelineno-0-1641"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
+<a id="__codelineno-0-1642" name="__codelineno-0-1642"></a>        <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-1643" name="__codelineno-0-1643"></a>    <span class="k">if</span> <span class="n">square</span><span class="p">:</span>
+<a id="__codelineno-0-1644" name="__codelineno-0-1644"></a>        <span class="n">_place_legend_beside</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">flat</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">panels</span><span class="p">)]),</span> <span class="n">make_legend</span><span class="p">)</span>
+<a id="__codelineno-0-1645" name="__codelineno-0-1645"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-1646" name="__codelineno-0-1646"></a>        <span class="n">_place_legend</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">make_legend</span><span class="p">())</span>
+<a id="__codelineno-0-1647" name="__codelineno-0-1647"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">)</span>
+<a id="__codelineno-0-1648" name="__codelineno-0-1648"></a>    <span class="k">return</span> <span class="n">fig</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -7152,7 +7292,13 @@ sections, each under a bold heading.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>eigenradiomics/feature_models.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-2438">2438</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-2432">2432</a></span>
+<span class="normal"><a href="#__codelineno-0-2433">2433</a></span>
+<span class="normal"><a href="#__codelineno-0-2434">2434</a></span>
+<span class="normal"><a href="#__codelineno-0-2435">2435</a></span>
+<span class="normal"><a href="#__codelineno-0-2436">2436</a></span>
+<span class="normal"><a href="#__codelineno-0-2437">2437</a></span>
+<span class="normal"><a href="#__codelineno-0-2438">2438</a></span>
 <span class="normal"><a href="#__codelineno-0-2439">2439</a></span>
 <span class="normal"><a href="#__codelineno-0-2440">2440</a></span>
 <span class="normal"><a href="#__codelineno-0-2441">2441</a></span>
@@ -7345,212 +7491,206 @@ sections, each under a bold heading.</p>
 <span class="normal"><a href="#__codelineno-0-2628">2628</a></span>
 <span class="normal"><a href="#__codelineno-0-2629">2629</a></span>
 <span class="normal"><a href="#__codelineno-0-2630">2630</a></span>
-<span class="normal"><a href="#__codelineno-0-2631">2631</a></span>
-<span class="normal"><a href="#__codelineno-0-2632">2632</a></span>
-<span class="normal"><a href="#__codelineno-0-2633">2633</a></span>
-<span class="normal"><a href="#__codelineno-0-2634">2634</a></span>
-<span class="normal"><a href="#__codelineno-0-2635">2635</a></span>
-<span class="normal"><a href="#__codelineno-0-2636">2636</a></span>
-<span class="normal"><a href="#__codelineno-0-2637">2637</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-2438" name="__codelineno-0-2438"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_forest</span><span class="p">(</span>
-<a id="__codelineno-0-2439" name="__codelineno-0-2439"></a>    <span class="n">result</span><span class="p">:</span> <span class="n">FeatureAssociationResult</span><span class="p">,</span>
-<a id="__codelineno-0-2440" name="__codelineno-0-2440"></a>    <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-0-2441" name="__codelineno-0-2441"></a>    <span class="n">tier</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2442" name="__codelineno-0-2442"></a>    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2443" name="__codelineno-0-2443"></a>    <span class="n">features</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2444" name="__codelineno-0-2444"></a>    <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
-<a id="__codelineno-0-2445" name="__codelineno-0-2445"></a>    <span class="n">one_per</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2446" name="__codelineno-0-2446"></a>    <span class="n">label_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;feature&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2447" name="__codelineno-0-2447"></a>    <span class="n">group_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2448" name="__codelineno-0-2448"></a>    <span class="n">group_order</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2449" name="__codelineno-0-2449"></a>    <span class="n">fdr_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
-<a id="__codelineno-0-2450" name="__codelineno-0-2450"></a>    <span class="n">x_label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2451" name="__codelineno-0-2451"></a>    <span class="n">fontsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
-<a id="__codelineno-0-2452" name="__codelineno-0-2452"></a>    <span class="n">figsize</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2453" name="__codelineno-0-2453"></a>    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2454" name="__codelineno-0-2454"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-2455" name="__codelineno-0-2455"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
-<a id="__codelineno-0-2456" name="__codelineno-0-2456"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-2457" name="__codelineno-0-2457"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-2458" name="__codelineno-0-2458"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span><span class="p">:</span>
-<a id="__codelineno-0-2459" name="__codelineno-0-2459"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Draw the effect and 95% CI of selected features, one row each.</span>
-<a id="__codelineno-0-2460" name="__codelineno-0-2460"></a>
-<a id="__codelineno-0-2461" name="__codelineno-0-2461"></a><span class="sd">    Significance does not depend on colour: a row with an FDR below *fdr_alpha*</span>
-<a id="__codelineno-0-2462" name="__codelineno-0-2462"></a><span class="sd">    gets a filled marker, the others an open one. With several *tiers*, each row</span>
-<a id="__codelineno-0-2463" name="__codelineno-0-2463"></a><span class="sd">    shows one marker per tier, with its own shape, from top to bottom in tier order.</span>
-<a id="__codelineno-0-2464" name="__codelineno-0-2464"></a>
-<a id="__codelineno-0-2465" name="__codelineno-0-2465"></a><span class="sd">    Parameters</span>
-<a id="__codelineno-0-2466" name="__codelineno-0-2466"></a><span class="sd">    ----------</span>
-<a id="__codelineno-0-2467" name="__codelineno-0-2467"></a><span class="sd">    result : FeatureAssociationResult</span>
-<a id="__codelineno-0-2468" name="__codelineno-0-2468"></a><span class="sd">        The fitted models.</span>
-<a id="__codelineno-0-2469" name="__codelineno-0-2469"></a><span class="sd">    tier : str, optional</span>
-<a id="__codelineno-0-2470" name="__codelineno-0-2470"></a><span class="sd">        The model tier that chooses and orders the rows (default: the first).</span>
-<a id="__codelineno-0-2471" name="__codelineno-0-2471"></a><span class="sd">    tiers : sequence of str, optional</span>
-<a id="__codelineno-0-2472" name="__codelineno-0-2472"></a><span class="sd">        The model tiers drawn in each row (default: only *tier*).</span>
-<a id="__codelineno-0-2473" name="__codelineno-0-2473"></a><span class="sd">    features : sequence of str, optional</span>
-<a id="__codelineno-0-2474" name="__codelineno-0-2474"></a><span class="sd">        The features to show, in this order. Default: the *top* rows of *tier*</span>
-<a id="__codelineno-0-2475" name="__codelineno-0-2475"></a><span class="sd">        with the lowest p-values (status ``&quot;ok&quot;``).</span>
-<a id="__codelineno-0-2476" name="__codelineno-0-2476"></a><span class="sd">    top : int</span>
-<a id="__codelineno-0-2477" name="__codelineno-0-2477"></a><span class="sd">        The number of rows without *features*.</span>
-<a id="__codelineno-0-2478" name="__codelineno-0-2478"></a><span class="sd">    one_per : str, optional</span>
-<a id="__codelineno-0-2479" name="__codelineno-0-2479"></a><span class="sd">        Keep only the lowest-p feature of each value of this column, for example</span>
-<a id="__codelineno-0-2480" name="__codelineno-0-2480"></a><span class="sd">        ``&quot;feature_name&quot;`` for one row per base feature across its bin settings.</span>
-<a id="__codelineno-0-2481" name="__codelineno-0-2481"></a><span class="sd">    label_by : str or callable</span>
-<a id="__codelineno-0-2482" name="__codelineno-0-2482"></a><span class="sd">        The table column used as row label (for example ``&quot;feature_name&quot;``), or a</span>
-<a id="__codelineno-0-2483" name="__codelineno-0-2483"></a><span class="sd">        function that makes the label from a table row.</span>
-<a id="__codelineno-0-2484" name="__codelineno-0-2484"></a><span class="sd">    group_by : str, optional</span>
-<a id="__codelineno-0-2485" name="__codelineno-0-2485"></a><span class="sd">        A column (for example ``&quot;family_group&quot;``) that splits the rows into</span>
-<a id="__codelineno-0-2486" name="__codelineno-0-2486"></a><span class="sd">        sections, each under a bold heading.</span>
-<a id="__codelineno-0-2487" name="__codelineno-0-2487"></a><span class="sd">    group_order : sequence of str, optional</span>
-<a id="__codelineno-0-2488" name="__codelineno-0-2488"></a><span class="sd">        The order of the sections (default: by the lowest p-value in each).</span>
-<a id="__codelineno-0-2489" name="__codelineno-0-2489"></a><span class="sd">    fdr_alpha : float</span>
-<a id="__codelineno-0-2490" name="__codelineno-0-2490"></a><span class="sd">        The FDR threshold for a filled marker.</span>
-<a id="__codelineno-0-2491" name="__codelineno-0-2491"></a><span class="sd">    x_label : str, optional</span>
-<a id="__codelineno-0-2492" name="__codelineno-0-2492"></a><span class="sd">        The x-axis label (default ``&quot;effect (95% CI)&quot;``).</span>
-<a id="__codelineno-0-2493" name="__codelineno-0-2493"></a><span class="sd">    fontsize : float</span>
-<a id="__codelineno-0-2494" name="__codelineno-0-2494"></a><span class="sd">        The base font size in points. Use 12 for a figure read at its printed size.</span>
-<a id="__codelineno-0-2495" name="__codelineno-0-2495"></a><span class="sd">    figsize, title, path, dpi, save_pdf, save_tiff</span>
-<a id="__codelineno-0-2496" name="__codelineno-0-2496"></a><span class="sd">        Figure size, title and saving, as in :func:`plot_volcano`.</span>
-<a id="__codelineno-0-2497" name="__codelineno-0-2497"></a>
-<a id="__codelineno-0-2498" name="__codelineno-0-2498"></a><span class="sd">    Returns</span>
-<a id="__codelineno-0-2499" name="__codelineno-0-2499"></a><span class="sd">    -------</span>
-<a id="__codelineno-0-2500" name="__codelineno-0-2500"></a><span class="sd">    matplotlib.figure.Figure</span>
-<a id="__codelineno-0-2501" name="__codelineno-0-2501"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-2502" name="__codelineno-0-2502"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-<a id="__codelineno-0-2503" name="__codelineno-0-2503"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>
-<a id="__codelineno-0-2504" name="__codelineno-0-2504"></a>
-<a id="__codelineno-0-2505" name="__codelineno-0-2505"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_science_style</span>
-<a id="__codelineno-0-2506" name="__codelineno-0-2506"></a>
-<a id="__codelineno-0-2507" name="__codelineno-0-2507"></a>    <span class="n">tier</span> <span class="o">=</span> <span class="n">tier</span> <span class="k">if</span> <span class="n">tier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-<a id="__codelineno-0-2508" name="__codelineno-0-2508"></a>    <span class="n">shown_tiers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">tier</span><span class="p">]</span>
-<a id="__codelineno-0-2509" name="__codelineno-0-2509"></a>    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="n">tier</span><span class="p">,</span> <span class="o">*</span><span class="n">shown_tiers</span><span class="p">]:</span>
-<a id="__codelineno-0-2510" name="__codelineno-0-2510"></a>        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">:</span>
-<a id="__codelineno-0-2511" name="__codelineno-0-2511"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown tier </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; available: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2512" name="__codelineno-0-2512"></a>    <span class="n">fitted</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">table</span><span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;ok&quot;</span><span class="p">]</span>
-<a id="__codelineno-0-2513" name="__codelineno-0-2513"></a>    <span class="n">rows</span> <span class="o">=</span> <span class="n">fitted</span><span class="p">[</span><span class="n">fitted</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">tier</span><span class="p">]</span>
-<a id="__codelineno-0-2514" name="__codelineno-0-2514"></a>    <span class="k">if</span> <span class="n">features</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-0-2515" name="__codelineno-0-2515"></a>        <span class="n">chosen</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">features</span><span class="p">))</span>
-<a id="__codelineno-0-2516" name="__codelineno-0-2516"></a>        <span class="n">absent</span> <span class="o">=</span> <span class="n">chosen</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">chosen</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-<a id="__codelineno-0-2517" name="__codelineno-0-2517"></a>        <span class="k">if</span> <span class="n">absent</span><span class="p">:</span>
-<a id="__codelineno-0-2518" name="__codelineno-0-2518"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;no usable fit for feature(s): </span><span class="si">{</span><span class="n">absent</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2519" name="__codelineno-0-2519"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">chosen</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
-<a id="__codelineno-0-2520" name="__codelineno-0-2520"></a>    <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-2521" name="__codelineno-0-2521"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">&quot;p_value&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2522" name="__codelineno-0-2522"></a>        <span class="k">if</span> <span class="n">one_per</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-0-2523" name="__codelineno-0-2523"></a>            <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="n">one_per</span><span class="p">)</span>
-<a id="__codelineno-0-2524" name="__codelineno-0-2524"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
-<a id="__codelineno-0-2525" name="__codelineno-0-2525"></a>    <span class="k">if</span> <span class="n">rows</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
-<a id="__codelineno-0-2526" name="__codelineno-0-2526"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;no rows to draw.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2527" name="__codelineno-0-2527"></a>    <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-0-2528" name="__codelineno-0-2528"></a>        <span class="n">order</span> <span class="o">=</span> <span class="p">(</span>
-<a id="__codelineno-0-2529" name="__codelineno-0-2529"></a>            <span class="nb">list</span><span class="p">(</span><span class="n">group_order</span><span class="p">)</span> <span class="k">if</span> <span class="n">group_order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="n">group_by</span><span class="p">]))</span>
-<a id="__codelineno-0-2530" name="__codelineno-0-2530"></a>        <span class="p">)</span>
-<a id="__codelineno-0-2531" name="__codelineno-0-2531"></a>        <span class="n">rank</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">group</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">order</span><span class="p">)}</span>
-<a id="__codelineno-0-2532" name="__codelineno-0-2532"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_rank</span><span class="o">=</span><span class="n">rows</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">rank</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rank</span><span class="p">)))</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span>
-<a id="__codelineno-0-2533" name="__codelineno-0-2533"></a>            <span class="s2">&quot;_rank&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span>
-<a id="__codelineno-0-2534" name="__codelineno-0-2534"></a>        <span class="p">)</span>
-<a id="__codelineno-0-2535" name="__codelineno-0-2535"></a>
-<a id="__codelineno-0-2536" name="__codelineno-0-2536"></a>    <span class="n">labels</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">label_by</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">label_by</span><span class="p">)</span> <span class="k">else</span> <span class="n">rows</span><span class="p">[</span><span class="n">label_by</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
-<a id="__codelineno-0-2537" name="__codelineno-0-2537"></a>    <span class="n">positions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-2538" name="__codelineno-0-2538"></a>    <span class="n">tick_labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-2539" name="__codelineno-0-2539"></a>    <span class="n">headings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the positions that hold a section heading</span>
-<a id="__codelineno-0-2540" name="__codelineno-0-2540"></a>    <span class="n">feature_y</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-2541" name="__codelineno-0-2541"></a>    <span class="n">y</span> <span class="o">=</span> <span class="mf">0.0</span>
-<a id="__codelineno-0-2542" name="__codelineno-0-2542"></a>    <span class="n">previous</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
-<a id="__codelineno-0-2543" name="__codelineno-0-2543"></a>    <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">row</span><span class="p">),</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">iterrows</span><span class="p">(),</span> <span class="n">labels</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<a id="__codelineno-0-2544" name="__codelineno-0-2544"></a>        <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span> <span class="o">!=</span> <span class="n">previous</span><span class="p">:</span>
-<a id="__codelineno-0-2545" name="__codelineno-0-2545"></a>            <span class="k">if</span> <span class="n">positions</span><span class="p">:</span>
-<a id="__codelineno-0-2546" name="__codelineno-0-2546"></a>                <span class="n">y</span> <span class="o">-=</span> <span class="mf">0.4</span>
-<a id="__codelineno-0-2547" name="__codelineno-0-2547"></a>            <span class="n">positions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
-<a id="__codelineno-0-2548" name="__codelineno-0-2548"></a>            <span class="n">tick_labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]))</span>
-<a id="__codelineno-0-2549" name="__codelineno-0-2549"></a>            <span class="n">headings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-2550" name="__codelineno-0-2550"></a>            <span class="n">previous</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span>
-<a id="__codelineno-0-2551" name="__codelineno-0-2551"></a>            <span class="n">y</span> <span class="o">-=</span> <span class="mi">1</span>
-<a id="__codelineno-0-2552" name="__codelineno-0-2552"></a>        <span class="n">positions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
-<a id="__codelineno-0-2553" name="__codelineno-0-2553"></a>        <span class="n">tick_labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-<a id="__codelineno-0-2554" name="__codelineno-0-2554"></a>        <span class="n">feature_y</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
-<a id="__codelineno-0-2555" name="__codelineno-0-2555"></a>        <span class="n">y</span> <span class="o">-=</span> <span class="mi">1</span>
-<a id="__codelineno-0-2556" name="__codelineno-0-2556"></a>
-<a id="__codelineno-0-2557" name="__codelineno-0-2557"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">base_size</span><span class="o">=</span><span class="n">fontsize</span><span class="p">)</span>
-<a id="__codelineno-0-2558" name="__codelineno-0-2558"></a>    <span class="n">n_tiers</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">)</span>
-<a id="__codelineno-0-2559" name="__codelineno-0-2559"></a>    <span class="n">height</span> <span class="o">=</span> <span class="mf">0.28</span> <span class="o">*</span> <span class="n">fontsize</span> <span class="o">/</span> <span class="mi">10</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="p">(</span><span class="n">n_tiers</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="o">+</span> <span class="mf">1.6</span>
-<a id="__codelineno-0-2560" name="__codelineno-0-2560"></a>    <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="n">figsize</span> <span class="ow">or</span> <span class="p">(</span><span class="mf">7.0</span><span class="p">,</span> <span class="n">height</span><span class="p">))</span>
-<a id="__codelineno-0-2561" name="__codelineno-0-2561"></a>    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">y_row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">feature_y</span><span class="p">):</span>
-<a id="__codelineno-0-2562" name="__codelineno-0-2562"></a>        <span class="k">if</span> <span class="n">index</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-<a id="__codelineno-0-2563" name="__codelineno-0-2563"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">axhspan</span><span class="p">(</span><span class="n">y_row</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">y_row</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;#F0F0F0&quot;</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-0-2564" name="__codelineno-0-2564"></a>    <span class="n">offsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.27</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.27</span><span class="p">,</span> <span class="n">n_tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">n_tiers</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-2565" name="__codelineno-0-2565"></a>    <span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;s&quot;</span><span class="p">,</span> <span class="s2">&quot;^&quot;</span><span class="p">,</span> <span class="s2">&quot;D&quot;</span><span class="p">,</span> <span class="s2">&quot;v&quot;</span><span class="p">,</span> <span class="s2">&quot;P&quot;</span><span class="p">]</span>
-<a id="__codelineno-0-2566" name="__codelineno-0-2566"></a>    <span class="n">by_tier</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">fitted</span><span class="p">[</span><span class="n">fitted</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">shown_tiers</span><span class="p">}</span>
-<a id="__codelineno-0-2567" name="__codelineno-0-2567"></a>    <span class="n">size</span> <span class="o">=</span> <span class="mf">0.6</span> <span class="o">*</span> <span class="n">fontsize</span>
-<a id="__codelineno-0-2568" name="__codelineno-0-2568"></a>    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">):</span>
-<a id="__codelineno-0-2569" name="__codelineno-0-2569"></a>        <span class="n">part</span> <span class="o">=</span> <span class="n">by_tier</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">])</span>
-<a id="__codelineno-0-2570" name="__codelineno-0-2570"></a>        <span class="n">ys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">feature_y</span><span class="p">)</span> <span class="o">+</span> <span class="n">offsets</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
-<a id="__codelineno-0-2571" name="__codelineno-0-2571"></a>        <span class="n">usable</span> <span class="o">=</span> <span class="n">part</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<a id="__codelineno-0-2572" name="__codelineno-0-2572"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">hlines</span><span class="p">(</span>
-<a id="__codelineno-0-2573" name="__codelineno-0-2573"></a>            <span class="n">ys</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span>
-<a id="__codelineno-0-2574" name="__codelineno-0-2574"></a>            <span class="n">part</span><span class="p">[</span><span class="s2">&quot;ci_low&quot;</span><span class="p">][</span><span class="n">usable</span><span class="p">],</span>
-<a id="__codelineno-0-2575" name="__codelineno-0-2575"></a>            <span class="n">part</span><span class="p">[</span><span class="s2">&quot;ci_high&quot;</span><span class="p">][</span><span class="n">usable</span><span class="p">],</span>
-<a id="__codelineno-0-2576" name="__codelineno-0-2576"></a>            <span class="n">color</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2577" name="__codelineno-0-2577"></a>            <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-2578" name="__codelineno-0-2578"></a>            <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-2579" name="__codelineno-0-2579"></a>        <span class="p">)</span>
-<a id="__codelineno-0-2580" name="__codelineno-0-2580"></a>        <span class="n">significant</span> <span class="o">=</span> <span class="p">(</span><span class="n">part</span><span class="p">[</span><span class="s2">&quot;p_fdr&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">fdr_alpha</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">usable</span>
-<a id="__codelineno-0-2581" name="__codelineno-0-2581"></a>        <span class="k">for</span> <span class="n">flag</span><span class="p">,</span> <span class="n">face</span> <span class="ow">in</span> <span class="p">((</span><span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;black&quot;</span><span class="p">),</span> <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;white&quot;</span><span class="p">)):</span>
-<a id="__codelineno-0-2582" name="__codelineno-0-2582"></a>            <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">significant</span> <span class="o">==</span> <span class="n">flag</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">usable</span>
-<a id="__codelineno-0-2583" name="__codelineno-0-2583"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
-<a id="__codelineno-0-2584" name="__codelineno-0-2584"></a>                <span class="n">part</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="n">mask</span><span class="p">],</span>
-<a id="__codelineno-0-2585" name="__codelineno-0-2585"></a>                <span class="n">ys</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span>
-<a id="__codelineno-0-2586" name="__codelineno-0-2586"></a>                <span class="n">markers</span><span class="p">[</span><span class="n">j</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">markers</span><span class="p">)],</span>
-<a id="__codelineno-0-2587" name="__codelineno-0-2587"></a>                <span class="n">markersize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
-<a id="__codelineno-0-2588" name="__codelineno-0-2588"></a>                <span class="n">markerfacecolor</span><span class="o">=</span><span class="n">face</span><span class="p">,</span>
-<a id="__codelineno-0-2589" name="__codelineno-0-2589"></a>                <span class="n">markeredgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2590" name="__codelineno-0-2590"></a>                <span class="n">markeredgewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-2591" name="__codelineno-0-2591"></a>                <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2592" name="__codelineno-0-2592"></a>                <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-0-2593" name="__codelineno-0-2593"></a>            <span class="p">)</span>
-<a id="__codelineno-0-2594" name="__codelineno-0-2594"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.3&quot;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;--&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-2595" name="__codelineno-0-2595"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">tick_labels</span><span class="p">)</span>
-<a id="__codelineno-0-2596" name="__codelineno-0-2596"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;y&quot;</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-0-2597" name="__codelineno-0-2597"></a>    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">headings</span><span class="p">:</span>
-<a id="__codelineno-0-2598" name="__codelineno-0-2598"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">get_yticklabels</span><span class="p">()[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">set_fontweight</span><span class="p">(</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2599" name="__codelineno-0-2599"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.7</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.7</span><span class="p">)</span>
-<a id="__codelineno-0-2600" name="__codelineno-0-2600"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="n">x_label</span> <span class="ow">or</span> <span class="s2">&quot;effect (95% CI)&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2601" name="__codelineno-0-2601"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;y&quot;</span><span class="p">,</span> <span class="n">visible</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-0-2602" name="__codelineno-0-2602"></a>
-<a id="__codelineno-0-2603" name="__codelineno-0-2603"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">point</span><span class="p">(</span><span class="n">marker</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">face</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Line2D</span><span class="p">:</span>
-<a id="__codelineno-0-2604" name="__codelineno-0-2604"></a>        <span class="k">return</span> <span class="n">Line2D</span><span class="p">(</span>
-<a id="__codelineno-0-2605" name="__codelineno-0-2605"></a>            <span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-<a id="__codelineno-0-2606" name="__codelineno-0-2606"></a>            <span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-<a id="__codelineno-0-2607" name="__codelineno-0-2607"></a>            <span class="n">marker</span><span class="o">=</span><span class="n">marker</span><span class="p">,</span>
-<a id="__codelineno-0-2608" name="__codelineno-0-2608"></a>            <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2609" name="__codelineno-0-2609"></a>            <span class="n">markersize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
-<a id="__codelineno-0-2610" name="__codelineno-0-2610"></a>            <span class="n">markerfacecolor</span><span class="o">=</span><span class="n">face</span><span class="p">,</span>
-<a id="__codelineno-0-2611" name="__codelineno-0-2611"></a>            <span class="n">markeredgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2612" name="__codelineno-0-2612"></a>            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-<a id="__codelineno-0-2613" name="__codelineno-0-2613"></a>        <span class="p">)</span>
-<a id="__codelineno-0-2614" name="__codelineno-0-2614"></a>
-<a id="__codelineno-0-2615" name="__codelineno-0-2615"></a>    <span class="n">filled</span><span class="p">,</span> <span class="n">open_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;FDR &lt; </span><span class="si">{</span><span class="n">fdr_alpha</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;FDR ≥ </span><span class="si">{</span><span class="n">fdr_alpha</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">&quot;</span>
-<a id="__codelineno-0-2616" name="__codelineno-0-2616"></a>    <span class="k">if</span> <span class="n">n_tiers</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>  <span class="c1"># the shapes name the tiers; the legend title explains the fill</span>
-<a id="__codelineno-0-2617" name="__codelineno-0-2617"></a>        <span class="n">handles</span> <span class="o">=</span> <span class="p">[</span>
-<a id="__codelineno-0-2618" name="__codelineno-0-2618"></a>            <span class="n">point</span><span class="p">(</span><span class="n">markers</span><span class="p">[</span><span class="n">j</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">markers</span><span class="p">)],</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">)</span>
-<a id="__codelineno-0-2619" name="__codelineno-0-2619"></a>        <span class="p">]</span>
-<a id="__codelineno-0-2620" name="__codelineno-0-2620"></a>        <span class="n">legend_title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Filled marker: </span><span class="si">{</span><span class="n">filled</span><span class="si">}</span><span class="s2">. Open marker: </span><span class="si">{</span><span class="n">open_</span><span class="si">}</span><span class="s2">.&quot;</span>
-<a id="__codelineno-0-2621" name="__codelineno-0-2621"></a>    <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-2622" name="__codelineno-0-2622"></a>        <span class="n">handles</span> <span class="o">=</span> <span class="p">[</span><span class="n">point</span><span class="p">(</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">filled</span><span class="p">),</span> <span class="n">point</span><span class="p">(</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">open_</span><span class="p">)]</span>
-<a id="__codelineno-0-2623" name="__codelineno-0-2623"></a>        <span class="n">legend_title</span> <span class="o">=</span> <span class="kc">None</span>
-<a id="__codelineno-0-2624" name="__codelineno-0-2624"></a>    <span class="n">legend</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
-<a id="__codelineno-0-2625" name="__codelineno-0-2625"></a>        <span class="n">handles</span><span class="o">=</span><span class="n">handles</span><span class="p">,</span>
-<a id="__codelineno-0-2626" name="__codelineno-0-2626"></a>        <span class="n">loc</span><span class="o">=</span><span class="s2">&quot;lower center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-2627" name="__codelineno-0-2627"></a>        <span class="n">ncol</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">handles</span><span class="p">),</span> <span class="mi">3</span><span class="p">),</span>
-<a id="__codelineno-0-2628" name="__codelineno-0-2628"></a>        <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-2629" name="__codelineno-0-2629"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-2630" name="__codelineno-0-2630"></a>        <span class="n">title</span><span class="o">=</span><span class="n">legend_title</span><span class="p">,</span>
-<a id="__codelineno-0-2631" name="__codelineno-0-2631"></a>        <span class="n">title_fontsize</span><span class="o">=</span><span class="n">fontsize</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-2632" name="__codelineno-0-2632"></a>    <span class="p">)</span>
-<a id="__codelineno-0-2633" name="__codelineno-0-2633"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
-<a id="__codelineno-0-2634" name="__codelineno-0-2634"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2635" name="__codelineno-0-2635"></a>    <span class="n">_place_legend</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">legend</span><span class="p">)</span>
-<a id="__codelineno-0-2636" name="__codelineno-0-2636"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">)</span>
-<a id="__codelineno-0-2637" name="__codelineno-0-2637"></a>    <span class="k">return</span> <span class="n">fig</span>
+<span class="normal"><a href="#__codelineno-0-2631">2631</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-2432" name="__codelineno-0-2432"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_forest</span><span class="p">(</span>
+<a id="__codelineno-0-2433" name="__codelineno-0-2433"></a>    <span class="n">result</span><span class="p">:</span> <span class="n">FeatureAssociationResult</span><span class="p">,</span>
+<a id="__codelineno-0-2434" name="__codelineno-0-2434"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-2435" name="__codelineno-0-2435"></a>    <span class="n">tier</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2436" name="__codelineno-0-2436"></a>    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2437" name="__codelineno-0-2437"></a>    <span class="n">features</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2438" name="__codelineno-0-2438"></a>    <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
+<a id="__codelineno-0-2439" name="__codelineno-0-2439"></a>    <span class="n">one_per</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2440" name="__codelineno-0-2440"></a>    <span class="n">label_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;feature&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2441" name="__codelineno-0-2441"></a>    <span class="n">group_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2442" name="__codelineno-0-2442"></a>    <span class="n">group_order</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2443" name="__codelineno-0-2443"></a>    <span class="n">fdr_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+<a id="__codelineno-0-2444" name="__codelineno-0-2444"></a>    <span class="n">x_label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2445" name="__codelineno-0-2445"></a>    <span class="n">fontsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+<a id="__codelineno-0-2446" name="__codelineno-0-2446"></a>    <span class="n">figsize</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2447" name="__codelineno-0-2447"></a>    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2448" name="__codelineno-0-2448"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-2449" name="__codelineno-0-2449"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+<a id="__codelineno-0-2450" name="__codelineno-0-2450"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-2451" name="__codelineno-0-2451"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-2452" name="__codelineno-0-2452"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span><span class="p">:</span>
+<a id="__codelineno-0-2453" name="__codelineno-0-2453"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Draw the effect and 95% CI of selected features, one row each.</span>
+<a id="__codelineno-0-2454" name="__codelineno-0-2454"></a>
+<a id="__codelineno-0-2455" name="__codelineno-0-2455"></a><span class="sd">    Significance does not depend on colour: a row with an FDR below *fdr_alpha*</span>
+<a id="__codelineno-0-2456" name="__codelineno-0-2456"></a><span class="sd">    gets a filled marker, the others an open one. With several *tiers*, each row</span>
+<a id="__codelineno-0-2457" name="__codelineno-0-2457"></a><span class="sd">    shows one marker per tier, with its own shape, from top to bottom in tier order.</span>
+<a id="__codelineno-0-2458" name="__codelineno-0-2458"></a>
+<a id="__codelineno-0-2459" name="__codelineno-0-2459"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-2460" name="__codelineno-0-2460"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-2461" name="__codelineno-0-2461"></a><span class="sd">    result : FeatureAssociationResult</span>
+<a id="__codelineno-0-2462" name="__codelineno-0-2462"></a><span class="sd">        The fitted models.</span>
+<a id="__codelineno-0-2463" name="__codelineno-0-2463"></a><span class="sd">    tier : str, optional</span>
+<a id="__codelineno-0-2464" name="__codelineno-0-2464"></a><span class="sd">        The model tier that chooses and orders the rows (default: the first).</span>
+<a id="__codelineno-0-2465" name="__codelineno-0-2465"></a><span class="sd">    tiers : sequence of str, optional</span>
+<a id="__codelineno-0-2466" name="__codelineno-0-2466"></a><span class="sd">        The model tiers drawn in each row (default: only *tier*).</span>
+<a id="__codelineno-0-2467" name="__codelineno-0-2467"></a><span class="sd">    features : sequence of str, optional</span>
+<a id="__codelineno-0-2468" name="__codelineno-0-2468"></a><span class="sd">        The features to show, in this order. Default: the *top* rows of *tier*</span>
+<a id="__codelineno-0-2469" name="__codelineno-0-2469"></a><span class="sd">        with the lowest p-values (status ``&quot;ok&quot;``).</span>
+<a id="__codelineno-0-2470" name="__codelineno-0-2470"></a><span class="sd">    top : int</span>
+<a id="__codelineno-0-2471" name="__codelineno-0-2471"></a><span class="sd">        The number of rows without *features*.</span>
+<a id="__codelineno-0-2472" name="__codelineno-0-2472"></a><span class="sd">    one_per : str, optional</span>
+<a id="__codelineno-0-2473" name="__codelineno-0-2473"></a><span class="sd">        Keep only the lowest-p feature of each value of this column, for example</span>
+<a id="__codelineno-0-2474" name="__codelineno-0-2474"></a><span class="sd">        ``&quot;feature_name&quot;`` for one row per base feature across its bin settings.</span>
+<a id="__codelineno-0-2475" name="__codelineno-0-2475"></a><span class="sd">    label_by : str or callable</span>
+<a id="__codelineno-0-2476" name="__codelineno-0-2476"></a><span class="sd">        The table column used as row label (for example ``&quot;feature_name&quot;``), or a</span>
+<a id="__codelineno-0-2477" name="__codelineno-0-2477"></a><span class="sd">        function that makes the label from a table row.</span>
+<a id="__codelineno-0-2478" name="__codelineno-0-2478"></a><span class="sd">    group_by : str, optional</span>
+<a id="__codelineno-0-2479" name="__codelineno-0-2479"></a><span class="sd">        A column (for example ``&quot;family_group&quot;``) that splits the rows into</span>
+<a id="__codelineno-0-2480" name="__codelineno-0-2480"></a><span class="sd">        sections, each under a bold heading.</span>
+<a id="__codelineno-0-2481" name="__codelineno-0-2481"></a><span class="sd">    group_order : sequence of str, optional</span>
+<a id="__codelineno-0-2482" name="__codelineno-0-2482"></a><span class="sd">        The order of the sections (default: by the lowest p-value in each).</span>
+<a id="__codelineno-0-2483" name="__codelineno-0-2483"></a><span class="sd">    fdr_alpha : float</span>
+<a id="__codelineno-0-2484" name="__codelineno-0-2484"></a><span class="sd">        The FDR threshold for a filled marker.</span>
+<a id="__codelineno-0-2485" name="__codelineno-0-2485"></a><span class="sd">    x_label : str, optional</span>
+<a id="__codelineno-0-2486" name="__codelineno-0-2486"></a><span class="sd">        The x-axis label (default ``&quot;effect (95% CI)&quot;``).</span>
+<a id="__codelineno-0-2487" name="__codelineno-0-2487"></a><span class="sd">    fontsize : float</span>
+<a id="__codelineno-0-2488" name="__codelineno-0-2488"></a><span class="sd">        The base font size in points. Use 12 for a figure read at its printed size.</span>
+<a id="__codelineno-0-2489" name="__codelineno-0-2489"></a><span class="sd">    figsize, title, path, dpi, save_pdf, save_tiff</span>
+<a id="__codelineno-0-2490" name="__codelineno-0-2490"></a><span class="sd">        Figure size, title and saving, as in :func:`plot_volcano`.</span>
+<a id="__codelineno-0-2491" name="__codelineno-0-2491"></a>
+<a id="__codelineno-0-2492" name="__codelineno-0-2492"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-2493" name="__codelineno-0-2493"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-2494" name="__codelineno-0-2494"></a><span class="sd">    matplotlib.figure.Figure</span>
+<a id="__codelineno-0-2495" name="__codelineno-0-2495"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-2496" name="__codelineno-0-2496"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<a id="__codelineno-0-2497" name="__codelineno-0-2497"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>
+<a id="__codelineno-0-2498" name="__codelineno-0-2498"></a>
+<a id="__codelineno-0-2499" name="__codelineno-0-2499"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics._plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_science_style</span>
+<a id="__codelineno-0-2500" name="__codelineno-0-2500"></a>
+<a id="__codelineno-0-2501" name="__codelineno-0-2501"></a>    <span class="n">tier</span> <span class="o">=</span> <span class="n">tier</span> <span class="k">if</span> <span class="n">tier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-0-2502" name="__codelineno-0-2502"></a>    <span class="n">shown_tiers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">tiers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">tier</span><span class="p">]</span>
+<a id="__codelineno-0-2503" name="__codelineno-0-2503"></a>    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="n">tier</span><span class="p">,</span> <span class="o">*</span><span class="n">shown_tiers</span><span class="p">]:</span>
+<a id="__codelineno-0-2504" name="__codelineno-0-2504"></a>        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="p">:</span>
+<a id="__codelineno-0-2505" name="__codelineno-0-2505"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unknown tier </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; available: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">tiers</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2506" name="__codelineno-0-2506"></a>    <span class="n">fitted</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">table</span><span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">table</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;ok&quot;</span><span class="p">]</span>
+<a id="__codelineno-0-2507" name="__codelineno-0-2507"></a>    <span class="n">rows</span> <span class="o">=</span> <span class="n">fitted</span><span class="p">[</span><span class="n">fitted</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">tier</span><span class="p">]</span>
+<a id="__codelineno-0-2508" name="__codelineno-0-2508"></a>    <span class="k">if</span> <span class="n">features</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-2509" name="__codelineno-0-2509"></a>        <span class="n">chosen</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">features</span><span class="p">))</span>
+<a id="__codelineno-0-2510" name="__codelineno-0-2510"></a>        <span class="n">absent</span> <span class="o">=</span> <span class="n">chosen</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">chosen</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<a id="__codelineno-0-2511" name="__codelineno-0-2511"></a>        <span class="k">if</span> <span class="n">absent</span><span class="p">:</span>
+<a id="__codelineno-0-2512" name="__codelineno-0-2512"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;no usable fit for feature(s): </span><span class="si">{</span><span class="n">absent</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2513" name="__codelineno-0-2513"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">chosen</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+<a id="__codelineno-0-2514" name="__codelineno-0-2514"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-2515" name="__codelineno-0-2515"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">&quot;p_value&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2516" name="__codelineno-0-2516"></a>        <span class="k">if</span> <span class="n">one_per</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-2517" name="__codelineno-0-2517"></a>            <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="n">one_per</span><span class="p">)</span>
+<a id="__codelineno-0-2518" name="__codelineno-0-2518"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
+<a id="__codelineno-0-2519" name="__codelineno-0-2519"></a>    <span class="k">if</span> <span class="n">rows</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+<a id="__codelineno-0-2520" name="__codelineno-0-2520"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;no rows to draw.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2521" name="__codelineno-0-2521"></a>    <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-2522" name="__codelineno-0-2522"></a>        <span class="n">order</span> <span class="o">=</span> <span class="p">(</span>
+<a id="__codelineno-0-2523" name="__codelineno-0-2523"></a>            <span class="nb">list</span><span class="p">(</span><span class="n">group_order</span><span class="p">)</span> <span class="k">if</span> <span class="n">group_order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="n">group_by</span><span class="p">]))</span>
+<a id="__codelineno-0-2524" name="__codelineno-0-2524"></a>        <span class="p">)</span>
+<a id="__codelineno-0-2525" name="__codelineno-0-2525"></a>        <span class="n">rank</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">group</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">order</span><span class="p">)}</span>
+<a id="__codelineno-0-2526" name="__codelineno-0-2526"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">_rank</span><span class="o">=</span><span class="n">rows</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">rank</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rank</span><span class="p">)))</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span>
+<a id="__codelineno-0-2527" name="__codelineno-0-2527"></a>            <span class="s2">&quot;_rank&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span>
+<a id="__codelineno-0-2528" name="__codelineno-0-2528"></a>        <span class="p">)</span>
+<a id="__codelineno-0-2529" name="__codelineno-0-2529"></a>
+<a id="__codelineno-0-2530" name="__codelineno-0-2530"></a>    <span class="n">labels</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">label_by</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">label_by</span><span class="p">)</span> <span class="k">else</span> <span class="n">rows</span><span class="p">[</span><span class="n">label_by</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+<a id="__codelineno-0-2531" name="__codelineno-0-2531"></a>    <span class="n">positions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-2532" name="__codelineno-0-2532"></a>    <span class="n">tick_labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-2533" name="__codelineno-0-2533"></a>    <span class="n">headings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the positions that hold a section heading</span>
+<a id="__codelineno-0-2534" name="__codelineno-0-2534"></a>    <span class="n">feature_y</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-2535" name="__codelineno-0-2535"></a>    <span class="n">y</span> <span class="o">=</span> <span class="mf">0.0</span>
+<a id="__codelineno-0-2536" name="__codelineno-0-2536"></a>    <span class="n">previous</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+<a id="__codelineno-0-2537" name="__codelineno-0-2537"></a>    <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">row</span><span class="p">),</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">iterrows</span><span class="p">(),</span> <span class="n">labels</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<a id="__codelineno-0-2538" name="__codelineno-0-2538"></a>        <span class="k">if</span> <span class="n">group_by</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span> <span class="o">!=</span> <span class="n">previous</span><span class="p">:</span>
+<a id="__codelineno-0-2539" name="__codelineno-0-2539"></a>            <span class="k">if</span> <span class="n">positions</span><span class="p">:</span>
+<a id="__codelineno-0-2540" name="__codelineno-0-2540"></a>                <span class="n">y</span> <span class="o">-=</span> <span class="mf">0.4</span>
+<a id="__codelineno-0-2541" name="__codelineno-0-2541"></a>            <span class="n">positions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<a id="__codelineno-0-2542" name="__codelineno-0-2542"></a>            <span class="n">tick_labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]))</span>
+<a id="__codelineno-0-2543" name="__codelineno-0-2543"></a>            <span class="n">headings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-2544" name="__codelineno-0-2544"></a>            <span class="n">previous</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="n">group_by</span><span class="p">]</span>
+<a id="__codelineno-0-2545" name="__codelineno-0-2545"></a>            <span class="n">y</span> <span class="o">-=</span> <span class="mi">1</span>
+<a id="__codelineno-0-2546" name="__codelineno-0-2546"></a>        <span class="n">positions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<a id="__codelineno-0-2547" name="__codelineno-0-2547"></a>        <span class="n">tick_labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+<a id="__codelineno-0-2548" name="__codelineno-0-2548"></a>        <span class="n">feature_y</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<a id="__codelineno-0-2549" name="__codelineno-0-2549"></a>        <span class="n">y</span> <span class="o">-=</span> <span class="mi">1</span>
+<a id="__codelineno-0-2550" name="__codelineno-0-2550"></a>
+<a id="__codelineno-0-2551" name="__codelineno-0-2551"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">base_size</span><span class="o">=</span><span class="n">fontsize</span><span class="p">)</span>
+<a id="__codelineno-0-2552" name="__codelineno-0-2552"></a>    <span class="n">n_tiers</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">)</span>
+<a id="__codelineno-0-2553" name="__codelineno-0-2553"></a>    <span class="n">height</span> <span class="o">=</span> <span class="mf">0.28</span> <span class="o">*</span> <span class="n">fontsize</span> <span class="o">/</span> <span class="mi">10</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="p">(</span><span class="n">n_tiers</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="o">+</span> <span class="mf">1.6</span>
+<a id="__codelineno-0-2554" name="__codelineno-0-2554"></a>    <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="n">figsize</span> <span class="ow">or</span> <span class="p">(</span><span class="mf">7.0</span><span class="p">,</span> <span class="n">height</span><span class="p">))</span>
+<a id="__codelineno-0-2555" name="__codelineno-0-2555"></a>    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">y_row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">feature_y</span><span class="p">):</span>
+<a id="__codelineno-0-2556" name="__codelineno-0-2556"></a>        <span class="k">if</span> <span class="n">index</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-0-2557" name="__codelineno-0-2557"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">axhspan</span><span class="p">(</span><span class="n">y_row</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">y_row</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;#F0F0F0&quot;</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-2558" name="__codelineno-0-2558"></a>    <span class="n">offsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.27</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.27</span><span class="p">,</span> <span class="n">n_tiers</span><span class="p">)</span> <span class="k">if</span> <span class="n">n_tiers</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-2559" name="__codelineno-0-2559"></a>    <span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;s&quot;</span><span class="p">,</span> <span class="s2">&quot;^&quot;</span><span class="p">,</span> <span class="s2">&quot;D&quot;</span><span class="p">,</span> <span class="s2">&quot;v&quot;</span><span class="p">,</span> <span class="s2">&quot;P&quot;</span><span class="p">]</span>
+<a id="__codelineno-0-2560" name="__codelineno-0-2560"></a>    <span class="n">by_tier</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">fitted</span><span class="p">[</span><span class="n">fitted</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">shown_tiers</span><span class="p">}</span>
+<a id="__codelineno-0-2561" name="__codelineno-0-2561"></a>    <span class="n">size</span> <span class="o">=</span> <span class="mf">0.6</span> <span class="o">*</span> <span class="n">fontsize</span>
+<a id="__codelineno-0-2562" name="__codelineno-0-2562"></a>    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">):</span>
+<a id="__codelineno-0-2563" name="__codelineno-0-2563"></a>        <span class="n">part</span> <span class="o">=</span> <span class="n">by_tier</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">])</span>
+<a id="__codelineno-0-2564" name="__codelineno-0-2564"></a>        <span class="n">ys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">feature_y</span><span class="p">)</span> <span class="o">+</span> <span class="n">offsets</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+<a id="__codelineno-0-2565" name="__codelineno-0-2565"></a>        <span class="n">usable</span> <span class="o">=</span> <span class="n">part</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+<a id="__codelineno-0-2566" name="__codelineno-0-2566"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">hlines</span><span class="p">(</span>
+<a id="__codelineno-0-2567" name="__codelineno-0-2567"></a>            <span class="n">ys</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span>
+<a id="__codelineno-0-2568" name="__codelineno-0-2568"></a>            <span class="n">part</span><span class="p">[</span><span class="s2">&quot;ci_low&quot;</span><span class="p">][</span><span class="n">usable</span><span class="p">],</span>
+<a id="__codelineno-0-2569" name="__codelineno-0-2569"></a>            <span class="n">part</span><span class="p">[</span><span class="s2">&quot;ci_high&quot;</span><span class="p">][</span><span class="n">usable</span><span class="p">],</span>
+<a id="__codelineno-0-2570" name="__codelineno-0-2570"></a>            <span class="n">color</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2571" name="__codelineno-0-2571"></a>            <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-2572" name="__codelineno-0-2572"></a>            <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-2573" name="__codelineno-0-2573"></a>        <span class="p">)</span>
+<a id="__codelineno-0-2574" name="__codelineno-0-2574"></a>        <span class="n">significant</span> <span class="o">=</span> <span class="p">(</span><span class="n">part</span><span class="p">[</span><span class="s2">&quot;p_fdr&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">fdr_alpha</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">usable</span>
+<a id="__codelineno-0-2575" name="__codelineno-0-2575"></a>        <span class="k">for</span> <span class="n">flag</span><span class="p">,</span> <span class="n">face</span> <span class="ow">in</span> <span class="p">((</span><span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;black&quot;</span><span class="p">),</span> <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;white&quot;</span><span class="p">)):</span>
+<a id="__codelineno-0-2576" name="__codelineno-0-2576"></a>            <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">significant</span> <span class="o">==</span> <span class="n">flag</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">usable</span>
+<a id="__codelineno-0-2577" name="__codelineno-0-2577"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
+<a id="__codelineno-0-2578" name="__codelineno-0-2578"></a>                <span class="n">part</span><span class="p">[</span><span class="s2">&quot;effect&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="n">mask</span><span class="p">],</span>
+<a id="__codelineno-0-2579" name="__codelineno-0-2579"></a>                <span class="n">ys</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span>
+<a id="__codelineno-0-2580" name="__codelineno-0-2580"></a>                <span class="n">markers</span><span class="p">[</span><span class="n">j</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">markers</span><span class="p">)],</span>
+<a id="__codelineno-0-2581" name="__codelineno-0-2581"></a>                <span class="n">markersize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
+<a id="__codelineno-0-2582" name="__codelineno-0-2582"></a>                <span class="n">markerfacecolor</span><span class="o">=</span><span class="n">face</span><span class="p">,</span>
+<a id="__codelineno-0-2583" name="__codelineno-0-2583"></a>                <span class="n">markeredgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2584" name="__codelineno-0-2584"></a>                <span class="n">markeredgewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-2585" name="__codelineno-0-2585"></a>                <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2586" name="__codelineno-0-2586"></a>                <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-0-2587" name="__codelineno-0-2587"></a>            <span class="p">)</span>
+<a id="__codelineno-0-2588" name="__codelineno-0-2588"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;0.3&quot;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;--&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-2589" name="__codelineno-0-2589"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">tick_labels</span><span class="p">)</span>
+<a id="__codelineno-0-2590" name="__codelineno-0-2590"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;y&quot;</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-2591" name="__codelineno-0-2591"></a>    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">headings</span><span class="p">:</span>
+<a id="__codelineno-0-2592" name="__codelineno-0-2592"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">get_yticklabels</span><span class="p">()[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">set_fontweight</span><span class="p">(</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2593" name="__codelineno-0-2593"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.7</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.7</span><span class="p">)</span>
+<a id="__codelineno-0-2594" name="__codelineno-0-2594"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="n">x_label</span> <span class="ow">or</span> <span class="s2">&quot;effect (95% CI)&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2595" name="__codelineno-0-2595"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;y&quot;</span><span class="p">,</span> <span class="n">visible</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-0-2596" name="__codelineno-0-2596"></a>
+<a id="__codelineno-0-2597" name="__codelineno-0-2597"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">point</span><span class="p">(</span><span class="n">marker</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">face</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Line2D</span><span class="p">:</span>
+<a id="__codelineno-0-2598" name="__codelineno-0-2598"></a>        <span class="k">return</span> <span class="n">Line2D</span><span class="p">(</span>
+<a id="__codelineno-0-2599" name="__codelineno-0-2599"></a>            <span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<a id="__codelineno-0-2600" name="__codelineno-0-2600"></a>            <span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<a id="__codelineno-0-2601" name="__codelineno-0-2601"></a>            <span class="n">marker</span><span class="o">=</span><span class="n">marker</span><span class="p">,</span>
+<a id="__codelineno-0-2602" name="__codelineno-0-2602"></a>            <span class="n">linestyle</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2603" name="__codelineno-0-2603"></a>            <span class="n">markersize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
+<a id="__codelineno-0-2604" name="__codelineno-0-2604"></a>            <span class="n">markerfacecolor</span><span class="o">=</span><span class="n">face</span><span class="p">,</span>
+<a id="__codelineno-0-2605" name="__codelineno-0-2605"></a>            <span class="n">markeredgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2606" name="__codelineno-0-2606"></a>            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+<a id="__codelineno-0-2607" name="__codelineno-0-2607"></a>        <span class="p">)</span>
+<a id="__codelineno-0-2608" name="__codelineno-0-2608"></a>
+<a id="__codelineno-0-2609" name="__codelineno-0-2609"></a>    <span class="n">filled</span><span class="p">,</span> <span class="n">open_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;FDR &lt; </span><span class="si">{</span><span class="n">fdr_alpha</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;FDR ≥ </span><span class="si">{</span><span class="n">fdr_alpha</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">&quot;</span>
+<a id="__codelineno-0-2610" name="__codelineno-0-2610"></a>    <span class="k">if</span> <span class="n">n_tiers</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>  <span class="c1"># the shapes name the tiers; the legend title explains the fill</span>
+<a id="__codelineno-0-2611" name="__codelineno-0-2611"></a>        <span class="n">handles</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-0-2612" name="__codelineno-0-2612"></a>            <span class="n">point</span><span class="p">(</span><span class="n">markers</span><span class="p">[</span><span class="n">j</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">markers</span><span class="p">)],</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shown_tiers</span><span class="p">)</span>
+<a id="__codelineno-0-2613" name="__codelineno-0-2613"></a>        <span class="p">]</span>
+<a id="__codelineno-0-2614" name="__codelineno-0-2614"></a>        <span class="n">legend_title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Filled marker: </span><span class="si">{</span><span class="n">filled</span><span class="si">}</span><span class="s2">. Open marker: </span><span class="si">{</span><span class="n">open_</span><span class="si">}</span><span class="s2">.&quot;</span>
+<a id="__codelineno-0-2615" name="__codelineno-0-2615"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-2616" name="__codelineno-0-2616"></a>        <span class="n">handles</span> <span class="o">=</span> <span class="p">[</span><span class="n">point</span><span class="p">(</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">filled</span><span class="p">),</span> <span class="n">point</span><span class="p">(</span><span class="s2">&quot;o&quot;</span><span class="p">,</span> <span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">open_</span><span class="p">)]</span>
+<a id="__codelineno-0-2617" name="__codelineno-0-2617"></a>        <span class="n">legend_title</span> <span class="o">=</span> <span class="kc">None</span>
+<a id="__codelineno-0-2618" name="__codelineno-0-2618"></a>    <span class="n">legend</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
+<a id="__codelineno-0-2619" name="__codelineno-0-2619"></a>        <span class="n">handles</span><span class="o">=</span><span class="n">handles</span><span class="p">,</span>
+<a id="__codelineno-0-2620" name="__codelineno-0-2620"></a>        <span class="n">loc</span><span class="o">=</span><span class="s2">&quot;lower center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-2621" name="__codelineno-0-2621"></a>        <span class="n">ncol</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">handles</span><span class="p">),</span> <span class="mi">3</span><span class="p">),</span>
+<a id="__codelineno-0-2622" name="__codelineno-0-2622"></a>        <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-2623" name="__codelineno-0-2623"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-2624" name="__codelineno-0-2624"></a>        <span class="n">title</span><span class="o">=</span><span class="n">legend_title</span><span class="p">,</span>
+<a id="__codelineno-0-2625" name="__codelineno-0-2625"></a>        <span class="n">title_fontsize</span><span class="o">=</span><span class="n">fontsize</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-2626" name="__codelineno-0-2626"></a>    <span class="p">)</span>
+<a id="__codelineno-0-2627" name="__codelineno-0-2627"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
+<a id="__codelineno-0-2628" name="__codelineno-0-2628"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2629" name="__codelineno-0-2629"></a>    <span class="n">_place_legend</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">legend</span><span class="p">)</span>
+<a id="__codelineno-0-2630" name="__codelineno-0-2630"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">)</span>
+<a id="__codelineno-0-2631" name="__codelineno-0-2631"></a>    <span class="k">return</span> <span class="n">fig</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

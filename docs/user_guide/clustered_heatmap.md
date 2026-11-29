@@ -91,7 +91,9 @@ fig = plot_clustered_heatmap(
 
 Pass categorical strips with `top`: a pandas Series (its name is the title) or a
 `Strip` for an explicit title and colours. IBSI family groups get their family
-colours (Intensity orchid, Shape or Morphology chartreuse, Texture mint). Up to
+colours (Intensity orchid, Shape or Morphology chartreuse, Texture mint), and an
+IBSI family (glcm, histogram, ...) the colour of its group; every figure of the
+package colours families this way. Up to
 three other categories get the same three light colours; more categories get
 further light colours that stay apart from the module colours. Above five
 categories, a warning says that colour alone no longer separates them.
@@ -111,14 +113,15 @@ fig = plot_clustered_heatmap(
 A per-feature family strip is hard to read when there are many features. The
 module composition panel shows the same information per module: one stacked bar
 for each module (the largest at the top, the unassigned features last) with the
-share of each family, and the number of features at the end of the bar. Its
-default colours are the colour-blind-safe Okabe-Ito colours:
+share of each family, and the number of features at the end of the bar. Family
+groups and IBSI families get the family-group colours, as in the top strip;
+other categories get the colour-blind-safe Okabe-Ito colours:
 
 ```python
 from eigenradiomics import plot_module_composition
 
-families = catalog.frame.set_index("feature")["family"]
-fig = plot_module_composition(artifacts.cluster_labels, families.rename("Family"))
+groups = catalog.frame.set_index("feature")["family_group"]
+fig = plot_module_composition(artifacts.cluster_labels, groups.rename("Family group"))
 ```
 
 Pass `ax=` to draw the panel into an axes of your own figure, `shares=False` for

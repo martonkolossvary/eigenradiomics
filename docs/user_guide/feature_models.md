@@ -206,7 +206,8 @@ extreme effect from flattening a panel.
 
 With `marker_by="family"`, each IBSI family gets its own marker shape, and the
 legend lists the families under a heading for their large group (Intensity,
-Texture, Morphology). `IBSI_FAMILY_GROUPS` holds this structure with a plain name
+Texture, Morphology). The fill shows the large group in the family-group colours
+of every figure: Intensity orchid, Shape or Morphology chartreuse, Texture mint. `IBSI_FAMILY_GROUPS` holds this structure with a plain name
 for each family; `category_labels` replaces the names.
 
 ```python

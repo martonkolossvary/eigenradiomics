@@ -17,3 +17,7 @@ Public plotting utilities.
 ::: eigenradiomics.plotting.CorrPanel
 
 ::: eigenradiomics.plotting.module_palette
+
+::: eigenradiomics.plotting.module_color_map
+
+::: eigenradiomics.plotting.rename_modules

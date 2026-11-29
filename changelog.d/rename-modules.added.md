@@ -1,0 +1,1 @@
+`rename_modules(labels)` names the modules M1, M2, ... from the largest to the smallest, with ties by the first feature. The features in no module keep their label, or get `unassigned_name`. Use it before a figure, so that no module name reads as a colour.

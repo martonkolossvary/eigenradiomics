@@ -140,7 +140,7 @@ supplies the family strip; QC supplies the reproducibility bar; and the clinical
 correlations supply the right panel.
 
 ```python
-from eigenradiomics import Bar, plot_clustered_heatmap
+from eigenradiomics import Bar, plot_clustered_heatmap, rename_modules
 
 names = list(artifacts.feature_names)                  # features in the reducer's order
 families = catalog.frame.set_index("feature")["family_group"].reindex(names)
@@ -149,7 +149,7 @@ families.name = "Family"
 fig = plot_clustered_heatmap(
     X[names].corr(),                                        # r: the network uses the sign
     linkage=artifacts.linkage,                              # tree and order
-    cluster_labels=artifacts.cluster_labels,                # modules
+    cluster_labels=rename_modules(artifacts.cluster_labels),  # modules: M1, M2, ... by size
     top=[families],                                         # catalog family-group strip
     bottom=[Bar(icc.reindex(names), title="ICC", reference=0.80)],  # reproducibility
     right=corr,                                             # feature × clinical correlations

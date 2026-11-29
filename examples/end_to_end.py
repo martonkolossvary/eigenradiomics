@@ -40,6 +40,7 @@ from eigenradiomics import (  # noqa: E402
     plot_batch_effects,
     plot_clustered_heatmap,
     plot_reproducibility_histograms,
+    rename_modules,
     resolve_duplicates,
 )
 
@@ -190,7 +191,7 @@ def main() -> None:
     fig = plot_clustered_heatmap(
         X[names].corr(),                             # r: the signed hybrid network uses the sign
         linkage=artifacts.linkage,                   # tree and order of the modules
-        cluster_labels=artifacts.cluster_labels,
+        cluster_labels=rename_modules(artifacts.cluster_labels),  # M1, M2, ... by size
         top=[families],                              # catalog family-group strip
         bottom=[Bar(icc.reindex(names), title="ICC", reference=0.80)],  # reproducibility
         right=corr,                                  # feature x clinical correlations

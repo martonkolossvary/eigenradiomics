@@ -217,19 +217,38 @@ in R order) with the unassigned label last, and more than 12 entries end with
 
 ## Colours
 
-- **Modules**: without `cluster_colors`, the modules get `module_palette` colours,
-  from the largest module: the brand purple and magenta first, then colours that
-  stay apart for normal vision and the three colour-vision deficiencies, and away
-  from the heatmap colours and the family colours. Above 12 modules, a warning
-  says that colour alone no longer separates them. Module names that are all R
-  WGCNA colours (the `WGCNAReducer` modules) keep their R colours, so that each
-  name matches its colour. The unassigned features are light grey.
+- **Modules**: without `cluster_colors`, every module gets a `module_palette`
+  colour in name order (M1, M2, ..., M10; R WGCNA colour names in R order): the
+  brand purple and magenta first, then colours that stay apart for normal vision
+  and the three colour-vision deficiencies, and away from the heatmap colours and
+  the family colours. The colours follow the names only, so a module gets the
+  same colour in every figure of one fit: this heatmap, `plot_module_trait_heatmap`
+  and `wgcna_plot_dendrogram` (for a signed heatmap, see below). Above 12 modules,
+  a warning says that colour alone no longer separates them. The unassigned
+  features are light grey.
+- **R colour names**: the `WGCNAReducer` modules have R colour names (turquoise,
+  blue, brown, ...). A name such as "turquoise" next to a purple swatch misleads
+  the reader, so the figure gives a warning. `rename_modules` names the modules
+  M1, M2, ... by size; `cluster_colors="r"` draws the R colours, to match R WGCNA
+  figures.
+- **Signed heatmaps**: the module colours keep away from the heatmap colours, so
+  with the azure to pink scale, modules 3 and up get other colours than in the
+  other figures. Pass `module_color_map(labels, heatmap=DIVERGING_CMAP)` to every
+  figure (`cluster_colors=`, `module_colors=` or `colors=`), so that each module
+  keeps one colour.
 - **Tree**: a branch whose features are all in one module takes a darker line
   version of the module colour; branches that join modules are grey, and branches
   of unassigned features light grey.
 - **Scales**: `SEQUENTIAL_CMAP` and `DIVERGING_CMAP` (also as colour lists,
   `SEQUENTIAL_COLORS` and `DIVERGING_COLORS`) are public in
   `eigenradiomics.plotting`, for other figures in the same style.
+
+```python
+from eigenradiomics import rename_modules
+
+labels = rename_modules(artifacts.cluster_labels)  # turquoise -> M1, blue -> M2, ...
+fig = plot_clustered_heatmap(sim, linkage=artifacts.linkage, cluster_labels=labels)
+```
 
 ## Module edges and names
 
@@ -247,7 +266,7 @@ on the module strip, when the name fits there.
 | `cluster_labels` | the module of each feature: module strip, tree colours and order |
 | `linkage` | SciPy linkage: the tree and the leaf order |
 | `order` | an explicit feature order (instead of the linkage leaves) |
-| `cluster_colors` | `{module: colour}` (otherwise R colours for R names, else `module_palette`) |
+| `cluster_colors` | `{module: colour}`, or `"r"` for the R colours of R names (otherwise `module_palette` colours in name order) |
 | `unassigned_label` | the label of the features in no module (default `"grey"`) |
 | `top`, `bottom`, `right` | categorical strips, numeric tracks, correlation panel |
 | `lower`, `upper_label`, `lower_label` | a second matrix below the diagonal, and the names of the halves |

@@ -100,6 +100,10 @@ The module names are the R WGCNA colours: turquoise is the largest module, then
 blue, brown, yellow and so on. The modules change with the data, so read the
 names from `reducer.module_names_`. Do not type them in your code.
 
+The figures draw the modules in the `module_palette` colours, so a name such as
+"turquoise" does not match its colour. `rename_modules()` names the modules M1,
+M2, ... by size for a figure; `colors="r"` draws the R colours.
+
 These diagnostics make it easier to decide whether to keep the auto-selected
 soft power or refit with an explicit value. See the
 [WGCNA Reducer](../reducers/wgcna.md) guide for the full diagnostic set.

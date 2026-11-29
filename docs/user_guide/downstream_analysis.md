@@ -72,8 +72,9 @@ m_eff = effective_number_of_features(X.corr(method="spearman"))
 
 `plot_module_trait_heatmap` draws it as the classic WGCNA figure: modules ×
 traits, r printed in each cell, and a black box (with bold text) on each cell
-with an FDR below `alpha`. Modules named by R WGCNA colours get a colour swatch;
-pass `module_colors=` for other names:
+with an FDR below `alpha`. Each row gets a colour swatch in the module colours of
+the clustered heatmap; pass `module_colors=` for other colours, or `"r"` for the
+R WGCNA colours:
 
 ```python
 from eigenradiomics import plot_module_trait_heatmap

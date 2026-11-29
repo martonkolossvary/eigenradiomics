@@ -2091,8 +2091,15 @@ you want the data to choose the number of modules.</p>
   data supports more than one k; check the modules with more than one k.</li>
 <li><code>module_summary_["variance_explained"]</code> gives the share of the module variance
   in the first eigengene.</li>
-<li><code>get_reduction_artifacts().feature_order</code> puts the modules by size, the
-  members by absolute loading, and the grey features last.</li>
+<li>PAM has no tree. For the heatmap and <code>plot_dendrogram()</code>, the reducer builds
+  one that keeps each module together: a tree inside each module (average
+  linkage), then a tree of the modules by their mean distance, as heatmaps with
+  row groups do (for example ComplexHeatmap). Each module, and the grey
+  features, is one branch, and <code>get_reduction_artifacts().feature_order</code> follows
+  the leaves.</li>
+<li>With <code>store_similarity=True</code>, <code>plot_clustered_heatmap(reducer.get_reduction_artifacts())</code>
+  draws <code>|r|</code> for <code>similarity="absolute"</code>, and <code>r</code> (azure to pink) for <code>"signed"</code> or
+  <code>"positive"</code>, which use the sign.</li>
 </ul>
 <hr />
 <h2 id="comparison-with-r">Comparison with R</h2>

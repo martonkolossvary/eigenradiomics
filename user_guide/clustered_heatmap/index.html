@@ -2224,7 +2224,10 @@ correlation between the features:</p>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">)</span>
 </code></pre></div>
 <p>A <code>ReductionArtifacts</code> with a similarity matrix (<code>WGCNAReducer(store_tom=True)</code>
-or <code>store_similarity=True</code>) can go in directly: <code>plot_clustered_heatmap(artifacts)</code>.</p>
+or <code>store_similarity=True</code>) can go in directly: <code>plot_clustered_heatmap(artifacts)</code>.
+<code>HierarchicalModuleReducer</code> and <code>MedoidModuleReducer</code> then give <code>|r|</code> or <code>r</code> by the
+rule above; <code>WGCNAReducer</code> gives its TOM. Every module reducer gives a tree: PAM,
+which has none of its own, a tree inside each module and then a tree of the modules.</p>
 <h2 id="bring-your-own-inputs">Bring your own inputs</h2>
 <p>Pass any symmetric matrix and, optionally, the module of each feature, a SciPy
 linkage, or an order:</p>

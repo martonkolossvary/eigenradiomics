@@ -2065,6 +2065,11 @@ explain: features join while their similarity stays above a limit.</p>
 <td>For <code>cut="height"</code>. A higher value gives smaller and tighter modules.</td>
 </tr>
 <tr>
+<td><code>n_modules</code></td>
+<td><code>None</code></td>
+<td>For <code>cut="n_modules"</code>: the number of groups, or <code>"auto"</code> for the number in <code>n_modules_range</code> (default 2 to 30) with the highest mean silhouette, the guideline of Wiwie et al. (2015). <code>selection_table_</code> shows the silhouette of each number.</td>
+</tr>
+<tr>
 <td><code>deep_split</code></td>
 <td><code>2</code></td>
 <td>For <code>cut="dynamic"</code>: 0 to 4. A higher value gives more and smaller modules.</td>
@@ -2118,10 +2123,11 @@ explain: features join while their similarity stays above a limit.</p>
 <li><code>compute_module_membership(X, reducer=reducer)</code> gives the correlation of each
   feature with each module score (k_ME).</li>
 <li>With <code>store_similarity=True</code>, <code>plot_clustered_heatmap(reducer.get_reduction_artifacts())</code>
-  draws the similarity heatmap with the tree. With <code>similarity="absolute"</code> this is <code>|r|</code>;
-  for <code>"signed"</code> or <code>"positive"</code>, pass the correlation <code>r</code> with the linkage and the
-  labels of the artifacts, so that the heatmap shows the sign (see
+  draws the heatmap with the tree: <code>|r|</code> for <code>similarity="absolute"</code>, and <code>r</code> (azure to
+  pink) for <code>"signed"</code> or <code>"positive"</code>, which use the sign (see
   <a href="../../user_guide/clustered_heatmap/#what-the-heatmap-shows">What the heatmap shows</a>).</li>
+<li><code>plot_dendrogram()</code> draws the tree with a module colour bar, in the module colours
+  of the heatmap.</li>
 </ul>
 <hr />
 <h2 id="comparison-with-r">Comparison with R</h2>

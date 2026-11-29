@@ -20,6 +20,7 @@ from eigenradiomics import (  # noqa: E402
     CorrPanel,
     ReductionArtifacts,
     Strip,
+    module_color_map,
     module_palette,
     plot_batch_distributions,
     plot_clustered_heatmap,
@@ -29,7 +30,7 @@ from eigenradiomics import (  # noqa: E402
     plot_module_trait_heatmap,
     rename_modules,
 )
-from eigenradiomics._colors import line_color  # noqa: E402
+from eigenradiomics._colors import DIVERGING_CMAP, line_color  # noqa: E402
 from eigenradiomics._r_colors import STANDARD_COLORS  # noqa: E402
 from eigenradiomics.plotting import _module_color_map  # noqa: E402
 
@@ -207,6 +208,25 @@ def test_one_colour_rule_for_any_label_set():
     assert len(set(many.values())) == 20 and many["turquoise"] == p[0]
     with pytest.raises(ValueError, match="mapping, 'r' or None"):
         _module_color_map(["M1"], "R", "grey")
+
+
+def test_module_color_map_shares_the_colours_of_a_signed_heatmap():
+    """A signed heatmap keeps the module colours off its scale; the map shares them."""
+    df, _, lab = _blocks(n_blocks=4)
+    signed = df.copy()
+    signed.iloc[0, -1] = signed.iloc[-1, 0] = -0.5  # a negative value: the diverging scale
+    labels = lab.str.replace("block", "M").map({"M0": "M1", "M1": "M2", "M2": "M3", "M3": "M4"})
+    fig = plot_clustered_heatmap(signed, cluster_labels=labels)
+    strip = _image_axes(fig, (40, 1))[0]
+    drawn = [to_hex(c) for c in np.asarray(strip.images[0].get_array()).reshape(-1, 4)]
+    plt.close(fig)
+    shared = module_color_map(labels, heatmap=DIVERGING_CMAP)
+    assert drawn == [shared[m].lower() for m in labels.sort_values(kind="stable")]
+    assert list(shared.values()) != module_palette(4)  # other colours from the third module on
+    table = pd.DataFrame(0.1, index=["M1", "M2", "M3", "M4"], columns=["t"])
+    fig = plot_module_trait_heatmap({"r": table, "p_fdr": table}, module_colors=shared)
+    assert _swatches(fig) == [shared[m].lower() for m in ["M1", "M2", "M3", "M4"]]
+    plt.close(fig)
 
 
 def test_rename_modules_names_by_size_with_ties_by_the_first_feature():

@@ -442,6 +442,49 @@ def _module_color_map(
     return colors
 
 
+def module_color_map(
+    labels: pd.Series | Sequence[Any],
+    *,
+    unassigned_label: Any = "grey",
+    colors: Mapping[Any, Any] | str | None = None,
+    heatmap: Sequence[Any] | Colormap | None = None,
+) -> dict[Any, Any]:
+    """Return the colour of each module, as the figures give it.
+
+    :func:`plot_clustered_heatmap`, :func:`plot_module_trait_heatmap` and
+    ``WGCNAReducer.wgcna_plot_dendrogram`` use this rule: explicit colours win;
+    ``"r"`` gives the R WGCNA colour names their R colours; the other modules get
+    :func:`module_palette` colours in name order (R colour names in R order,
+    other names in natural order), and the unassigned label a light grey.
+
+    The module colours keep away from the heatmap colours, so a signed heatmap
+    (the azure to pink scale) gives other colours from the third module on. Then
+    pass this map to every figure, so that a module keeps one colour.
+
+    Parameters
+    ----------
+    labels : Series or sequence
+        The module of each feature, or the module names.
+    unassigned_label : default="grey"
+        The label of the features in no module.
+    colors : mapping or "r", optional
+        Explicit colours, or ``"r"`` for the R colours.
+    heatmap : sequence of colours or Colormap, optional
+        The heatmap scale, for example ``DIVERGING_CMAP`` for a signed heatmap.
+
+    Returns
+    -------
+    colors : dict
+        ``{module: colour}``.
+
+    Examples
+    --------
+    >>> module_color_map(["blue", "turquoise", "grey"])
+    {'turquoise': '#7B2CBF', 'blue': '#D6339F', 'grey': '#DDDDDD'}
+    """
+    return _module_color_map(labels, colors, unassigned_label, heatmap)
+
+
 def _warn_color_names(modules: Iterable[Any], explicit: Any, unassigned: Any, option: str) -> None:
     """Warn when a module name is an R colour name but the module gets another colour."""
     named = [m for m in dict.fromkeys(modules) if not pd.isna(m) and m != unassigned]

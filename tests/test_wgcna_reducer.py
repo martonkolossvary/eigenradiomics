@@ -1474,6 +1474,7 @@ def test_a_module_gets_the_same_colour_in_every_figure():
     from scipy.cluster.hierarchy import leaves_list
 
     from eigenradiomics import module_palette, plot_clustered_heatmap, plot_module_trait_heatmap
+    from eigenradiomics._colors import line_color
     from eigenradiomics._r_colors import STANDARD_COLORS
     from tests.wgcna_golden_cases import CASE_PARAMS, make_case_data
 
@@ -1484,6 +1485,7 @@ def test_a_module_gets_the_same_colour_in_every_figure():
 
     fig = r.wgcna_plot_dendrogram()
     bar = fig.axes[1].images[0].get_array()[0]
+    branches = {to_hex(c) for lines in fig.axes[0].collections for c in lines.get_colors()}
     plt.close(fig)
     leaves = leaves_list(r.dendrogram_)
     dendrogram = {
@@ -1518,6 +1520,8 @@ def test_a_module_gets_the_same_colour_in_every_figure():
     assert {m: c for m, c in heatmap.items() if m != "grey"} == expected
     assert dendrogram == heatmap  # the same modules and colours, also the grey features
     assert heatmap.get("grey", "#dddddd") == "#dddddd"
+    lines = {line_color(color) for color in expected.values()} | {"#8c8c8c", "#b0b0b0"}
+    assert branches <= lines and len(branches & lines) >= len(modules)  # the tree as the heatmap
 
 
 def test_score_names_follow_the_modules():

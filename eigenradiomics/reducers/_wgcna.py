@@ -610,13 +610,14 @@ class WGCNAReducer(BaseModuleReducer):
             matplotlib colours of these names). By default, the modules get the
             colours of :func:`~eigenradiomics.plot_clustered_heatmap`:
             :func:`~eigenradiomics.module_palette` colours in R order, and the
-            unassigned "grey" features a light grey.
+            unassigned "grey" features a light grey. A branch whose features
+            all belong to one module takes a darker line version of its colour.
         """
         import matplotlib.pyplot as plt
         from matplotlib.colors import to_rgba
         from scipy.cluster.hierarchy import dendrogram as scipy_dendro
 
-        from eigenradiomics.plotting import _module_color_map
+        from eigenradiomics.plotting import MIXED_BRANCH, _link_colors, _module_color_map
 
         check_is_fitted(self, "dendrogram_")
 
@@ -624,15 +625,19 @@ class WGCNAReducer(BaseModuleReducer):
             2, 1, figsize=figsize, gridspec_kw={"height_ratios": [4, 0.4]}
         )
 
-        d = scipy_dendro(self.dendrogram_, ax=ax_dendro, no_labels=True)
+        labels = [self.module_colors_[i] for i in self.network_features_]  # one per leaf
+        color_map = _module_color_map(self.module_colors_, colors, "grey")
+        links = _link_colors(self.dendrogram_, labels, color_map, "grey")  # as in the heatmap
+        d = scipy_dendro(
+            self.dendrogram_,
+            ax=ax_dendro,
+            no_labels=True,
+            link_color_func=lambda k: links.get(k, MIXED_BRANCH),
+        )
         ax_dendro.set_title("Feature Dendrogram")
         ax_dendro.set_ylabel("Height")
 
-        color_map = _module_color_map(self.module_colors_, colors, "grey")
-        colors_rgba = [
-            to_rgba(color_map[self.module_colors_[self.network_features_[idx]]])
-            for idx in d["leaves"]
-        ]
+        colors_rgba = [to_rgba(color_map[labels[leaf]]) for leaf in d["leaves"]]
 
         ax_colors.imshow(
             [colors_rgba],

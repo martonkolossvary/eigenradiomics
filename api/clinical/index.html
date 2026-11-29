@@ -1760,6 +1760,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#eigenradiomics.analysis.spurious_correlation_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        spurious_correlation_level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenradiomics.analysis.compare_modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compare_modules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#eigenradiomics.analysis.effective_number_of_features" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2194,6 +2216,28 @@
     <span class="md-ellipsis">
       
         compute_module_stability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenradiomics.analysis.spurious_correlation_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        spurious_correlation_level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenradiomics.analysis.compare_modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compare_modules
       
     </span>
   </a>
@@ -4201,6 +4245,572 @@ holds more than half of the reference members).</p>
 <a id="__codelineno-0-632" name="__codelineno-0-632"></a>    <span class="p">)</span>
 <a id="__codelineno-0-633" name="__codelineno-0-633"></a>    <span class="n">features</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">feature_rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;module&quot;</span><span class="p">,</span> <span class="s2">&quot;share_together&quot;</span><span class="p">])</span>
 <a id="__codelineno-0-634" name="__codelineno-0-634"></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;modules&quot;</span><span class="p">:</span> <span class="n">modules</span><span class="p">,</span> <span class="s2">&quot;features&quot;</span><span class="p">:</span> <span class="n">features</span><span class="p">}</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="eigenradiomics.analysis.spurious_correlation_level" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">eigenradiomics.analysis.spurious_correlation_level</span>
+
+
+</h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">spurious_correlation_level</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">X</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">n_permutations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">quantiles</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">,</span> <span class="mf">0.99</span><span class="p">),</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>How high abs(r) can be by chance, for these patients and features.</p>
+<p>High-dimensional data hold many spurious correlations (Clarke et al. 2008).
+Each permutation shuffles each feature on its own: the values of each
+feature stay, but no feature is linked to another. The function then
+computes abs(r) of all feature pairs, as the module reducers do.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>X</code>
+            </td>
+            <td>
+                  <code>DataFrame or array of shape (n_samples, n_features)</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The data, with at least 3 rows and 2 features. A pair with missing
+values uses the rows where both features have a value.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>correlation_method</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A correlation of the module reducers: "spearman", "pearson",
+"kendall", "bicor" or "gaussian_rank".</p>
+              </div>
+            </td>
+            <td>
+                  <code>&#34;spearman&#34;</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>n_permutations</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of shuffled data sets.</p>
+              </div>
+            </td>
+            <td>
+                  <code>100</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>quantiles</code>
+            </td>
+            <td>
+                  <code>sequence of float</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The quantiles to report, each in (0, 1).</p>
+              </div>
+            </td>
+            <td>
+                  <code>(0.5, 0.95, 0.99)</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>random_state</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The seed of the shuffles.</p>
+              </div>
+            </td>
+            <td>
+                  <code>42</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+<th>Name</th>          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+<td><code>levels</code></td>            <td>
+                  <code><span title="DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>One row for each quantile: <code>quantile</code>; <code>pair</code>, the quantile of
+abs(r) over the pairs of a shuffled data set (the mean over the
+permutations); and <code>largest</code>, the quantile of the largest abs(r) of
+a shuffled data set. A module rule below <code>largest</code> can join features
+that have no link. For <code>similarity="signed"</code>, the matching
+similarity is (1 + r) / 2.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>eigenradiomics/analysis.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-637">637</a></span>
+<span class="normal"><a href="#__codelineno-0-638">638</a></span>
+<span class="normal"><a href="#__codelineno-0-639">639</a></span>
+<span class="normal"><a href="#__codelineno-0-640">640</a></span>
+<span class="normal"><a href="#__codelineno-0-641">641</a></span>
+<span class="normal"><a href="#__codelineno-0-642">642</a></span>
+<span class="normal"><a href="#__codelineno-0-643">643</a></span>
+<span class="normal"><a href="#__codelineno-0-644">644</a></span>
+<span class="normal"><a href="#__codelineno-0-645">645</a></span>
+<span class="normal"><a href="#__codelineno-0-646">646</a></span>
+<span class="normal"><a href="#__codelineno-0-647">647</a></span>
+<span class="normal"><a href="#__codelineno-0-648">648</a></span>
+<span class="normal"><a href="#__codelineno-0-649">649</a></span>
+<span class="normal"><a href="#__codelineno-0-650">650</a></span>
+<span class="normal"><a href="#__codelineno-0-651">651</a></span>
+<span class="normal"><a href="#__codelineno-0-652">652</a></span>
+<span class="normal"><a href="#__codelineno-0-653">653</a></span>
+<span class="normal"><a href="#__codelineno-0-654">654</a></span>
+<span class="normal"><a href="#__codelineno-0-655">655</a></span>
+<span class="normal"><a href="#__codelineno-0-656">656</a></span>
+<span class="normal"><a href="#__codelineno-0-657">657</a></span>
+<span class="normal"><a href="#__codelineno-0-658">658</a></span>
+<span class="normal"><a href="#__codelineno-0-659">659</a></span>
+<span class="normal"><a href="#__codelineno-0-660">660</a></span>
+<span class="normal"><a href="#__codelineno-0-661">661</a></span>
+<span class="normal"><a href="#__codelineno-0-662">662</a></span>
+<span class="normal"><a href="#__codelineno-0-663">663</a></span>
+<span class="normal"><a href="#__codelineno-0-664">664</a></span>
+<span class="normal"><a href="#__codelineno-0-665">665</a></span>
+<span class="normal"><a href="#__codelineno-0-666">666</a></span>
+<span class="normal"><a href="#__codelineno-0-667">667</a></span>
+<span class="normal"><a href="#__codelineno-0-668">668</a></span>
+<span class="normal"><a href="#__codelineno-0-669">669</a></span>
+<span class="normal"><a href="#__codelineno-0-670">670</a></span>
+<span class="normal"><a href="#__codelineno-0-671">671</a></span>
+<span class="normal"><a href="#__codelineno-0-672">672</a></span>
+<span class="normal"><a href="#__codelineno-0-673">673</a></span>
+<span class="normal"><a href="#__codelineno-0-674">674</a></span>
+<span class="normal"><a href="#__codelineno-0-675">675</a></span>
+<span class="normal"><a href="#__codelineno-0-676">676</a></span>
+<span class="normal"><a href="#__codelineno-0-677">677</a></span>
+<span class="normal"><a href="#__codelineno-0-678">678</a></span>
+<span class="normal"><a href="#__codelineno-0-679">679</a></span>
+<span class="normal"><a href="#__codelineno-0-680">680</a></span>
+<span class="normal"><a href="#__codelineno-0-681">681</a></span>
+<span class="normal"><a href="#__codelineno-0-682">682</a></span>
+<span class="normal"><a href="#__codelineno-0-683">683</a></span>
+<span class="normal"><a href="#__codelineno-0-684">684</a></span>
+<span class="normal"><a href="#__codelineno-0-685">685</a></span>
+<span class="normal"><a href="#__codelineno-0-686">686</a></span>
+<span class="normal"><a href="#__codelineno-0-687">687</a></span>
+<span class="normal"><a href="#__codelineno-0-688">688</a></span>
+<span class="normal"><a href="#__codelineno-0-689">689</a></span>
+<span class="normal"><a href="#__codelineno-0-690">690</a></span>
+<span class="normal"><a href="#__codelineno-0-691">691</a></span>
+<span class="normal"><a href="#__codelineno-0-692">692</a></span>
+<span class="normal"><a href="#__codelineno-0-693">693</a></span>
+<span class="normal"><a href="#__codelineno-0-694">694</a></span>
+<span class="normal"><a href="#__codelineno-0-695">695</a></span>
+<span class="normal"><a href="#__codelineno-0-696">696</a></span>
+<span class="normal"><a href="#__codelineno-0-697">697</a></span>
+<span class="normal"><a href="#__codelineno-0-698">698</a></span>
+<span class="normal"><a href="#__codelineno-0-699">699</a></span>
+<span class="normal"><a href="#__codelineno-0-700">700</a></span>
+<span class="normal"><a href="#__codelineno-0-701">701</a></span>
+<span class="normal"><a href="#__codelineno-0-702">702</a></span>
+<span class="normal"><a href="#__codelineno-0-703">703</a></span>
+<span class="normal"><a href="#__codelineno-0-704">704</a></span>
+<span class="normal"><a href="#__codelineno-0-705">705</a></span>
+<span class="normal"><a href="#__codelineno-0-706">706</a></span>
+<span class="normal"><a href="#__codelineno-0-707">707</a></span>
+<span class="normal"><a href="#__codelineno-0-708">708</a></span>
+<span class="normal"><a href="#__codelineno-0-709">709</a></span>
+<span class="normal"><a href="#__codelineno-0-710">710</a></span>
+<span class="normal"><a href="#__codelineno-0-711">711</a></span>
+<span class="normal"><a href="#__codelineno-0-712">712</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-637" name="__codelineno-0-637"></a><span class="k">def</span><span class="w"> </span><span class="nf">spurious_correlation_level</span><span class="p">(</span>
+<a id="__codelineno-0-638" name="__codelineno-0-638"></a>    <span class="n">X</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="n">NDArray</span><span class="p">,</span>
+<a id="__codelineno-0-639" name="__codelineno-0-639"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="__codelineno-0-640" name="__codelineno-0-640"></a>    <span class="n">correlation_method</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-641" name="__codelineno-0-641"></a>    <span class="n">n_permutations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
+<a id="__codelineno-0-642" name="__codelineno-0-642"></a>    <span class="n">quantiles</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">,</span> <span class="mf">0.99</span><span class="p">),</span>
+<a id="__codelineno-0-643" name="__codelineno-0-643"></a>    <span class="n">random_state</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<a id="__codelineno-0-644" name="__codelineno-0-644"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<a id="__codelineno-0-645" name="__codelineno-0-645"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;How high abs(r) can be by chance, for these patients and features.</span>
+<a id="__codelineno-0-646" name="__codelineno-0-646"></a>
+<a id="__codelineno-0-647" name="__codelineno-0-647"></a><span class="sd">    High-dimensional data hold many spurious correlations (Clarke et al. 2008).</span>
+<a id="__codelineno-0-648" name="__codelineno-0-648"></a><span class="sd">    Each permutation shuffles each feature on its own: the values of each</span>
+<a id="__codelineno-0-649" name="__codelineno-0-649"></a><span class="sd">    feature stay, but no feature is linked to another. The function then</span>
+<a id="__codelineno-0-650" name="__codelineno-0-650"></a><span class="sd">    computes abs(r) of all feature pairs, as the module reducers do.</span>
+<a id="__codelineno-0-651" name="__codelineno-0-651"></a>
+<a id="__codelineno-0-652" name="__codelineno-0-652"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-653" name="__codelineno-0-653"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-654" name="__codelineno-0-654"></a><span class="sd">    X : DataFrame or array of shape (n_samples, n_features)</span>
+<a id="__codelineno-0-655" name="__codelineno-0-655"></a><span class="sd">        The data, with at least 3 rows and 2 features. A pair with missing</span>
+<a id="__codelineno-0-656" name="__codelineno-0-656"></a><span class="sd">        values uses the rows where both features have a value.</span>
+<a id="__codelineno-0-657" name="__codelineno-0-657"></a><span class="sd">    correlation_method : str, default=&quot;spearman&quot;</span>
+<a id="__codelineno-0-658" name="__codelineno-0-658"></a><span class="sd">        A correlation of the module reducers: &quot;spearman&quot;, &quot;pearson&quot;,</span>
+<a id="__codelineno-0-659" name="__codelineno-0-659"></a><span class="sd">        &quot;kendall&quot;, &quot;bicor&quot; or &quot;gaussian_rank&quot;.</span>
+<a id="__codelineno-0-660" name="__codelineno-0-660"></a><span class="sd">    n_permutations : int, default=100</span>
+<a id="__codelineno-0-661" name="__codelineno-0-661"></a><span class="sd">        The number of shuffled data sets.</span>
+<a id="__codelineno-0-662" name="__codelineno-0-662"></a><span class="sd">    quantiles : sequence of float, default=(0.5, 0.95, 0.99)</span>
+<a id="__codelineno-0-663" name="__codelineno-0-663"></a><span class="sd">        The quantiles to report, each in (0, 1).</span>
+<a id="__codelineno-0-664" name="__codelineno-0-664"></a><span class="sd">    random_state : int, optional, default=42</span>
+<a id="__codelineno-0-665" name="__codelineno-0-665"></a><span class="sd">        The seed of the shuffles.</span>
+<a id="__codelineno-0-666" name="__codelineno-0-666"></a>
+<a id="__codelineno-0-667" name="__codelineno-0-667"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-668" name="__codelineno-0-668"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-669" name="__codelineno-0-669"></a><span class="sd">    levels : DataFrame</span>
+<a id="__codelineno-0-670" name="__codelineno-0-670"></a><span class="sd">        One row for each quantile: ``quantile``; ``pair``, the quantile of</span>
+<a id="__codelineno-0-671" name="__codelineno-0-671"></a><span class="sd">        abs(r) over the pairs of a shuffled data set (the mean over the</span>
+<a id="__codelineno-0-672" name="__codelineno-0-672"></a><span class="sd">        permutations); and ``largest``, the quantile of the largest abs(r) of</span>
+<a id="__codelineno-0-673" name="__codelineno-0-673"></a><span class="sd">        a shuffled data set. A module rule below ``largest`` can join features</span>
+<a id="__codelineno-0-674" name="__codelineno-0-674"></a><span class="sd">        that have no link. For ``similarity=&quot;signed&quot;``, the matching</span>
+<a id="__codelineno-0-675" name="__codelineno-0-675"></a><span class="sd">        similarity is (1 + r) / 2.</span>
+<a id="__codelineno-0-676" name="__codelineno-0-676"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-677" name="__codelineno-0-677"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.reducers._modules</span><span class="w"> </span><span class="kn">import</span> <span class="n">CORRELATION_METHODS</span><span class="p">,</span> <span class="n">_feature_correlation</span>
+<a id="__codelineno-0-678" name="__codelineno-0-678"></a>
+<a id="__codelineno-0-679" name="__codelineno-0-679"></a>    <span class="k">if</span> <span class="n">correlation_method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CORRELATION_METHODS</span><span class="p">:</span>
+<a id="__codelineno-0-680" name="__codelineno-0-680"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+<a id="__codelineno-0-681" name="__codelineno-0-681"></a>            <span class="sa">f</span><span class="s2">&quot;correlation_method must be one of </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">CORRELATION_METHODS</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
+<a id="__codelineno-0-682" name="__codelineno-0-682"></a>            <span class="sa">f</span><span class="s2">&quot;got </span><span class="si">{</span><span class="n">correlation_method</span><span class="si">!r}</span><span class="s2">.&quot;</span>
+<a id="__codelineno-0-683" name="__codelineno-0-683"></a>        <span class="p">)</span>
+<a id="__codelineno-0-684" name="__codelineno-0-684"></a>    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_permutations</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_permutations</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
+<a id="__codelineno-0-685" name="__codelineno-0-685"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;n_permutations must be a positive integer, got </span><span class="si">{</span><span class="n">n_permutations</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-686" name="__codelineno-0-686"></a>    <span class="k">if</span> <span class="n">n_permutations</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+<a id="__codelineno-0-687" name="__codelineno-0-687"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;n_permutations must be a positive integer, got </span><span class="si">{</span><span class="n">n_permutations</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-688" name="__codelineno-0-688"></a>    <span class="n">levels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">quantiles</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<a id="__codelineno-0-689" name="__codelineno-0-689"></a>    <span class="k">if</span> <span class="n">levels</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">levels</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">((</span><span class="n">levels</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">levels</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+<a id="__codelineno-0-690" name="__codelineno-0-690"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;quantiles must be numbers in (0, 1), got </span><span class="si">{</span><span class="n">quantiles</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-691" name="__codelineno-0-691"></a>    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<a id="__codelineno-0-692" name="__codelineno-0-692"></a>    <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+<a id="__codelineno-0-693" name="__codelineno-0-693"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;X must have at least 3 rows and 2 features, got shape </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-694" name="__codelineno-0-694"></a>    <span class="n">pairwise</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">())</span>
+<a id="__codelineno-0-695" name="__codelineno-0-695"></a>    <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu_indices</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-696" name="__codelineno-0-696"></a>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">random_state</span><span class="p">)</span>
+<a id="__codelineno-0-697" name="__codelineno-0-697"></a>    <span class="n">pair_levels</span><span class="p">,</span> <span class="n">largest</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+<a id="__codelineno-0-698" name="__codelineno-0-698"></a>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_permutations</span><span class="p">):</span>
+<a id="__codelineno-0-699" name="__codelineno-0-699"></a>        <span class="n">shuffled</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permuted</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># each column on its own</span>
+<a id="__codelineno-0-700" name="__codelineno-0-700"></a>        <span class="n">r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">_feature_correlation</span><span class="p">(</span><span class="n">shuffled</span><span class="p">,</span> <span class="n">correlation_method</span><span class="p">,</span> <span class="n">pairwise</span><span class="p">)[</span><span class="n">upper</span><span class="p">])</span>
+<a id="__codelineno-0-701" name="__codelineno-0-701"></a>        <span class="n">r</span> <span class="o">=</span> <span class="n">r</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">r</span><span class="p">)]</span>
+<a id="__codelineno-0-702" name="__codelineno-0-702"></a>        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-0-703" name="__codelineno-0-703"></a>            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No feature pair has a defined correlation.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-704" name="__codelineno-0-704"></a>        <span class="n">pair_levels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">levels</span><span class="p">))</span>
+<a id="__codelineno-0-705" name="__codelineno-0-705"></a>        <span class="n">largest</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+<a id="__codelineno-0-706" name="__codelineno-0-706"></a>    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+<a id="__codelineno-0-707" name="__codelineno-0-707"></a>        <span class="p">{</span>
+<a id="__codelineno-0-708" name="__codelineno-0-708"></a>            <span class="s2">&quot;quantile&quot;</span><span class="p">:</span> <span class="n">levels</span><span class="p">,</span>
+<a id="__codelineno-0-709" name="__codelineno-0-709"></a>            <span class="s2">&quot;pair&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">pair_levels</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+<a id="__codelineno-0-710" name="__codelineno-0-710"></a>            <span class="s2">&quot;largest&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">largest</span><span class="p">,</span> <span class="n">levels</span><span class="p">),</span>
+<a id="__codelineno-0-711" name="__codelineno-0-711"></a>        <span class="p">}</span>
+<a id="__codelineno-0-712" name="__codelineno-0-712"></a>    <span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="eigenradiomics.analysis.compare_modules" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">eigenradiomics.analysis.compare_modules</span>
+
+
+</h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compare_modules</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">second</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>How well two module solutions agree.</p>
+<p>Each normalization can give another answer from the same data (Clarke et
+al. 2008). Fit the modules two ways, for example with two correlations or
+with and without a preprocessing step, and compare them here.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>first</code>
+            </td>
+            <td>
+                  <code>fitted module reducer or Series</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A fitted module reducer, or a Series of module labels indexed by the
+feature names ("grey" or a missing value marks an unassigned feature).
+Only the features in both solutions count.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>second</code>
+            </td>
+            <td>
+                  <code>fitted module reducer or Series</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A fitted module reducer, or a Series of module labels indexed by the
+feature names ("grey" or a missing value marks an unassigned feature).
+Only the features in both solutions count.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+<th>Name</th>          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+<td><code>agreement</code></td>            <td>
+                  <code><span title="dict">dict</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>adjusted_rand_index</code> of the two labelings over the shared features
+(grey counts as one label; 1 is the same partition, and about 0 is the
+agreement of chance), <code>n_features</code> (the shared features), and
+<code>n_modules_first</code> and <code>n_modules_second</code> (without grey).</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+<td><code>table</code></td>            <td>
+                  <code><span title="DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>One row for each module of <em>first</em>, the largest first: <code>module</code>,
+<code>size</code>, <code>match</code> (the module of <em>second</em> with the highest Jaccard
+index, or None without overlap), <code>match_size</code>, <code>shared</code>,
+<code>jaccard</code>, and <code>grey</code> (the module features that are grey in
+<em>second</em>).</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>eigenradiomics/analysis.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-733">733</a></span>
+<span class="normal"><a href="#__codelineno-0-734">734</a></span>
+<span class="normal"><a href="#__codelineno-0-735">735</a></span>
+<span class="normal"><a href="#__codelineno-0-736">736</a></span>
+<span class="normal"><a href="#__codelineno-0-737">737</a></span>
+<span class="normal"><a href="#__codelineno-0-738">738</a></span>
+<span class="normal"><a href="#__codelineno-0-739">739</a></span>
+<span class="normal"><a href="#__codelineno-0-740">740</a></span>
+<span class="normal"><a href="#__codelineno-0-741">741</a></span>
+<span class="normal"><a href="#__codelineno-0-742">742</a></span>
+<span class="normal"><a href="#__codelineno-0-743">743</a></span>
+<span class="normal"><a href="#__codelineno-0-744">744</a></span>
+<span class="normal"><a href="#__codelineno-0-745">745</a></span>
+<span class="normal"><a href="#__codelineno-0-746">746</a></span>
+<span class="normal"><a href="#__codelineno-0-747">747</a></span>
+<span class="normal"><a href="#__codelineno-0-748">748</a></span>
+<span class="normal"><a href="#__codelineno-0-749">749</a></span>
+<span class="normal"><a href="#__codelineno-0-750">750</a></span>
+<span class="normal"><a href="#__codelineno-0-751">751</a></span>
+<span class="normal"><a href="#__codelineno-0-752">752</a></span>
+<span class="normal"><a href="#__codelineno-0-753">753</a></span>
+<span class="normal"><a href="#__codelineno-0-754">754</a></span>
+<span class="normal"><a href="#__codelineno-0-755">755</a></span>
+<span class="normal"><a href="#__codelineno-0-756">756</a></span>
+<span class="normal"><a href="#__codelineno-0-757">757</a></span>
+<span class="normal"><a href="#__codelineno-0-758">758</a></span>
+<span class="normal"><a href="#__codelineno-0-759">759</a></span>
+<span class="normal"><a href="#__codelineno-0-760">760</a></span>
+<span class="normal"><a href="#__codelineno-0-761">761</a></span>
+<span class="normal"><a href="#__codelineno-0-762">762</a></span>
+<span class="normal"><a href="#__codelineno-0-763">763</a></span>
+<span class="normal"><a href="#__codelineno-0-764">764</a></span>
+<span class="normal"><a href="#__codelineno-0-765">765</a></span>
+<span class="normal"><a href="#__codelineno-0-766">766</a></span>
+<span class="normal"><a href="#__codelineno-0-767">767</a></span>
+<span class="normal"><a href="#__codelineno-0-768">768</a></span>
+<span class="normal"><a href="#__codelineno-0-769">769</a></span>
+<span class="normal"><a href="#__codelineno-0-770">770</a></span>
+<span class="normal"><a href="#__codelineno-0-771">771</a></span>
+<span class="normal"><a href="#__codelineno-0-772">772</a></span>
+<span class="normal"><a href="#__codelineno-0-773">773</a></span>
+<span class="normal"><a href="#__codelineno-0-774">774</a></span>
+<span class="normal"><a href="#__codelineno-0-775">775</a></span>
+<span class="normal"><a href="#__codelineno-0-776">776</a></span>
+<span class="normal"><a href="#__codelineno-0-777">777</a></span>
+<span class="normal"><a href="#__codelineno-0-778">778</a></span>
+<span class="normal"><a href="#__codelineno-0-779">779</a></span>
+<span class="normal"><a href="#__codelineno-0-780">780</a></span>
+<span class="normal"><a href="#__codelineno-0-781">781</a></span>
+<span class="normal"><a href="#__codelineno-0-782">782</a></span>
+<span class="normal"><a href="#__codelineno-0-783">783</a></span>
+<span class="normal"><a href="#__codelineno-0-784">784</a></span>
+<span class="normal"><a href="#__codelineno-0-785">785</a></span>
+<span class="normal"><a href="#__codelineno-0-786">786</a></span>
+<span class="normal"><a href="#__codelineno-0-787">787</a></span>
+<span class="normal"><a href="#__codelineno-0-788">788</a></span>
+<span class="normal"><a href="#__codelineno-0-789">789</a></span>
+<span class="normal"><a href="#__codelineno-0-790">790</a></span>
+<span class="normal"><a href="#__codelineno-0-791">791</a></span>
+<span class="normal"><a href="#__codelineno-0-792">792</a></span>
+<span class="normal"><a href="#__codelineno-0-793">793</a></span>
+<span class="normal"><a href="#__codelineno-0-794">794</a></span>
+<span class="normal"><a href="#__codelineno-0-795">795</a></span>
+<span class="normal"><a href="#__codelineno-0-796">796</a></span>
+<span class="normal"><a href="#__codelineno-0-797">797</a></span>
+<span class="normal"><a href="#__codelineno-0-798">798</a></span>
+<span class="normal"><a href="#__codelineno-0-799">799</a></span>
+<span class="normal"><a href="#__codelineno-0-800">800</a></span>
+<span class="normal"><a href="#__codelineno-0-801">801</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-733" name="__codelineno-0-733"></a><span class="k">def</span><span class="w"> </span><span class="nf">compare_modules</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">second</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+<a id="__codelineno-0-734" name="__codelineno-0-734"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;How well two module solutions agree.</span>
+<a id="__codelineno-0-735" name="__codelineno-0-735"></a>
+<a id="__codelineno-0-736" name="__codelineno-0-736"></a><span class="sd">    Each normalization can give another answer from the same data (Clarke et</span>
+<a id="__codelineno-0-737" name="__codelineno-0-737"></a><span class="sd">    al. 2008). Fit the modules two ways, for example with two correlations or</span>
+<a id="__codelineno-0-738" name="__codelineno-0-738"></a><span class="sd">    with and without a preprocessing step, and compare them here.</span>
+<a id="__codelineno-0-739" name="__codelineno-0-739"></a>
+<a id="__codelineno-0-740" name="__codelineno-0-740"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-741" name="__codelineno-0-741"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-742" name="__codelineno-0-742"></a><span class="sd">    first, second : fitted module reducer or Series</span>
+<a id="__codelineno-0-743" name="__codelineno-0-743"></a><span class="sd">        A fitted module reducer, or a Series of module labels indexed by the</span>
+<a id="__codelineno-0-744" name="__codelineno-0-744"></a><span class="sd">        feature names (&quot;grey&quot; or a missing value marks an unassigned feature).</span>
+<a id="__codelineno-0-745" name="__codelineno-0-745"></a><span class="sd">        Only the features in both solutions count.</span>
+<a id="__codelineno-0-746" name="__codelineno-0-746"></a>
+<a id="__codelineno-0-747" name="__codelineno-0-747"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-748" name="__codelineno-0-748"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-749" name="__codelineno-0-749"></a><span class="sd">    agreement : dict</span>
+<a id="__codelineno-0-750" name="__codelineno-0-750"></a><span class="sd">        ``adjusted_rand_index`` of the two labelings over the shared features</span>
+<a id="__codelineno-0-751" name="__codelineno-0-751"></a><span class="sd">        (grey counts as one label; 1 is the same partition, and about 0 is the</span>
+<a id="__codelineno-0-752" name="__codelineno-0-752"></a><span class="sd">        agreement of chance), ``n_features`` (the shared features), and</span>
+<a id="__codelineno-0-753" name="__codelineno-0-753"></a><span class="sd">        ``n_modules_first`` and ``n_modules_second`` (without grey).</span>
+<a id="__codelineno-0-754" name="__codelineno-0-754"></a><span class="sd">    table : DataFrame</span>
+<a id="__codelineno-0-755" name="__codelineno-0-755"></a><span class="sd">        One row for each module of *first*, the largest first: ``module``,</span>
+<a id="__codelineno-0-756" name="__codelineno-0-756"></a><span class="sd">        ``size``, ``match`` (the module of *second* with the highest Jaccard</span>
+<a id="__codelineno-0-757" name="__codelineno-0-757"></a><span class="sd">        index, or None without overlap), ``match_size``, ``shared``,</span>
+<a id="__codelineno-0-758" name="__codelineno-0-758"></a><span class="sd">        ``jaccard``, and ``grey`` (the module features that are grey in</span>
+<a id="__codelineno-0-759" name="__codelineno-0-759"></a><span class="sd">        *second*).</span>
+<a id="__codelineno-0-760" name="__codelineno-0-760"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-761" name="__codelineno-0-761"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">adjusted_rand_score</span>
+<a id="__codelineno-0-762" name="__codelineno-0-762"></a>
+<a id="__codelineno-0-763" name="__codelineno-0-763"></a>    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">_module_labels</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="s2">&quot;first&quot;</span><span class="p">),</span> <span class="n">_module_labels</span><span class="p">(</span><span class="n">second</span><span class="p">,</span> <span class="s2">&quot;second&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-764" name="__codelineno-0-764"></a>    <span class="n">shared</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-0-765" name="__codelineno-0-765"></a>    <span class="k">if</span> <span class="n">shared</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+<a id="__codelineno-0-766" name="__codelineno-0-766"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;first and second have no feature in common.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-767" name="__codelineno-0-767"></a>    <span class="n">n_only</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">shared</span><span class="p">)</span>
+<a id="__codelineno-0-768" name="__codelineno-0-768"></a>    <span class="k">if</span> <span class="n">n_only</span><span class="p">:</span>
+<a id="__codelineno-0-769" name="__codelineno-0-769"></a>        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+<a id="__codelineno-0-770" name="__codelineno-0-770"></a>            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">n_only</span><span class="si">}</span><span class="s2"> feature(s) are in one solution only; they do not count.&quot;</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
+<a id="__codelineno-0-771" name="__codelineno-0-771"></a>        <span class="p">)</span>
+<a id="__codelineno-0-772" name="__codelineno-0-772"></a>    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="n">shared</span><span class="p">],</span> <span class="n">b</span><span class="p">[</span><span class="n">shared</span><span class="p">]</span>
+<a id="__codelineno-0-773" name="__codelineno-0-773"></a>    <span class="n">modules_b</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">b</span> <span class="o">==</span> <span class="n">m</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pd</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">if</span> <span class="n">m</span> <span class="o">!=</span> <span class="s2">&quot;grey&quot;</span><span class="p">}</span>
+<a id="__codelineno-0-774" name="__codelineno-0-774"></a>    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-775" name="__codelineno-0-775"></a>    <span class="k">for</span> <span class="n">module</span> <span class="ow">in</span> <span class="n">pd</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
+<a id="__codelineno-0-776" name="__codelineno-0-776"></a>        <span class="k">if</span> <span class="n">module</span> <span class="o">==</span> <span class="s2">&quot;grey&quot;</span><span class="p">:</span>
+<a id="__codelineno-0-777" name="__codelineno-0-777"></a>            <span class="k">continue</span>
+<a id="__codelineno-0-778" name="__codelineno-0-778"></a>        <span class="n">members</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">a</span> <span class="o">==</span> <span class="n">module</span><span class="p">])</span>
+<a id="__codelineno-0-779" name="__codelineno-0-779"></a>        <span class="n">overlap</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span> <span class="o">&amp;</span> <span class="n">others</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">others</span> <span class="ow">in</span> <span class="n">modules_b</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+<a id="__codelineno-0-780" name="__codelineno-0-780"></a>        <span class="n">jaccard</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="n">n</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span> <span class="o">|</span> <span class="n">modules_b</span><span class="p">[</span><span class="n">m</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">overlap</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">n</span><span class="p">}</span>
+<a id="__codelineno-0-781" name="__codelineno-0-781"></a>        <span class="n">match</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">jaccard</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">jaccard</span><span class="p">[</span><span class="n">m</span><span class="p">],</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<a id="__codelineno-0-782" name="__codelineno-0-782"></a>        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+<a id="__codelineno-0-783" name="__codelineno-0-783"></a>            <span class="p">{</span>
+<a id="__codelineno-0-784" name="__codelineno-0-784"></a>                <span class="s2">&quot;module&quot;</span><span class="p">:</span> <span class="n">module</span><span class="p">,</span>
+<a id="__codelineno-0-785" name="__codelineno-0-785"></a>                <span class="s2">&quot;size&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">),</span>
+<a id="__codelineno-0-786" name="__codelineno-0-786"></a>                <span class="s2">&quot;match&quot;</span><span class="p">:</span> <span class="n">match</span><span class="p">,</span>
+<a id="__codelineno-0-787" name="__codelineno-0-787"></a>                <span class="s2">&quot;match_size&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">modules_b</span><span class="p">[</span><span class="n">match</span><span class="p">])</span> <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-0-788" name="__codelineno-0-788"></a>                <span class="s2">&quot;shared&quot;</span><span class="p">:</span> <span class="n">overlap</span><span class="p">[</span><span class="n">match</span><span class="p">]</span> <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-0-789" name="__codelineno-0-789"></a>                <span class="s2">&quot;jaccard&quot;</span><span class="p">:</span> <span class="n">jaccard</span><span class="p">[</span><span class="n">match</span><span class="p">]</span> <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-0-790" name="__codelineno-0-790"></a>                <span class="s2">&quot;grey&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">((</span><span class="n">b</span><span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">members</span><span class="p">)]</span> <span class="o">==</span> <span class="s2">&quot;grey&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+<a id="__codelineno-0-791" name="__codelineno-0-791"></a>            <span class="p">}</span>
+<a id="__codelineno-0-792" name="__codelineno-0-792"></a>        <span class="p">)</span>
+<a id="__codelineno-0-793" name="__codelineno-0-793"></a>    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;module&quot;</span><span class="p">,</span> <span class="s2">&quot;size&quot;</span><span class="p">,</span> <span class="s2">&quot;match&quot;</span><span class="p">,</span> <span class="s2">&quot;match_size&quot;</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">,</span> <span class="s2">&quot;jaccard&quot;</span><span class="p">,</span> <span class="s2">&quot;grey&quot;</span><span class="p">]</span>
+<a id="__codelineno-0-794" name="__codelineno-0-794"></a>    <span class="n">table</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">&quot;size&quot;</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-795" name="__codelineno-0-795"></a>    <span class="n">agreement</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-0-796" name="__codelineno-0-796"></a>        <span class="s2">&quot;adjusted_rand_index&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">adjusted_rand_score</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">b</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())),</span>
+<a id="__codelineno-0-797" name="__codelineno-0-797"></a>        <span class="s2">&quot;n_features&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">shared</span><span class="p">),</span>
+<a id="__codelineno-0-798" name="__codelineno-0-798"></a>        <span class="s2">&quot;n_modules_first&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">),</span>
+<a id="__codelineno-0-799" name="__codelineno-0-799"></a>        <span class="s2">&quot;n_modules_second&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">modules_b</span><span class="p">),</span>
+<a id="__codelineno-0-800" name="__codelineno-0-800"></a>    <span class="p">}</span>
+<a id="__codelineno-0-801" name="__codelineno-0-801"></a>    <span class="k">return</span> <span class="n">agreement</span><span class="p">,</span> <span class="n">table</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

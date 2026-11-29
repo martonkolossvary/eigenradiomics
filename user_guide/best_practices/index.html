@@ -1343,6 +1343,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#high-dimensional-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High-dimensional data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#figures" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2168,6 +2179,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#high-dimensional-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High-dimensional data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#figures" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2257,6 +2279,19 @@ common source of trouble.</p>
 <li><strong>Module merging</strong> uses <code>merge_policy="auto"</code>: signed (<code>1 - r</code>) for signed and signed hybrid networks, so modules with opposite eigengenes stay apart.</li>
 <li><strong><code>min_module_size</code></strong> controls granularity; too large yields all-grey (no modules → a <code>(n, 0)</code> output, with a warning). Lower it or set <code>include_grey=True</code>.</li>
 <li><strong>Constant features</strong> can't enter the network (they're left unassigned with a warning) — drop them upstream.</li>
+</ul>
+<h2 id="high-dimensional-data">High-dimensional data</h2>
+<p>Radiomic tables often have more features than patients. Clarke et al. (2008)
+list the problems of such data. Each problem has a check:</p>
+<ul>
+<li><strong>Chance correlations.</strong> With 60 patients and 100 unrelated features, the largest abs(r) is about 0.49. <a href="../downstream_analysis/#chance-correlations"><code>spurious_correlation_level</code></a> gives this level for your data. Keep the module thresholds above it.</li>
+<li><strong>Distances lose contrast.</strong> In many dimensions, the nearest and the farthest patient are at almost the same distance: in a simulation, nearest / farthest was 0.03 in 2 dimensions and 0.71 in 100. Cluster the patients on module scores, not on raw features. kNN imputation uses distances too.</li>
+<li><strong>Spurious subtypes.</strong> A silhouette search always finds clusters. Use <a href="../subtypes/#describe-and-check-the-subtypes"><code>subtype_null_test</code></a> and <code>silhouette_samples_</code>.</li>
+<li><strong>Each preprocessing gives another answer.</strong> Compare the modules of two choices with <a href="../downstream_analysis/#compare-two-module-solutions"><code>compare_modules</code></a>.</li>
+<li><strong>Too few events.</strong> Keep about 10 events per variable in the model on the module scores (Peduzzi et al. 1996). With 60 events, use at most 6 scores and covariates together.</li>
+<li><strong>Optimistic validation.</strong> The cross-validation score of a pipeline that you also tuned is too high. Use nested cross-validation, and confirm the result in an independent cohort.</li>
+<li><strong>Lost signals.</strong> A grey feature, or a weak member of a module, can still relate to the outcome. Test it on its own with the feature models before you drop it.</li>
+<li><strong>Self-fulfilling interpretation.</strong> A family enrichment describes a module. It does not prove a mechanism.</li>
 </ul>
 <h2 id="figures">Figures</h2>
 <ul>

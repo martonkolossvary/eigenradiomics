@@ -2575,7 +2575,7 @@ The older names <code>wgcna_get_module_assignments()</code>, <code>wgcna_get_mod
 <tr>
 <td><code>correlation_method</code></td>
 <td><code>"pearson"</code></td>
-<td><code>"pearson"</code> or <code>"spearman"</code>. Spearman rank-transforms features for network construction (robust to monotone non-linearities) while keeping eigengene loadings on the original scale.</td>
+<td><code>"pearson"</code>, <code>"spearman"</code>, <code>"kendall"</code>, <code>"bicor"</code> or <code>"gaussian_rank"</code>. The method sets the network; the eigengene loadings stay on the original scale. <code>"bicor"</code> is the robust correlation of the WGCNA authors (R <code>bicor</code>, <code>maxPOutliers = 0.05</code>). See <a href="../#choose-the-correlation">Choose the correlation</a>.</td>
 </tr>
 <tr>
 <td><code>soft_power</code></td>

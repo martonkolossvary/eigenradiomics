@@ -2185,6 +2185,11 @@ with the decision graph and with <code>compute_module_stability</code>.</p>
 <td><code>"cutoff"</code> counts the neighbours; it gives more ties.</td>
 </tr>
 <tr>
+<td><code>correlation_method</code></td>
+<td><code>"spearman"</code></td>
+<td>The correlation behind S. Use <code>"kendall"</code>, <code>"bicor"</code> or <code>"gaussian_rank"</code> when outliers can drive a correlation. See <a href="../#choose-the-correlation">Choose the correlation</a>.</td>
+</tr>
+<tr>
 <td><code>min_module_size</code></td>
 <td><code>2</code></td>
 <td>A noise feature can become a centre; this makes its module grey.</td>

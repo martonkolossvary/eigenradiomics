@@ -1405,6 +1405,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#choose-the-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose the correlation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose the correlation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#preprocess-before-the-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preprocess before the correlation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reducers-directory" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2169,6 +2197,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#choose-the-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choose the correlation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choose the correlation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#preprocess-before-the-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preprocess before the correlation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reducers-directory" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2320,6 +2376,131 @@
 </tr>
 </tbody>
 </table>
+<hr />
+<h2 id="choose-the-correlation">Choose the correlation</h2>
+<p>The module reducers (WGCNA, hierarchical, medoid, affinity, density peak and
+transitivity) share <code>correlation_method</code>. It sets the correlation r behind the
+feature similarity S (<code>similarity</code>: |r|, (1 + r)/2 or max(r, 0)). It changes
+how the reducer finds the modules. It does not change the scores: the
+eigengene loadings always use the data that the reducer gets.</p>
+<table>
+<thead>
+<tr>
+<th><code>correlation_method</code></th>
+<th>What it measures</th>
+<th>Resists outliers</th>
+<th>Use it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"spearman"</code> (default; WGCNA: <code>"pearson"</code>)</td>
+<td>The Pearson r of the ranks</td>
+<td>Partly</td>
+<td>Links of any monotone shape. A safe default.</td>
+</tr>
+<tr>
+<td><code>"pearson"</code></td>
+<td>The linear link</td>
+<td>No</td>
+<td>The features are clean and close to normal, for example after <code>RadiomicsPrepTransformer</code>.</td>
+</tr>
+<tr>
+<td><code>"kendall"</code></td>
+<td>Kendall's tau-b: concordant minus discordant patient pairs</td>
+<td>Yes, the most of the rank measures (Croux &amp; Dehon 2010)</td>
+<td>Small samples, many ties, or outliers.</td>
+</tr>
+<tr>
+<td><code>"bicor"</code></td>
+<td>The biweight midcorrelation: a Pearson-type r that gives outliers less weight</td>
+<td>Yes</td>
+<td>Linear links with some outliers. It is the robust choice of the WGCNA authors.</td>
+</tr>
+<tr>
+<td><code>"gaussian_rank"</code></td>
+<td>The Pearson r of the normal scores of the ranks (Boudt et al. 2012)</td>
+<td>Yes</td>
+<td>As Spearman, but as precise as Pearson for normal data.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Kendall's tau is smaller than r</strong> for the same link. For normal data,
+  tau = (2/π) arcsin(r): r = 0.7 gives tau = 0.49, and r = 0.9 gives
+  tau = 0.71. Use a lower <code>min_similarity</code> (hierarchical) or <code>threshold</code>
+  (transitivity) with Kendall. The other measures are close to r for normal
+  data.</li>
+<li><strong><code>"bicor"</code> is R WGCNA <code>bicor(x, maxPOutliers = 0.05)</code></strong>, the setting that
+  the <a href="https://horvath.genetics.ucla.edu/html/CoexpressionNetwork/Rpackages/WGCNA/faq.html">WGCNA FAQ</a>
+  advises. The results equal R within 1e-12. A feature with more than half of
+  its values equal has a median absolute deviation (MAD) of 0. bicor then
+  uses the Pearson score for it, as R does.</li>
+<li><strong>Kendall takes more time.</strong> The time grows with the square of the number of
+  patients: about 1 second for 500 patients and 1,000 features, against
+  0.03 seconds for the other measures.</li>
+<li><strong>Missing values.</strong> With <code>missing_strategy="pairwise"</code>, each feature pair
+  uses the rows where both features have a value, as R
+  <code>use = "pairwise.complete.obs"</code>.</li>
+<li><strong>Check the choice.</strong> Fit two measures and compare the modules with
+  <a href="../user_guide/downstream_analysis/#compare-two-module-solutions"><code>compare_modules</code></a>.
+  <a href="../user_guide/downstream_analysis/#chance-correlations"><code>spurious_correlation_level</code></a>
+  gives the r that chance reaches for your patients and features.</li>
+</ul>
+<p>Not available, and why:</p>
+<ul>
+<li><strong>Distance correlation, mutual information and MIC</strong> measure any link, but
+  they have no sign. A module of features with a link that is not monotone has
+  no shared first principal component, so its eigengene is poor. They are also
+  slow for many features.</li>
+<li><strong>Shepherd's pi and skipped correlations</strong> remove the outliers of each pair
+  with a robust fit. Thousands of pairs need thousands of fits, which is too
+  slow.</li>
+<li><strong>Percentage bend and winsorized correlations</strong> are close to bicor. A
+  winsorized correlation is Pearson after
+  <code>RadiomicsPrepTransformer(skip_yeo_johnson=True)</code>.</li>
+</ul>
+<h3 id="preprocess-before-the-correlation">Preprocess before the correlation</h3>
+<p>To change the data of both the modules and the scores, put a transformer
+before the reducer in a <code>Pipeline</code>. The pipeline fits the transformer on the
+training rows only, so cross-validation stays free of leakage. A z-score
+alone does not change a correlation. Winsorizing, Yeo-Johnson and a log do.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Transformer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Winsorize, Yeo-Johnson and z-score (keeps missing values)</td>
+<td><code>RadiomicsPrepTransformer</code></td>
+</tr>
+<tr>
+<td>Log of positive features</td>
+<td><code>FunctionTransformer(np.log1p, feature_names_out="one-to-one")</code> (scikit-learn)</td>
+</tr>
+<tr>
+<td>Batch (scanner or centre)</td>
+<td><code>ComBatHarmonizer</code>, with the batch through metadata routing</td>
+</tr>
+<tr>
+<td>Size</td>
+<td><code>SizeAdjuster</code>, before the pipeline: it needs the size of each row</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">HierarchicalModuleReducer</span><span class="p">,</span> <span class="n">RadiomicsPrepTransformer</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">pipe</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="p">(</span><span class="s2">&quot;prep&quot;</span><span class="p">,</span> <span class="n">RadiomicsPrepTransformer</span><span class="p">()</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="n">transform</span><span class="o">=</span><span class="s2">&quot;pandas&quot;</span><span class="p">)),</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="p">(</span><span class="s2">&quot;modules&quot;</span><span class="p">,</span> <span class="n">HierarchicalModuleReducer</span><span class="p">(</span><span class="n">correlation_method</span><span class="o">=</span><span class="s2">&quot;bicor&quot;</span><span class="p">,</span> <span class="n">missing_strategy</span><span class="o">=</span><span class="s2">&quot;pairwise&quot;</span><span class="p">)),</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">])</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">pipe</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>   <span class="c1"># X_train can have missing values</span>
+</code></pre></div>
 <hr />
 <h2 id="reducers-directory">Reducers Directory</h2>
 <table>

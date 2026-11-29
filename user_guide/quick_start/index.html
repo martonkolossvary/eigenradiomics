@@ -2108,6 +2108,9 @@ the data to an ndarray, validation falls back to feature order. See
 <p>The module names are the R WGCNA colours: turquoise is the largest module, then
 blue, brown, yellow and so on. The modules change with the data, so read the
 names from <code>reducer.module_names_</code>. Do not type them in your code.</p>
+<p>The figures draw the modules in the <code>module_palette</code> colours, so a name such as
+"turquoise" does not match its colour. <code>rename_modules()</code> names the modules M1,
+M2, ... by size for a figure; <code>colors="r"</code> draws the R colours.</p>
 <p>These diagnostics make it easier to decide whether to keep the auto-selected
 soft power or refit with an explicit value. See the
 <a href="../../reducers/wgcna/">WGCNA Reducer</a> guide for the full diagnostic set.</p>

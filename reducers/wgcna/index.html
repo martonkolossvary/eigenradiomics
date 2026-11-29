@@ -2543,8 +2543,11 @@ setting gives the earlier values exactly (the score names now name the modules).
 <p>With <code>tree_cut="r"</code>, the modules also get the R WGCNA colours, as R
 <code>labels2colors</code> gives them (<code>standardColors()</code>): turquoise for the largest
 module, then blue, brown, yellow, green and so on. The first PyWGCNA colours are
-grey shades, such as dimgrey and silver. <code>wgcna_plot_dendrogram()</code> and
-<code>plot_clustered_heatmap()</code> draw the R colours with their R values.</p>
+grey shades, such as dimgrey and silver. By default, the figures draw the
+modules in the <code>module_palette</code> colours, in R order. <code>wgcna_plot_dendrogram(colors="r")</code>
+and <code>plot_clustered_heatmap(..., cluster_colors="r")</code> draw the R colours with their
+R values, to match R WGCNA figures. <code>rename_modules()</code> names the modules M1, M2,
+... by size, so that no module name reads as a colour.</p>
 <hr />
 <h2 id="references">References</h2>
 <ul>

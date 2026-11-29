@@ -2387,13 +2387,25 @@ in R order) with the unassigned label last, and more than 12 entries end with
 "+ k more".</p>
 <h2 id="colours">Colours</h2>
 <ul>
-<li><strong>Modules</strong>: without <code>cluster_colors</code>, the modules get <code>module_palette</code> colours,
-  from the largest module: the brand purple and magenta first, then colours that
-  stay apart for normal vision and the three colour-vision deficiencies, and away
-  from the heatmap colours and the family colours. Above 12 modules, a warning
-  says that colour alone no longer separates them. Module names that are all R
-  WGCNA colours (the <code>WGCNAReducer</code> modules) keep their R colours, so that each
-  name matches its colour. The unassigned features are light grey.</li>
+<li><strong>Modules</strong>: without <code>cluster_colors</code>, every module gets a <code>module_palette</code>
+  colour in name order (M1, M2, ..., M10; R WGCNA colour names in R order): the
+  brand purple and magenta first, then colours that stay apart for normal vision
+  and the three colour-vision deficiencies, and away from the heatmap colours and
+  the family colours. The colours follow the names only, so a module gets the
+  same colour in every figure of one fit: this heatmap, <code>plot_module_trait_heatmap</code>
+  and <code>wgcna_plot_dendrogram</code> (for a signed heatmap, see below). Above 12 modules,
+  a warning says that colour alone no longer separates them. The unassigned
+  features are light grey.</li>
+<li><strong>R colour names</strong>: the <code>WGCNAReducer</code> modules have R colour names (turquoise,
+  blue, brown, ...). A name such as "turquoise" next to a purple swatch misleads
+  the reader, so the figure gives a warning. <code>rename_modules</code> names the modules
+  M1, M2, ... by size; <code>cluster_colors="r"</code> draws the R colours, to match R WGCNA
+  figures.</li>
+<li><strong>Signed heatmaps</strong>: the module colours keep away from the heatmap colours, so
+  with the azure to pink scale, modules 3 and up get other colours than in the
+  other figures. Pass <code>module_color_map(labels, heatmap=DIVERGING_CMAP)</code> to every
+  figure (<code>cluster_colors=</code>, <code>module_colors=</code> or <code>colors=</code>), so that each module
+  keeps one colour.</li>
 <li><strong>Tree</strong>: a branch whose features are all in one module takes a darker line
   version of the module colour; branches that join modules are grey, and branches
   of unassigned features light grey.</li>
@@ -2401,6 +2413,11 @@ in R order) with the unassigned label last, and more than 12 entries end with
   <code>SEQUENTIAL_COLORS</code> and <code>DIVERGING_COLORS</code>) are public in
   <code>eigenradiomics.plotting</code>, for other figures in the same style.</li>
 </ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">rename_modules</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">labels</span> <span class="o">=</span> <span class="n">rename_modules</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">)</span>  <span class="c1"># turquoise -&gt; M1, blue -&gt; M2, ...</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">sim</span><span class="p">,</span> <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span> <span class="n">cluster_labels</span><span class="o">=</span><span class="n">labels</span><span class="p">)</span>
+</code></pre></div>
 <h2 id="module-edges-and-names">Module edges and names</h2>
 <p><code>show_module_edges=True</code> draws thin lines at the module edges across the heatmap,
 the strips, the tracks and the panel (up to 12 modules), so that a reader can
@@ -2434,7 +2451,7 @@ on the module strip, when the name fits there.</p>
 </tr>
 <tr>
 <td><code>cluster_colors</code></td>
-<td><code>{module: colour}</code> (otherwise R colours for R names, else <code>module_palette</code>)</td>
+<td><code>{module: colour}</code>, or <code>"r"</code> for the R colours of R names (otherwise <code>module_palette</code> colours in name order)</td>
 </tr>
 <tr>
 <td><code>unassigned_label</code></td>

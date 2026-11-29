@@ -18,6 +18,7 @@ from eigenradiomics import (  # noqa: E402
     plot_volcano,
 )
 from eigenradiomics._colors import outline_color  # noqa: E402
+from tests.legend_cases import legend_cells, together  # noqa: E402
 
 
 def _data(n: int = 120):
@@ -828,10 +829,12 @@ def test_volcano_one_column_for_colour_and_marker():
     res.table.loc[res.table["family_group"] == "Texture", ["p_value", "p_fdr"]] = [1e-4, 1e-3]
     fig = plot_volcano(res, color_by="family_group", marker_by="family_group")
     entries = _legend_entries(fig)
-    texts = [text for text, _ in entries]
     groups = ("Intensity", "Morphology", "Texture")
-    assert texts[:-2] == list(groups)  # each group once, in the group order, no headings
-    assert texts[-2:] == ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
+    significance = ("FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)")
+    assert {text for text, _ in entries} == {*groups, *significance}  # no headings
+    cells = legend_cells(fig)
+    assert together(cells, groups) and together(cells, significance)  # each block in order
+    assert cells["Texture"] != cells[significance[0]]
     handles = dict(entries)
     assert handles["Texture"].get_markerfacecolor() == "#5FECD4"  # the family-group colour
     assert handles["Texture"].get_markeredgecolor() == outline_color("#5FECD4")  # its outline
@@ -902,6 +905,7 @@ def test_the_volcano_legend_fits_the_figure(n_tiers, color_by, marker_by):
     box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
     assert box.x0 >= 0 and box.x1 <= fig.bbox.width  # nothing is cut off
     assert len(entries) >= 5
+    assert together(legend_cells(fig), ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"])
     plt.close(fig)
 
 

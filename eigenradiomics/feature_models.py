@@ -1604,10 +1604,13 @@ def _volcano_legend(
     """The figure legend of a volcano plot, below the panels.
 
     *significance_labels* replaces the texts of the filled and the open marker,
-    *extra* adds handles (for example lines) after them, and *columns* sets the
-    number of legend columns. Without *columns*, a legend wider than the figure
-    wraps into more rows, and a group of entries (a family heading with its
-    families) stays in one column.
+    and *extra* adds handles (for example lines) after them. The entries come in
+    blocks: the colour categories, the marker categories (or a family heading
+    with its families), the significance pair and the *extra* handles. A block
+    is never split. All entries go in one row when they fit the figure width
+    (not with headings); else one block goes in each column, and whole blocks
+    stack when that is still too wide. *columns* sets the most columns: one row
+    needs a column for each entry, and else each column holds whole blocks.
     """
     from matplotlib.lines import Line2D
 
@@ -1635,7 +1638,6 @@ def _volcano_legend(
         f"FDR ≥ {fdr_alpha:g} (open)",
     )
     significance = [
-        blank("Significance"),
         point(
             "o",
             "0.25" if color_map else _SIG_HIGHLIGHT,
@@ -1643,14 +1645,14 @@ def _volcano_legend(
             filled_label,
         ),
         point("o", "none", _NONSIG_EDGE, open_label),
-        *extra,
     ]
     # One column sets both colour and marker: one legend entry per category, with both.
     same = has_color and has_marker and marker_by == color_by
     nested = not same and has_color and has_marker and _is_nested(shown, marker_by, color_by)  # type: ignore[arg-type]
     headings: list[str] = ["Significance"]
+    blocks: list[list[Any]]
     if same:
-        handles = [
+        categories = [
             point(
                 marker_map[c],
                 color_map.get(c, _NONSIG_COLOR),
@@ -1659,9 +1661,7 @@ def _volcano_legend(
             )
             for c in marker_cats
         ]
-        handles += significance[1:]
-        blocks = [[handle] for handle in handles]
-        ncol = len(blocks)
+        blocks = [categories, significance, list(extra)]
     elif nested:
         groups = []
         for category in _in_order(
@@ -1684,30 +1684,28 @@ def _volcano_legend(
                 ]
             )
             headings.append(category)
-        groups.append(significance)
+        groups.append([blank("Significance"), *significance, *extra])
         blocks = groups
-        ncol = len(blocks)
     else:
-        handles = [
+        colours = [
             point("o", colour, outline_color(colour), str(category))
             for category, colour in color_map.items()
         ]
-        handles += [
+        markers = [
             point(marker, "white", "black", labels.get(c, str(c)))
             for c, marker in marker_map.items()
         ]
-        handles += significance[1:]
-        blocks = [[handle] for handle in handles]
-        ncol = min(len(blocks), 5)
+        blocks = [colours, markers, significance, list(extra)]
+    blocks = [block for block in blocks if block]
 
-    def draw(n_columns: int) -> Any:
-        """The legend with the blocks packed into *n_columns* columns, row by row.
+    def draw(parts: list[list[Any]], n_columns: int) -> Any:
+        """The legend with the blocks *parts* packed into *n_columns* columns, row by row.
 
         The blocks of one row of blocks get the same depth, so that the columns
         line up; a blank row separates two rows of groups.
         """
-        bands = [blocks[i : i + n_columns] for i in range(0, len(blocks), n_columns)]
-        gap = 1 if max(len(block) for block in blocks) > 1 else 0
+        bands = [parts[i : i + n_columns] for i in range(0, len(parts), n_columns)]
+        gap = 1 if max(len(block) for block in parts) > 1 else 0
         cells: list[list[Any]] = [[] for _ in range(n_columns)]
         for k, band in enumerate(bands):
             depth = max(len(block) for block in band) + (gap if k < len(bands) - 1 else 0)
@@ -1725,14 +1723,21 @@ def _volcano_legend(
             columnspacing=1.6,
         )
 
-    legend = draw(columns or ncol)
-    if columns is None:  # wrap a legend that is wider than the figure
-        renderer = fig.canvas.get_renderer()
-        n_columns = ncol
-        while n_columns > 1 and legend.get_window_extent(renderer).width > 0.98 * fig.bbox.width:
-            legend.remove()
-            n_columns -= 1
-            legend = draw(n_columns)
+    # The layouts from the widest to the narrowest: every entry in one row (not
+    # with headings), one block in each column, then whole blocks stacked. The
+    # first layout that fits the figure width wins.
+    one_row = [[handle] for block in blocks for handle in block]
+    widest = len(blocks) if columns is None else min(columns, len(blocks))
+    layouts = [(blocks, n) for n in range(widest, 0, -1)]
+    if not nested and (columns is None or columns >= len(one_row)):
+        layouts.insert(0, (one_row, len(one_row)))
+    renderer = fig.canvas.get_renderer()
+    for position, (parts, n_columns) in enumerate(layouts, start=1):
+        legend = draw(parts, n_columns)
+        too_wide = legend.get_window_extent(renderer).width > 0.98 * fig.bbox.width
+        if not too_wide or position == len(layouts):
+            break
+        legend.remove()
     for text in legend.get_texts():
         if text.get_text() in headings:
             text.set_fontweight("bold")

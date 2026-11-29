@@ -451,7 +451,13 @@ def plot_effect_agreement(
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel, row by row.
     legend_columns : int, optional
-        The number of legend columns (default: all entries in one row).
+        The most legend columns. The entries come in groups: the colour
+        categories, the marker categories, the significance pair and the lines.
+        A group is never split: with fewer columns than entries, each group gets
+        its own column, and whole groups stack when there are fewer columns than
+        groups, or when the legend is wider than the figure. The default puts
+        all entries in one row when they fit the figure, else one group in each
+        column.
     fontsize : float
         The base font size in points.
     figsize : tuple, optional

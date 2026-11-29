@@ -17,8 +17,12 @@ from eigenradiomics import (  # noqa: E402
     plot_volcano_grid,
     significance_overlap,
 )
+from tests.legend_cases import legend_cells, together  # noqa: E402
 
 TIERS = ["M1", "M3"]
+FILLED, OPEN = "FDR < 0.05 in both (filled)", "Otherwise (open)"
+EQUAL, FIT = "Equal effect (dashed)", "Least-squares line (solid)"
+UNITS = {"A": "SD", "B": "SD", "C": "SD per unit"}
 
 
 def _result(effects, fdrs, *, scale=1.0, extra_feature=False):
@@ -197,3 +201,80 @@ def test_one_panel_legends_fit_the_figure(marker_by):
         box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
         assert box.x0 >= 0 and box.x1 <= fig.bbox.width
         plt.close(fig)
+
+
+def _families(results, n_families):
+    """Give the features two or three family groups, in the colour order of the groups."""
+    names = ["Intensity", "Morphology", "Texture"] if n_families == 3 else ["Intensity", "Texture"]
+    for result in results.values():
+        number = result.table["feature"].str.extract(r"(\d+)")[0].fillna(0).astype(int)
+        result.table["family_group"] = [names[i % n_families] for i in number]
+    return names
+
+
+@pytest.mark.parametrize("n_families", [2, 3])
+@pytest.mark.parametrize("units", [UNITS, None])
+@pytest.mark.parametrize("columns", [None, 3])
+@pytest.mark.parametrize("n_panels", [1, 2, 3])
+def test_effect_agreement_legend_keeps_each_group_together(n_panels, columns, units, n_families):
+    """The families, the significance pair and the lines each stay in one row or column."""
+    results = _results()
+    families = _families(results, n_families)
+    pairs = [("A", "B"), ("A", "C"), ("B", "C")][:n_panels]
+    fig = plot_effect_agreement(
+        results, TIERS[:1], pairs=pairs, units=units, legend_columns=columns
+    )
+    cells = legend_cells(fig)
+    lines = [line for line in (EQUAL, FIT) if line in cells]
+    assert lines == ([EQUAL] if units and n_panels == 1 else [EQUAL, FIT] if units else [FIT])
+    blocks = [families, [FILLED, OPEN], lines]
+    assert set(cells) == {text for block in blocks for text in block}
+    assert all(together(cells, block) for block in blocks)
+    box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
+    assert box.x0 >= 0 and box.x1 <= fig.bbox.width
+    group_columns = [{cells[text][0] for text in block} for block in blocks]
+    if columns == 3 and n_panels > 1:  # one group in each column
+        assert group_columns == [{0}, {1}, {2}]
+    elif columns == 3:  # one panel is too narrow for three columns: whole groups stack
+        assert all(len(found) == 1 for found in group_columns)
+    plt.close(fig)
+
+
+def test_effect_agreement_with_three_legend_columns_has_one_pair_in_each():
+    """The look before the block packing: each pair of entries in its own column."""
+    fig = plot_effect_agreement(_results(), TIERS, units=UNITS, legend_columns=3)
+    assert legend_cells(fig) == {
+        "Intensity": (0, 0),
+        "Texture": (0, 1),
+        FILLED: (1, 0),
+        OPEN: (1, 1),
+        EQUAL: (2, 0),
+        FIT: (2, 1),
+    }
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("n_families", [2, 3])
+def test_a_legend_that_fits_stays_in_one_row(n_families):
+    """The volcano grid of three panels has room for every entry in one row."""
+    results = _results()
+    families = _families(results, n_families)
+    fig = plot_volcano_grid(results, TIERS)
+    cells = legend_cells(fig)
+    assert {row for _, row in cells.values()} == {0}
+    assert together(cells, families) and together(
+        cells, ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"]
+    )
+    plt.close(fig)
+
+
+def test_a_narrow_legend_stacks_whole_groups():
+    """Two columns for three groups: the third group goes below, whole."""
+    results = _results()
+    fig = plot_effect_agreement(
+        results, TIERS[:1], pairs=[("A", "B")], units=UNITS, legend_columns=2
+    )
+    cells = legend_cells(fig)
+    assert together(cells, ["Intensity", "Texture"]) and together(cells, [FILLED, OPEN])
+    assert cells[EQUAL][1] > max(cells[FILLED][1], cells[OPEN][1])  # in a lower band
+    plt.close(fig)

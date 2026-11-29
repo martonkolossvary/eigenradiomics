@@ -15,6 +15,7 @@ from eigenradiomics.reducers import (
     SparsePCAReducer,
     WGCNAReducer,
 )
+from eigenradiomics.subtypes import SubtypeClusterer
 
 
 def run_estimator_checks() -> tuple[bool, list[tuple[str, bool, str]]]:
@@ -30,6 +31,8 @@ def run_estimator_checks() -> tuple[bool, list[tuple[str, bool, str]]]:
         DensityPeakModuleReducer(n_modules=2, min_module_size=1),
         PCAReducer(n_components=2),
         SparsePCAReducer(n_components=2, random_state=42),
+        SubtypeClusterer(),
+        SubtypeClusterer(method="kmeans", n_clusters=3, random_state=0),
     ]
     results: list[tuple[str, bool, str]] = []
     for estimator in estimators:

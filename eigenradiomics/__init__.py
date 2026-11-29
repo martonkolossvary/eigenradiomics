@@ -108,6 +108,11 @@ from eigenradiomics.reproducibility import (
     plot_reproducibility_histograms,
     write_reproducibility_excel,
 )
+from eigenradiomics.subtypes import (
+    SubtypeClusterer,
+    describe_subtypes,
+    subtype_batch_association,
+)
 
 __all__ = [
     "__version__",
@@ -150,6 +155,9 @@ __all__ = [
     "resolve_duplicates",
     "split_observer_tables",
     "compute_reproducibility",
+    "SubtypeClusterer",
+    "describe_subtypes",
+    "subtype_batch_association",
     "plot_reproducibility_histograms",
     "write_reproducibility_excel",
     "plot_reproducibility",

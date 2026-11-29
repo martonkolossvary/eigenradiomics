@@ -99,6 +99,7 @@ nav:
       - Visualize the clustered heatmap: user_guide/clustered_heatmap.md
       - Downstream statistical analysis: user_guide/downstream_analysis.md
       - Feature–outcome models &amp; volcano: user_guide/feature_models.md
+      - Find patient subtypes: user_guide/subtypes.md
       - Tune in a Pipeline / GridSearchCV: user_guide/pipelines_and_grid_search.md
       - Cookbook & recipes: user_guide/recipes.md
   - Explanation:
@@ -116,6 +117,7 @@ nav:
       - Batch Effects: api/batch_effects.md
       - Plotting: api/plotting.md
       - Clinical & Module-Trait: api/clinical.md
+      - Patient Subtypes: api/subtypes.md
       - Feature Models: api/feature_models.md
       - Comparison: api/comparison.md
       - Cohort Description: api/cohort.md

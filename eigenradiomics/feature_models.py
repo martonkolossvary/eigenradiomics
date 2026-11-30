@@ -2154,6 +2154,40 @@ def _move_legend(
         fig.set_dpi(before)
 
 
+def _hold_legend_under(fig: Any, legend: Any, dpi: float | None = None) -> None:
+    """Freeze a constrained layout and hold its bottom legend a fixed gap under the panels.
+
+    A constrained layout puts an outside legend right under the panels. The
+    panels move up into the figure (their heights shrink by the share of the
+    gap), so that the figure keeps its size; then the top of the legend moves to
+    the gap (``_LEGEND_PAD``) under the lowest drawn artist, measured at *dpi*.
+    """
+    fig.canvas.draw()
+    fig.set_layout_engine("none")
+    renderer = fig.canvas.get_renderer()
+    grid = _panel_extent(fig, renderer)
+    box = legend.get_window_extent(renderer)
+    extra = max(_LEGEND_PAD * fig.dpi - (grid.y0 - box.y1), 0.0) / fig.bbox.height
+    low = box.y1 / fig.bbox.height  # the top of the legend, as a share of the figure
+    if extra > 0 and low + extra < 1:
+        scale = (1 - low - extra) / (1 - low)
+        for ax in fig.axes:
+            pos = ax.get_position()
+            ax.set_position(
+                (pos.x0, low + extra + (pos.y0 - low) * scale, pos.width, pos.height * scale)
+            )
+    _hold_by_top(legend)
+    _move_legend(
+        fig,
+        legend,
+        lambda box, grid: (
+            (grid.x0 + grid.x1 - box.x0 - box.x1) / 2,
+            grid.y0 - _LEGEND_PAD * fig.dpi - box.y1,
+        ),
+        dpi,
+    )
+
+
 def _place_legend(fig: Any, legend: Any, dpi: float | None = None) -> None:
     """Put a figure legend a fixed gap (``_LEGEND_PAD``) under the panels.
 

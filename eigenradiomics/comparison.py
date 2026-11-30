@@ -38,8 +38,10 @@ from eigenradiomics.feature_models import (
     _NONSIG_EDGE,
     _X_LABELS,
     FeatureAssociationResult,
+    _block_legend,
     _check_outlier_strategy,
     _draw_volcano_panel,
+    _hold_legend_under,
     _move_legend,
     _place_legend,
     _symmetric_xlim,
@@ -667,13 +669,11 @@ def plot_significance_upset(
             Patch(facecolor=colour, edgecolor=outline_color(colour), label=str(category))
             for category, colour in color_map.items()
         ]
-        fig.legend(
-            handles=handles,
-            loc="outside lower center",
-            ncol=len(handles),
-            frameon=False,
-            fontsize=fontsize - 1,
+        # One row when it fits the figure width, else as many columns as fit.
+        legend = _block_legend(
+            fig, [[handle] for handle in handles], fontsize, loc="outside lower center"
         )
+        _hold_legend_under(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 

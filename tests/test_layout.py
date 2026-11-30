@@ -315,3 +315,18 @@ def test_forest_keeps_the_tiers_in_one_block_and_warns_on_short_rows(n_tiers, fi
         cells = legend_cells(fig)
         assert together(cells, list(cells))  # one row, or one column
     plt.close(fig)
+
+
+@pytest.mark.parametrize(("n_results", "figsize"), [(3, None), (5, None), (3, (7.0, 3.0))])
+def test_upset_legend_fits_the_width_a_fixed_gap_under_the_dots(n_results, figsize) -> None:
+    from eigenradiomics import plot_significance_upset
+    from tests.test_comparison import _synthetic
+
+    results = _synthetic(n_results=n_results, n_families=2)
+    tiers = ["M3"]
+    fig = _quiet(lambda: plot_significance_upset(results, tiers, figsize=figsize))
+    size = fig.get_size_inches().copy()
+    assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
+    _clean(fig)
+    assert list(fig.get_size_inches()) == pytest.approx(list(size))  # the size stays
+    plt.close(fig)

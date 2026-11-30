@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -781,6 +781,34 @@ def plot_reproducibility_histograms(
     return fig
 
 
+def _clear_letters(fig: Any, letters: Mapping[Any, Any]) -> None:
+    """Wrap a centred panel title that would reach a panel letter, its own or the next one."""
+    from eigenradiomics.feature_models import _text_wrapper
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    balanced = _text_wrapper(fig, renderer)
+    to_mm = 25.4 / fig.dpi
+    marks = [letter.get_window_extent(renderer) for letter in letters.values()]
+    for ax in letters:
+        title = ax.title
+        if not title.get_text().strip():
+            continue
+        box = title.get_window_extent(renderer)
+        level = [m for m in marks if m.y0 <= box.y1 and box.y0 <= m.y1]  # on the title line
+        centre = (box.x0 + box.x1) / 2
+        left = [centre - m.x1 for m in level if m.x1 <= centre]
+        right = [m.x0 - centre for m in level if m.x0 >= centre]
+        half = min([*left, *right], default=None)
+        if half is None or box.width / 2 <= half - 1.5 / to_mm:
+            continue
+        room = 2 * half * to_mm - 3.0
+        lines = [
+            part for line in title.get_text().split("\n") for part in balanced(line, room, title)
+        ]
+        title.set_text("\n".join(lines))
+
+
 def plot_reproducibility(
     datasets: Sequence[pd.DataFrame | NDArray] | None = None,
     *,
@@ -991,9 +1019,10 @@ def plot_reproducibility(
     # synteny panel has no y-axis margin and sits flush against the figure's left
     # edge, so its label is anchored inside the top-left corner (ha="left") to
     # avoid being pushed off-canvas.
+    letters = {}
     for letter_idx, ax in enumerate(active_axes):
         is_synteny = ax is synteny_ax
-        ax.annotate(
+        letters[ax] = ax.annotate(
             chr(ord("A") + letter_idx),
             xy=(0.0, 1.0),
             xycoords="axes fraction",
@@ -1017,10 +1046,12 @@ def plot_reproducibility(
     if show_legend and legend_axes:
         from matplotlib.patches import Rectangle
 
-        from eigenradiomics.feature_models import _wrap_wide_text
+        from eigenradiomics.feature_models import _fit_panel_notes, _wrap_wide_text
         from eigenradiomics.plotting import _fit_legend_row, _fit_row_names
 
         _wrap_wide_text(fig)  # a long title
+        _clear_letters(fig, letters)  # a panel title that would reach a letter wraps
+        _fit_panel_notes(fig)  # the notes of the histograms inside their panel
         # The legend row as high as its legends and the frame around them; in the
         # stacked layout the square histograms keep their row, the synteny takes the rest.
         frame_margin = 0.1 + 2 * 0.012 * fig.get_size_inches()[1]

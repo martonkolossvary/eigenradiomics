@@ -3640,7 +3640,10 @@ def plot_reproducibility_synteny(
         ax2.set_yticks([])
 
     main_ax.set_xticks([0, 1])
-    main_ax.set_xticklabels(observer_labels, fontsize=10, weight="bold")
+    names = main_ax.set_xticklabels(observer_labels, fontsize=10, weight="bold")
+    if len(names) == 2:  # the two observers align inward, so neither passes the panel edge
+        names[0].set_horizontalalignment("left")
+        names[1].set_horizontalalignment("right")
 
     for spine in main_ax.spines.values():
         spine.set_visible(False)

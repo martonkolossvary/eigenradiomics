@@ -143,7 +143,8 @@ def test_linearity_finds_a_bend_and_draws_curves(tmp_path):
         result, label_by={"bent": "Bent"}, ncols=3, x_label="LDL-C fall", path=tmp_path / "c.png"
     )
     assert (tmp_path / "c.png").exists()
-    assert fig.axes[0].get_title().startswith("Bent") and not fig.axes[2].get_visible()
+    assert fig.axes[0].get_title().startswith("Bent")
+    assert len(fig.axes) == 2  # two features in three columns: no empty column
     with pytest.raises(ValueError, match="not in the result"):
         plot_exposure_curves(result, features=["zz"])
     with pytest.raises(ValueError, match="n_knots"):

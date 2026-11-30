@@ -507,3 +507,252 @@ def test_the_corner_rule_is_the_same_in_every_figure_of_a_series() -> None:
         zeros.append(ticks.get(0.0))
         plt.close(fig)
     assert zeros == ["", "", ""]  # the y label 0 goes in every figure
+
+
+def _font_families(path) -> set[str]:
+    """The font families in a saved PDF (a subset tag and the style part dropped)."""
+    import re
+
+    families = set()
+    for name in re.findall(rb"/BaseFont\s*/([A-Za-z0-9+\-_]+)", path.read_bytes()):
+        plain = re.sub(r"^[A-Z]{6}\+", "", name.decode())
+        families.add(re.sub(r"MT$", "", re.split(r"[-,]", plain)[0]))
+    return families
+
+
+def _figures(data) -> dict:
+    from eigenradiomics import (
+        plot_forest,
+        plot_mediation_qq,
+        plot_mediation_summary,
+        plot_significance_upset,
+        plot_volcano_grid,
+    )
+    from tests.test_comparison import _synthetic
+
+    many, exposure, mediator, covariates, result = data
+    groups, kme, track = _modules()
+    hubs = _case(n_modules=3)
+    df, z, labels = _blocks()
+    names = [f"f{i}" for i in range(60)]
+    rng = np.random.default_rng(5)
+    members = pd.Series(rng.choice(["M1", "M2", "grey"], 60), index=names)
+    families = pd.Series([f"Category {k}" for k in rng.integers(0, 3, 60)], index=names)
+    r = pd.DataFrame(rng.uniform(-0.5, 0.5, (3, 3)), index=["A", "B", "C"], columns=list("xyz"))
+    return {
+        "volcano": lambda: plot_volcano(_volcano_result(n_tiers=2)),
+        "volcano grid": lambda: plot_volcano_grid(_synthetic(n_results=2), ["M3"]),
+        "forest": lambda: plot_forest(_volcano_result(n_tiers=2)),
+        "upset": lambda: plot_significance_upset(_synthetic(), ["M3"]),
+        "hubs": lambda: plot_module_hubs(*hubs),
+        "score correlations": lambda: plot_score_correlations(_scores(4, 3)),
+        "geometry": lambda: plot_mediation_geometry(
+            many,
+            exposure,
+            mediator,
+            adjust_for=["age"],
+            covariate_data=covariates,
+            outcomes=list(many.columns[:2]),
+        ),
+        "summary": lambda: plot_mediation_summary({"Set 1": result}, summary_group="all"),
+        "qq": lambda: plot_mediation_qq({"Set 1": result}),
+        "miami": lambda: plot_miami({"Track": track(4.0)}, groups, order=kme),
+        "clustered heatmap": lambda: plot_clustered_heatmap(df, linkage=z, cluster_labels=labels),
+        "composition": lambda: plot_module_composition(members, families),
+        "trait heatmap": lambda: plot_module_trait_heatmap(
+            {"r": r, "p": r.abs(), "p_fdr": r.abs()}
+        ),
+    }
+
+
+FIGURE_NAMES = [
+    "volcano",
+    "volcano grid",
+    "forest",
+    "upset",
+    "hubs",
+    "score correlations",
+    "geometry",
+    "summary",
+    "qq",
+    "miami",
+    "clustered heatmap",
+    "composition",
+    "trait heatmap",
+]
+
+
+@pytest.mark.parametrize("name", FIGURE_NAMES)
+def test_every_figure_draws_one_font_family_math_text_included(mediation, name, tmp_path):
+    from eigenradiomics._plotting import _font_settings
+
+    build = _figures(mediation)[name]
+    matplotlib.rcdefaults()  # each figure sets its own fonts
+    fig = _quiet(build)
+    path = tmp_path / "figure.pdf"
+    fig.savefig(path)
+    assert _font_families(path) == {_font_settings()["mathtext.rm"].replace(" ", "")}
+    plt.close(fig)
+
+
+def test_geometry_rows_take_the_room_of_their_own_titles(mediation) -> None:
+    from eigenradiomics import module_color_map
+
+    many, exposure, mediator, covariates, result = mediation
+    lengths = [22, 30, 36, 36, 70, 44]  # row 1 on one line; row 2 wraps
+    words = "Outcome of a long descriptive name for the panel title with many more words here"
+    titles = {o: (words * 2)[:n].strip() for o, n in zip(many.columns, lengths, strict=True)}
+    fig = _quiet(
+        lambda: plot_mediation_geometry(
+            many,
+            exposure,
+            mediator,
+            adjust_for=["age"],
+            covariate_data=covariates,
+            panel_titles=titles,
+            panel_colors=module_color_map(list(many.columns)),
+        )
+    )
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    panels = [ax for ax in fig.axes if ax.get_title()]
+    for ax in panels:  # the colour strip right above the title, in both rows
+        frame = ax.get_window_extent(renderer)
+        above = [
+            o.get_window_extent(renderer)
+            for o in fig.axes
+            if abs(o.get_window_extent(renderer).x0 - frame.x0) < 1
+            and o.get_window_extent(renderer).y0 > frame.y1
+        ]
+        strip = min(above, key=lambda box: box.y0)
+        assert _mm(fig, strip.y0 - ax.title.get_window_extent(renderer).y1) < 1.5
+    plt.close(fig)
+
+
+def test_no_wrapped_line_ends_with_a_sign() -> None:
+    from tests.layout_checks import lone_words
+
+    names = ["Model 1: baseline value", "Model 2: + clinical factors", "Model 3: + tissue volume"]
+    fig = _quiet(
+        lambda: plot_volcano(
+            _named_tiers(names), square=True, figsize=(130 / 25.4, 3.0), fontsize=11
+        )
+    )
+    lines = [line for ax in fig.axes for line in ax.get_title().split("\n") if line]
+    assert any("\n" in ax.get_title() for ax in fig.axes)  # narrow panels: the titles wrap
+    assert all(any(char.isalnum() for char in line.split()[-1]) for line in lines)
+    assert lone_words(fig) == []
+    plt.close(fig)
+
+
+# Phase 2: the other figures over their hard cases (synthetic data).
+
+
+def test_hub_names_stay_in_the_panel_at_any_data_scale() -> None:
+    from eigenradiomics import plot_hub_significance
+
+    rng = np.random.default_rng(6)
+    names = [f"f{i}" for i in range(40)]
+    kme = pd.DataFrame({"blue": rng.uniform(0.6, 1.0, 40)}, index=names)
+    labels = pd.Series("blue", index=names)
+    for scale in (1e-4, 1.0, 10.0):
+        significance = pd.Series(rng.uniform(0, 1, 40) * scale, index=names)
+        fig = _quiet(
+            lambda significance=significance: plot_hub_significance(
+                kme, significance, labels, target_cluster="blue", top_n_labels=8
+            )
+        )
+        _clean(fig)
+        from matplotlib.text import Text
+
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        frame = fig.axes[0].get_window_extent(renderer)
+        for name in fig.axes[0].texts[:8]:
+            box = Text.get_window_extent(name, renderer)
+            assert frame.x0 - 1 <= box.x0 and box.x1 <= frame.x1 + 1
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("n_categories", [3, 12, 30])
+def test_eigengene_profile_categories_never_touch(n_categories) -> None:
+    from eigenradiomics import plot_eigengene_profiles
+
+    rng = np.random.default_rng(7)
+    eigengenes = pd.DataFrame({"ME_blue": rng.normal(size=120)})
+    labels = [f"Category {k} with a long label" for k in range(n_categories)]
+    trait = pd.Series([labels[k % n_categories] for k in range(120)])
+    fig = _quiet(lambda: plot_eigengene_profiles(eigengenes, trait, trait_name="Group"))
+    _clean(fig)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("n_features", "n_families", "figsize"),
+    [(30, 3, None), (60, 30, None), (50, 3, (4.0, 3.0)), (30, 10, (7.09, 12.0))],
+)
+def test_synteny_legends_fit_and_names_never_touch(n_features, n_families, figsize) -> None:
+    from eigenradiomics.plotting import plot_reproducibility_synteny
+
+    rng = np.random.default_rng(8)
+    features = [f"f{i}" for i in range(n_features)]
+    table = pd.DataFrame({"feature": features, "icc": rng.uniform(0.2, 1.0, n_features)})
+    catalog = pd.DataFrame(
+        {"feature": features, "family": [f"family{k % n_families}" for k in range(n_features)]}
+    )
+    fig = _quiet(lambda: plot_reproducibility_synteny(table, catalog=catalog, figsize=figsize))
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_rwas_manhattan_family_names_never_touch() -> None:
+    from eigenradiomics import FeatureAssociationResult
+    from eigenradiomics.feature_models import plot_rwas_manhattan
+
+    rng = np.random.default_rng(9)
+    sizes = {"Morphology": 3, "Intensity": 4, "Texture": 400, "Histogram": 2}
+    families = [family for family, size in sizes.items() for _ in range(size)]
+    n = len(families)
+    p = rng.uniform(0, 1, n) ** 3
+    table = pd.DataFrame(
+        {
+            "model": "M1",
+            "feature": [f"f{i}" for i in range(n)],
+            "status": "ok",
+            "coef": rng.normal(size=n),
+            "p_value": p,
+            "p_fdr": np.minimum(p * n, 1.0),
+            "family_group": families,
+        }
+    )
+    result = FeatureAssociationResult(table=table, outcome_type="continuous", tiers=["M1"])
+    fig = _quiet(lambda: plot_rwas_manhattan(result, figsize=(5.0, 3.0)))
+    _clean(fig)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("figsize", [None, (3.0, 2.0)])
+def test_mediation_qq_corner_and_small_figures(mediation, figsize) -> None:
+    from eigenradiomics import plot_mediation_qq
+
+    result = mediation[-1]
+    fig = _quiet(lambda: plot_mediation_qq({"Set 1": result, "Set 2": result}, figsize=figsize))
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_mediation_summary_notes_stay_in_their_panel(mediation) -> None:
+    from eigenradiomics import plot_mediation_summary
+
+    result = mediation[-1]
+    fig = _quiet(lambda: plot_mediation_summary({"Set 1": result}, figsize=(6.0, 4.0)))
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        frame = ax.get_window_extent(renderer)
+        for text in ax.texts:
+            if text.get_transform() is ax.transAxes and text.get_visible():
+                box = text.get_window_extent(renderer)
+                assert frame.x0 - 1 <= box.x0 and box.x1 <= frame.x1 + 1
+    assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
+    plt.close(fig)

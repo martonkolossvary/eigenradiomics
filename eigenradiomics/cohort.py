@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -216,15 +215,16 @@ def plot_flow_diagram(
     if not trunk:
         raise ValueError("trunk needs at least one step.")
     apply_science_style()
+    from eigenradiomics.plotting import _wrap_balanced
+
     line = fontsize * 1.3 / 72  # line height in inches
     pad, gap, side_gap, column_gap = 0.09, 0.35, 0.3, 0.45
-    characters = {
-        "box": max(12, int(box_width * 72 / (fontsize * 0.48))),
-        "side": max(12, int(side_width * 72 / (fontsize * 0.48))),
-    }
+    rooms = {"box": box_width - 2 * pad, "side": side_width - 2 * pad}  # inches
 
-    def wrap(text: str, kind: str) -> str:
-        return "\n".join(textwrap.fill(part, characters[kind]) or " " for part in text.split("\n"))
+    def wrap(text: str, kind: str, bold: bool = False) -> str:
+        """Wrap by the drawn width of the text into balanced lines; explicit breaks stay."""
+        lines = _wrap_balanced(text, rooms[kind] * 25.4 - 0.5, fontsize, bold)
+        return "\n".join(part or " " for part in lines)
 
     def height(text: str) -> float:
         return text.count("\n") * line + line + 2 * pad
@@ -245,8 +245,10 @@ def plot_flow_diagram(
         for index, step in enumerate(steps):
             text, side = (step, None) if isinstance(step, str) else step
             text = wrap(text, "box")
-            title_line = heading if index == 0 else ""
-            box_height = height(text) + (line if title_line else 0.0)
+            title_line = wrap(heading, "box", bold=True) if index == 0 and heading else ""
+            box_height = height(text) + (
+                line * (title_line.count("\n") + 1) if title_line else 0.0
+            )
             shapes.append(("box", x - box_width / 2, top, box_width, box_height, text, title_line))
             bottom = top - box_height
             last = index == len(steps) - 1
@@ -292,7 +294,9 @@ def plot_flow_diagram(
     lowest = min(top - h for _, _, top, _, h, _, _ in shapes)
     width = (len(centres) - 1) * pitch + box_width + side_gap + side_width
     margin = 0.15
-    title_space = 0.45 if title else 0.0
+    if title:  # a title wider than the diagram wraps
+        title = "\n".join(_wrap_balanced(title, width * 25.4, fontsize + 2, bold=True))
+    title_space = 0.45 + title.count("\n") * (fontsize + 2) * 1.3 / 72 if title else 0.0
     fig = plt.figure(figsize=(width + 2 * margin, -lowest + 2 * margin + title_space))
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set_xlim(-margin, width + margin)
@@ -303,16 +307,17 @@ def plot_flow_diagram(
             plt.Rectangle((x, top - h), w, h, facecolor="white", edgecolor="black", linewidth=1)
         )
         if heading:
+            heading_h = line * (heading.count("\n") + 1)
             ax.text(
                 x + w / 2,
-                top - pad - line / 2,
+                top - pad - heading_h / 2,
                 heading,
                 ha="center",
                 va="center",
                 fontsize=fontsize,
                 weight="bold",
             )
-            top, h = top - line, h - line
+            top, h = top - heading_h, h - heading_h
         if kind == "box":
             ax.text(
                 x + w / 2,

@@ -278,6 +278,8 @@ def plot_exposure_curves(
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
+    from eigenradiomics.feature_models import _block_legend, _place_legend
+
     chosen = list(features) if features is not None else result.table["feature"].tolist()
     absent = [feature for feature in chosen if feature not in set(result.table["feature"])]
     if absent:
@@ -285,6 +287,7 @@ def plot_exposure_curves(
     if not chosen:
         raise ValueError("no features to draw.")
     apply_science_style(base_size=fontsize)
+    ncols = min(ncols, len(chosen))  # no empty column
     nrows = int(np.ceil(len(chosen) / ncols))
     fig, axes = plt.subplots(
         nrows,
@@ -328,13 +331,9 @@ def plot_exposure_curves(
         Patch(facecolor="0.85", label="Spline 95% CI"),
         Line2D([0], [0], color="black", linewidth=1.2, linestyle="--", label="Straight line"),
     ]
-    legend = fig.legend(
-        handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=fontsize - 1
-    )
+    legend = _block_legend(fig, [[handle] for handle in handles], fontsize)  # fits the width
     if title:
         fig.suptitle(title, weight="bold")
-    fig.tight_layout()
-    fig.canvas.draw()
-    fig.tight_layout(rect=(0, legend.get_window_extent().height / fig.bbox.height + 0.01, 1, 1))
+    _place_legend(fig, legend, dpi)  # a fixed gap under the panels; titles and labels wrap
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

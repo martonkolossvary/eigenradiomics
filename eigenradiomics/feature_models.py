@@ -1992,6 +1992,82 @@ def _fit_line_labels(fig: Any) -> None:
             placed.append(label.get_window_extent(renderer))
 
 
+def _text_wrapper(fig: Any, renderer: Any) -> Callable[..., list[str]]:
+    """A wrap of one line of text, measured with *renderer* in the font of a model text.
+
+    ``balanced(line, limit_mm, like, lines=None)`` wraps *line* to *limit_mm*
+    (or into *lines* lines) with the shortest longest line: a word is never cut,
+    and no short last word stands alone. Math text ($...$) breaks only at
+    spaces outside it.
+    """
+    from matplotlib.text import Text
+
+    from eigenradiomics.plotting import _glue_symbols
+
+    to_mm = 25.4 / fig.dpi
+    probe = Text(0, 0, "")
+    probe.set_figure(fig)
+
+    def width_mm(words: str, like: Any) -> float:
+        """The drawn width of *words* in the font of the text *like*, unturned."""
+        probe.update_from(like)
+        probe.set_rotation(0)
+        probe.set_text(words)
+        return float(probe.get_window_extent(renderer).width * to_mm)
+
+    def words_of(line: str) -> list[str]:
+        """The words of a line; a space inside math text ($...$) does not split."""
+        words: list[str] = []
+        current, math = "", False
+        for char in line:
+            math = not math if char == "$" else math
+            if char == " " and not math:
+                words, current = ([*words, current] if current else words), ""
+            else:
+                current += char
+        return _glue_symbols([*words, current] if current else words)
+
+    def greedy(words: list[str], limit: float, like: Any) -> list[str]:
+        lines: list[str] = []
+        current = ""
+        for word in words:
+            trial = f"{current} {word}" if current else word
+            if current and width_mm(trial, like) > limit:
+                lines.append(current)
+                current = word
+            else:
+                current = trial
+        return [*lines, current] if current else lines
+
+    def balanced(line: str, limit: float, like: Any, lines: int | None = None) -> list[str]:
+        """Wrap a line to *limit* mm (or into *lines* lines) with the shortest longest line.
+
+        A word is never cut; no short last word stands alone.
+        """
+        words = words_of(line)
+        if not words:
+            return [line]
+        if lines is None:
+            if width_mm(line, like) <= limit:
+                return [line]
+            lines = len(greedy(words, limit, like))
+            high = limit
+        else:
+            high = width_mm(line, like)
+        low = max(width_mm(word, like) for word in words)
+        if low >= high:
+            return greedy(words, high, like)
+        for _ in range(14):
+            middle = (low + high) / 2
+            if len(greedy(words, middle, like)) <= lines:
+                high = middle
+            else:
+                low = middle
+        return greedy(words, high, like)
+
+    return balanced
+
+
 def _wrap_wide_text(fig: Any) -> bool:
     """Wrap a title or an axis title that would touch a neighbour panel or the figure edge.
 
@@ -2001,14 +2077,11 @@ def _wrap_wide_text(fig: Any) -> bool:
     wider text wraps: each explicit line on its own, into lines of about equal
     width, so that no short last word stands alone. The titles of one row then
     get the same number of lines where their words allow it (two words or more
-    for each line). A centred title keeps clear of a panel letter at its left,
-    and the letter stays on the first line. Math text stays as it is. Return
+    for each line). A centred title keeps clear of a panel letter at its left
+    (on its first line, where the letter stands). Widths come from the
+    renderer, and math text ($...$) breaks only at spaces outside it. Return
     True when a text changed.
     """
-    from matplotlib.font_manager import weight_dict
-
-    from eigenradiomics.plotting import _wrap_balanced, _wrap_to_lines
-
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     to_mm = 25.4 / fig.dpi
@@ -2035,13 +2108,10 @@ def _wrap_wide_text(fig: Any) -> bool:
         )
         return float(max(min(room_left, room_right), 0.0))
 
-    def is_bold(text: Any) -> bool:
-        weight = text.get_fontweight()
-        return (weight_dict.get(weight, 400) if isinstance(weight, str) else weight) >= 600
+    balanced = _text_wrapper(fig, renderer)
 
     def plain(text: Any) -> bool:
-        label = text.get_text()
-        return bool(label.strip()) and "$" not in label and text.get_visible()
+        return bool(text.get_text().strip()) and text.get_visible()
 
     changed = False
     letters: dict[Any, str] = {}
@@ -2068,11 +2138,10 @@ def _wrap_wide_text(fig: Any) -> bool:
             if length <= min(head_mm, rest_mm) + 0.3:
                 continue
             label = text.get_text()
-            size, bold = text.get_fontsize(), is_bold(text)
             head, *rest = label.split("\n")
-            wrapped = _wrap_balanced(head, max(head_mm, 5.0), size, bold)
-            if rest:
-                wrapped += _wrap_balanced("\n".join(rest), max(rest_mm, 5.0), size, bold)
+            wrapped = balanced(head, max(head_mm, 5.0), text)
+            for line in rest:
+                wrapped += balanced(line, max(rest_mm, 5.0), text)
             if wrapped != label.split("\n"):
                 text.set_text("\n".join(wrapped))
                 changed = True
@@ -2087,10 +2156,19 @@ def _wrap_wide_text(fig: Any) -> bool:
             label = ax.title.get_text()
             if "\n" in label or len(label.split()) < 2 * most:
                 continue
-            wrapped = _wrap_to_lines(label, most, ax.title.get_fontsize(), is_bold(ax.title))
+            wrapped = balanced(label, 0.0, ax.title, lines=most)
             if wrapped != [label]:
                 ax.title.set_text("\n".join(wrapped))
                 changed = True
+    title = getattr(fig, "_suptitle", None)  # a figure title wider than the figure wraps
+    if title is not None and plain(title):
+        room = fig.bbox.width * to_mm - 2 * edge
+        lines = [
+            part for line in title.get_text().split("\n") for part in balanced(line, room, title)
+        ]
+        if lines != title.get_text().split("\n"):
+            title.set_text("\n".join(lines))
+            changed = True
     for ax, letter in letters.items():  # the letter on the first line of its title
         ax._left_title.set_text(letter + "\n" * (len(ax.title.get_text().split("\n")) - 1))
     return changed
@@ -2161,10 +2239,63 @@ def _place_suptitle(fig: Any, dpi: float | None = None) -> None:
         fig.set_dpi(before)
 
 
+def _fit_panel_notes(fig: Any) -> None:
+    """Keep the notes of a panel (texts placed in axes coordinates) inside the panel.
+
+    A note that crosses its panel wraps, each line into balanced lines, to the
+    room from its anchor to the far side of the panel; a note that is then still
+    too wide or higher than the panel gets a smaller font, down to 5 pt.
+    """
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    balanced = _text_wrapper(fig, renderer)
+    to_mm = 25.4 / fig.dpi
+    for ax in fig.axes:
+        if not (ax.get_visible() and ax.axison):  # a diagram without axes places its own texts
+            continue
+        frame = ax.get_window_extent(renderer)
+        for text in ax.texts:
+            if text.get_transform() is not ax.transAxes or not text.get_visible():
+                continue
+            if not text.get_text().strip():
+                continue
+            box = text.get_window_extent(renderer)
+            inside = frame.x0 - 1 <= box.x0 and box.x1 <= frame.x1 + 1
+            if inside and frame.y0 - 1 <= box.y0 and box.y1 <= frame.y1 + 1:
+                continue
+            x = ax.transAxes.transform(text.get_position())[0]
+            rooms = {"left": frame.x1 - x, "right": x - frame.x0}
+            room_px = rooms.get(text.get_horizontalalignment(), 2 * min(rooms.values()))
+            room = room_px * to_mm - 1.0
+            original, start = text.get_text(), float(text.get_fontsize())
+            size, fits = start, False
+            while size >= 5.0 and not fits:
+                text.set_fontsize(size)
+                lines = [
+                    part for line in original.split("\n") for part in balanced(line, room, text)
+                ]
+                text.set_text("\n".join(lines))
+                box = text.get_window_extent(renderer)
+                fits = box.width * to_mm <= room + 0.5 and box.height <= frame.height
+                size -= 0.5
+            if not fits:  # no readable form fits: the note stays as it was
+                text.set_text(original)
+                text.set_fontsize(start)
+                warnings.warn(
+                    "A note does not fit its panel, even at 5 pt; use a larger figsize or a "
+                    "smaller fontsize.",
+                    stacklevel=4,
+                )
+
+
 def _finish_panels(fig: Any) -> None:
-    """The checks after the layout: direct labels of lines, corner tick labels, figure title."""
+    """The checks after the layout: panel notes, line labels, crowded and corner tick labels."""
+    from eigenradiomics.comparison import _clear_tick_labels
+
+    _fit_panel_notes(fig)
     fig.canvas.draw()
     _fit_line_labels(fig)
+    _clear_tick_labels(fig, [ax for ax in fig.axes if ax.get_visible() and ax.axison])
     _clear_corner_labels(fig)
 
 
@@ -2467,6 +2598,38 @@ def _draw_volcano_panel(
     )
     labels.append((p_text, nominal))
     ax._eigen_line_labels = labels  # placed by _fit_line_labels after the layout
+
+
+def _stagger_tick_labels(fig: Any, axis: Any, gap_mm: float = 1.0) -> None:
+    """Put a flat x tick label that would touch the one before it on a lower line.
+
+    Each label takes the first line where it keeps *gap_mm* from the label
+    before it on that line, so close labels alternate between lines.
+    """
+    from eigenradiomics.comparison import _labelled_ticks
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    ticks = sorted(_labelled_ticks(axis), key=lambda tick: tick.get_loc())
+    if len(ticks) < 2 or any(tick.label1.get_rotation() % 180 for tick in ticks):
+        return
+    gap = gap_mm / 25.4 * fig.dpi
+    ends: list[float] = []  # the right end of the last label on each line
+    lines = []
+    for tick in ticks:
+        box = tick.label1.get_window_extent(renderer)
+        line = next((k for k, end in enumerate(ends) if box.x0 >= end + gap), len(ends))
+        if line == len(ends):
+            ends.append(-np.inf)
+        ends[line] = box.x1
+        lines.append(line)
+    if max(lines) == 0:
+        return
+    size = ticks[0].label1.get_fontsize()
+    labels = [
+        "\n" * line + tick.label1.get_text() for tick, line in zip(ticks, lines, strict=True)
+    ]
+    axis.set_ticks([tick.get_loc() for tick in ticks], labels, fontsize=size)
 
 
 def plot_rwas_manhattan(
@@ -2853,6 +3016,16 @@ def plot_rwas_manhattan(
         fig.suptitle(title, weight="bold")
 
     fig.tight_layout()
+    if _wrap_wide_text(fig):  # a long title or axis title
+        fig.tight_layout()
+    from eigenradiomics.comparison import _clear_tick_labels
+
+    for ax in fig.axes:  # family names that would touch go to a lower line
+        if ax.get_visible() and ax.axison:
+            _stagger_tick_labels(fig, ax.xaxis)
+    _clear_tick_labels(fig, [ax for ax in fig.axes if ax.get_visible() and ax.axison])
+    fig.tight_layout()
+    _clear_corner_labels(fig)  # the y label 0 against the first family name
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig

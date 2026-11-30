@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import matplotlib.pyplot as plt
 
 #: The Okabe-Ito colour-vision-deficiency-safe qualitative palette (Okabe & Ito,
@@ -21,6 +23,40 @@ OKABE_ITO: list[str] = [
 #: Distinct filled marker shapes for redundant (shape + colour) categorical
 #: encoding in scatter plots, so groups stay separable without colour.
 CVD_MARKERS: list[str] = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
+
+
+#: The font families of every figure, in order of choice.
+_SANS = ("Arial", "Liberation Sans", "DejaVu Sans")
+
+
+def _font_settings() -> dict[str, Any]:
+    """One sans-serif family for every text, math text included: the first installed of _SANS."""
+    from matplotlib import font_manager
+
+    name = _SANS[-1]
+    for family in _SANS:
+        try:
+            font_manager.findfont(
+                font_manager.FontProperties(family=family), fallback_to_default=False
+            )
+        except ValueError:
+            continue
+        name = family
+        break
+    return {
+        "font.family": "sans-serif",
+        "font.sans-serif": [*_SANS, "sans-serif"],
+        "mathtext.fontset": "custom",
+        "mathtext.rm": name,
+        "mathtext.sf": name,
+        "mathtext.it": f"{name}:italic",
+        "mathtext.bf": f"{name}:bold",
+    }
+
+
+def apply_fonts() -> None:
+    """Use the font family of every figure, math text included (see apply_science_style)."""
+    plt.rcParams.update(_font_settings())
 
 
 def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> None:
@@ -50,8 +86,7 @@ def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> No
 
     plt.rcParams.update(
         {
-            "font.family": "sans-serif",
-            "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans", "sans-serif"],
+            **_font_settings(),  # one family, math text included
             "font.size": base_size,
             "axes.labelsize": base_size + 1,
             "axes.titlesize": base_size + 2,

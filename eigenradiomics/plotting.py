@@ -788,6 +788,9 @@ def plot_clustered_heatmap(
     -------
     fig : matplotlib.figure.Figure
     """
+    from eigenradiomics._plotting import apply_fonts
+
+    apply_fonts()  # the font family of every figure, before any text is measured
     # 1. Resolve the inputs (a ReductionArtifacts fills any unset argument).
     if isinstance(similarity, ReductionArtifacts):
         artifacts = similarity
@@ -1349,6 +1352,9 @@ def plot_module_composition(
     -------
     fig : matplotlib.figure.Figure
     """
+    from eigenradiomics._plotting import apply_fonts
+
+    apply_fonts()  # the font family of every figure, math text included
     from matplotlib.ticker import PercentFormatter
 
     from eigenradiomics.feature_models import _LEGEND_PAD
@@ -1551,6 +1557,9 @@ def plot_module_trait_heatmap(
     -------
     fig : matplotlib.figure.Figure
     """
+    from eigenradiomics._plotting import apply_fonts
+
+    apply_fonts()  # the font family of every figure, math text included
     from matplotlib.patches import Rectangle
 
     from eigenradiomics.feature_models import _LEGEND_PAD
@@ -1676,6 +1685,46 @@ def plot_module_trait_heatmap(
     return fig
 
 
+def _place_names(fig: Any, ax: Any, names: Sequence[Any]) -> None:
+    """Put each annotation at the first free place around its point, inside the panel.
+
+    The places are the eight directions at 6, 12, 20 and 30 points; a name
+    keeps clear of the names before it and of the texts and legend of the
+    panel. A name with no free place keeps its first place.
+    """
+    from matplotlib.text import Text
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    frame = ax.get_window_extent(renderer)
+    taken = [text.get_window_extent(renderer) for text in ax.texts if text not in names]
+    if ax.get_legend() is not None:
+        taken.append(ax.get_legend().get_window_extent(renderer))
+    directions = [(1, 1), (-1, 1), (1, -1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)]
+    for name in names:
+        first = None
+        for distance in (6, 12, 20, 30):
+            for dx, dy in directions:
+                name.xyann = (dx * distance, dy * distance)
+                name.set_horizontalalignment({1: "left", -1: "right", 0: "center"}[dx])
+                name.set_verticalalignment({1: "bottom", -1: "top", 0: "center"}[dy])
+                box = Text.get_window_extent(name, renderer).expanded(1.15, 1.3)
+                first = first or (name.xyann, name.get_ha(), name.get_va())
+                inside = frame.x0 <= box.x0 and box.x1 <= frame.x1
+                inside = inside and frame.y0 <= box.y0 and box.y1 <= frame.y1
+                if inside and not any(box.overlaps(other) for other in taken):
+                    break
+            else:
+                continue
+            break
+        else:
+            if first is not None:
+                name.xyann = first[0]
+                name.set_horizontalalignment(first[1])
+                name.set_verticalalignment(first[2])
+        taken.append(Text.get_window_extent(name, renderer).expanded(1.15, 1.3))
+
+
 def plot_hub_significance(
     k_me_df: pd.DataFrame,
     feature_significance: pd.Series,
@@ -1729,6 +1778,7 @@ def plot_hub_significance(
     from scipy import stats
 
     from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.feature_models import _wrap_wide_text
 
     apply_science_style()
 
@@ -1786,18 +1836,20 @@ def plot_hub_significance(
     sorted_target = target_kme.abs().sort_values(ascending=False)
     top_hubs = sorted_target.index[:top_n_labels]
 
-    for _idx, feat in enumerate(top_hubs):
-        x = k_me_series.loc[feat]
-        y = sig_series.loc[feat]
+    names = []
+    for feat in top_hubs:
         short_name = feat.split("__")[-1] if "__" in feat else feat
-        ax.annotate(
-            short_name,
-            xy=(x, y),
-            xytext=(x + 0.02 * np.sign(x), y + 0.02 * np.sign(y)),
-            fontsize=8,
-            fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8, ec="0.7"),
-            arrowprops=dict(arrowstyle="->", color="#333333", lw=0.6),
+        names.append(
+            ax.annotate(
+                short_name,
+                xy=(k_me_series.loc[feat], sig_series.loc[feat]),
+                xytext=(6, 6),
+                textcoords="offset points",  # the same offset at any data scale
+                fontsize=8,
+                fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8, ec="0.7"),
+                arrowprops=dict(arrowstyle="->", color="#333333", lw=0.6),
+            )
         )
 
     # Calculate correlation metric for the module
@@ -1828,6 +1880,8 @@ def plot_hub_significance(
 
     ax.legend(loc="lower left", frameon=True, facecolor="white", edgecolor="0.8")
     ax.grid(True, linestyle=":", alpha=0.5)
+    _wrap_wide_text(fig)  # a long title or axis title
+    _place_names(fig, ax, names)
 
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
@@ -1852,11 +1906,31 @@ def _notice_figure(
     return fig
 
 
+def _glue_symbols(words: list[str]) -> list[str]:
+    """Join a word without a letter or digit (+, -, x, /, &, =) to the word after it.
+
+    So no line of a wrapped text ends with such a sign: "+ clinical" stays together.
+    """
+    out: list[str] = []
+    pending = ""
+    for word in words:
+        word = f"{pending} {word}" if pending else word
+        pending = ""
+        if not any(char.isalnum() for char in word.split(" ")[-1]):
+            pending = word
+            continue
+        out.append(word)
+    return [*out, pending] if pending else out
+
+
 def _wrap_mm(text: str, width: float, points: float, bold: bool = False) -> list[str]:
-    """Wrap *text* into lines of at most *width* mm at *points*; a word that is too long is cut."""
+    """Wrap *text* into lines of at most *width* mm at *points*; a word that is too long is cut.
+
+    A sign without a letter or digit (for example "+") stays with the next word.
+    """
     lines: list[str] = []
     current = ""
-    for word in str(text).split():
+    for word in _glue_symbols(str(text).split()):
         trial = f"{current} {word}" if current else word
         if hl.text_width([trial], points, bold) <= width:
             current = trial
@@ -1879,7 +1953,8 @@ def _balanced_lines(line: str, n: int, high: float, points: float, bold: bool) -
     """Wrap one line into at most *n* lines with the shortest longest line (at most *high* mm)."""
     if len(_wrap_mm(line, high, points, bold)) > n:
         return _wrap_mm(line, high, points, bold)
-    low = max((hl.text_width([word], points, bold) for word in line.split()), default=0.0)
+    words = _glue_symbols(line.split())
+    low = max((hl.text_width([word], points, bold) for word in words), default=0.0)
     if low >= high or len(_wrap_mm(line, low, points, bold)) <= n:  # no word is ever cut
         return _wrap_mm(line, max(low, min(high, low)), points, bold)
     for _ in range(18):
@@ -2532,6 +2607,46 @@ def plot_module_hubs(
     return cast(plt.Figure, fig)
 
 
+def _fit_category_labels(fig: Any, ax: Any) -> None:
+    """Keep the category labels of an x-axis apart.
+
+    Labels that touch wrap first, into balanced lines no wider than their
+    category; labels that still touch stand upright, and labels that touch
+    even then lose every second label.
+    """
+    from eigenradiomics.comparison import _clear_tick_labels, _labelled_ticks
+    from eigenradiomics.feature_models import _text_wrapper
+
+    def touching() -> bool:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        boxes = sorted(
+            (tick.label1.get_window_extent(renderer) for tick in _labelled_ticks(ax.xaxis)),
+            key=lambda box: box.x0,
+        )
+        return any(b.x0 < a.x1 + 1 for a, b in zip(boxes, boxes[1:], strict=False))
+
+    if not touching():
+        return
+    renderer = fig.canvas.get_renderer()
+    ticks = _labelled_ticks(ax.xaxis)
+    if not ticks:
+        return
+    balanced = _text_wrapper(fig, renderer)
+    pitch = ax.get_window_extent(renderer).width / max(len(ticks), 1) * 25.4 / fig.dpi - 1.0
+    labels = [tick.label1 for tick in ticks]
+    texts = [label.get_text() for label in labels]
+    wrapped = [
+        "\n".join(balanced(text, pitch, label)) for text, label in zip(texts, labels, strict=True)
+    ]
+    ax.set_xticks([tick.get_loc() for tick in ticks], wrapped)
+    if not touching():
+        return
+    ax.set_xticks([tick.get_loc() for tick in ticks], texts, rotation=90)
+    if touching():
+        _clear_tick_labels(fig, [ax])
+
+
 def plot_eigengene_profiles(
     eigengenes: pd.DataFrame | NDArray,
     trait: pd.Series | NDArray,
@@ -2577,6 +2692,7 @@ def plot_eigengene_profiles(
     from scipy import stats
 
     from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.feature_models import _wrap_wide_text
 
     apply_science_style()
 
@@ -2680,6 +2796,8 @@ def plot_eigengene_profiles(
     else:
         ax.set_title(f"Profile: {comp_name} across {trait_name}", fontsize=12, pad=10)
 
+    _wrap_wide_text(fig)  # a long title or axis title
+    _fit_category_labels(fig, ax)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig
@@ -2927,6 +3045,26 @@ def _draw_bottom_bars(
     return created
 
 
+def _fit_row_names(fig: Any, axes: Sequence[Any]) -> None:
+    """Give the row names of y-axes a font that fits their row pitch, down to 5 pt.
+
+    Names that still touch at 5 pt lose every second name.
+    """
+    from eigenradiomics.comparison import _clear_tick_labels, _labelled_ticks
+
+    fig.canvas.draw()
+    for ax in axes:
+        ticks = _labelled_ticks(ax.yaxis)
+        if len(ticks) < 2:
+            continue
+        low, high = sorted(ax.get_ylim())
+        pitch_pt = ax.get_window_extent().height / fig.dpi * 72 / max(high - low, 1e-9)
+        size = min(float(ticks[0].label1.get_fontsize()), 0.85 * pitch_pt)
+        for label in (*ax.get_yticklabels(), *ax.get_yticklabels(minor=True)):
+            label.set_fontsize(max(size, 5.0))
+    _clear_tick_labels(fig, list(axes))
+
+
 def plot_reproducibility_synteny(
     reproducibility_results: pd.DataFrame | dict[str, pd.DataFrame],
     catalog: FeatureCatalog | pd.DataFrame | None = None,
@@ -2997,6 +3135,7 @@ def plot_reproducibility_synteny(
     -------
     matplotlib.figure.Figure
     """
+    from eigenradiomics.feature_models import _LEGEND_PAD, _wrap_wide_text
 
     # Resolve reproducibility DataFrame
     key = None
@@ -3469,7 +3608,7 @@ def plot_reproducibility_synteny(
         # Column 2: Families
         ax_leg_families.axis("off")
         if show_family_ribbon:
-            family_cols = 2 if len(unique_groups) > 5 else 1
+            family_cols = max(1, -(-len(unique_groups) // 6))  # at most 6 rows
             ax_leg_families.legend(
                 handles=family_handles,
                 title="Feature Families",
@@ -3496,6 +3635,40 @@ def plot_reproducibility_synteny(
     if not is_custom_ax:
         if title:
             fig.suptitle(title, weight="bold", fontsize=12)
+        if show_legend:  # the legend row as high as its tallest legend, each as wide as its own
+            holders = [h for h in (ax_leg_cutoffs, ax_leg_families, ax_leg_discs) if h is not None]
+            legends = [holder.get_legend() for holder in holders]
+            for legend in legends:  # the row holds them; the layout does not shrink their axes
+                if legend is not None:
+                    legend.set_in_layout(False)
+            for _ in range(6):
+                fig.canvas.draw()
+                boxes = [legend.get_window_extent() if legend else None for legend in legends]
+                widths = [box.width if box is not None else 1.0 for box in boxes]
+                too_wide = sum(widths) > 0.96 * fig.bbox.width
+                if too_wide:  # smaller legend text, down to 6 pt
+                    scale = 0.96 * fig.bbox.width / sum(widths)
+                    for legend in legends:
+                        for text in [*legend.get_texts(), legend.get_title()] if legend else []:
+                            text.set_fontsize(max(float(text.get_fontsize()) * scale, 6.0))
+                    fig.canvas.draw()
+                    boxes = [legend.get_window_extent() if legend else None for legend in legends]
+                    widths = [box.width if box is not None else 1.0 for box in boxes]
+                tallest = max((box.height for box in boxes if box is not None), default=0.0)
+                if tallest <= 0:
+                    break
+                gs_leg.set_width_ratios([max(width, 1.0) for width in widths])
+                row_h = holders[0].get_window_extent().height
+                main_h = main_ax.get_window_extent().height
+                wanted = tallest + 0.1 * fig.dpi  # the pad of the legend and a margin
+                if abs(row_h - wanted) < 1 and not too_wide:
+                    break
+                gs.set_height_ratios([max(main_h + row_h - wanted, wanted), wanted])
+                # The gap between the rows: a share of the mean row height, so set it
+                # from the fixed legend gap, not from the figure height.
+                gs.update(hspace=_LEGEND_PAD * fig.dpi / max((main_h + row_h) / 2, 1.0))
+        _wrap_wide_text(fig)
+        _fit_row_names(fig, [main_ax, ax2])
         _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig

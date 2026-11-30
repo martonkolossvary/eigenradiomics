@@ -38,6 +38,7 @@ from eigenradiomics._colors import family_color, outline_color
 from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
+from eigenradiomics.feature_models import _block_legend
 from eigenradiomics.mediation import MediationResult, describe_mediator_overlap
 
 #: The two exposure groups (unexposed, exposed): light grey open circles with a light
@@ -327,7 +328,7 @@ def plot_mediation_example(
         _group_handle(style, f"{name}: units and line within the group")
         for style, name in zip(_GROUP_STYLE, group_labels, strict=True)
     ] + [Line2D([], [], color="black", linestyle="--", label="One line over both groups")]
-    legend = fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=small)
+    legend = _block_legend(fig, [[handle] for handle in handles], small + 1)  # fits the width
     if feature_label:
         fig.suptitle(feature_label, fontsize=fontsize + 1)
     _place_legend(fig, legend, dpi)
@@ -470,7 +471,7 @@ def plot_mediation_geometry(
 
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics.feature_models import _LEGEND_PAD, _block_legend, _move_legend
-    from eigenradiomics.plotting import _wrap_balanced, _wrap_mm
+    from eigenradiomics.plotting import _wrap_balanced, _wrap_mm, _wrap_to_lines
 
     outcomes = list(followup.columns) if outcomes is None else list(outcomes)
     absent = [o for o in outcomes if o not in followup.columns]
@@ -691,7 +692,7 @@ def plot_mediation_geometry(
     gap_x = max(2 * overhang, 2.0) + 2.0
     right_room = max(overhang, (gap_x - pad) / 2)  # the last tick label, or a title
 
-    def set_texts(side: float) -> tuple[float, float, float]:
+    def set_texts(side: float) -> tuple[float, list[float], float]:
         """Wrap the titles and the axis labels to a panel side of *side* mm.
 
         Return the room (mm) left of the panels, above them and under the
@@ -699,10 +700,15 @@ def plot_mediation_geometry(
         """
         room = side + gap_x - pad
         label_size = rugs[0].xaxis.label.get_fontsize()  # the style draws labels larger
-        for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
-            ax.set_title(
-                "\n".join(_wrap_balanced(title, room, fontsize)), fontsize=fontsize, pad=2
-            )
+        wrapped = [_wrap_balanced(title, room, fontsize) for title in titles]
+        for row in range(n_rows):  # the titles of one row: the same number of lines
+            members = range(row * n_columns, min((row + 1) * n_columns, len(titles)))
+            most = max(len(wrapped[i]) for i in members)
+            for i in members:
+                if len(wrapped[i]) < most and len(titles[i].split()) >= 2 * most:
+                    wrapped[i] = _wrap_to_lines(titles[i], most, fontsize)
+        for index, (ax, lines) in enumerate(zip(panels, wrapped, strict=True)):
+            ax.set_title("\n".join(lines), fontsize=fontsize, pad=2)
             if index % n_columns == 0:
                 ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)))
         label = "\n".join(_wrap_balanced(mediator_label, room, label_size))
@@ -713,15 +719,19 @@ def plot_mediation_geometry(
             (box_of(ax).x0 - (ax.yaxis.get_tightbbox(renderer) or box_of(ax)).x0) * mm
             for ax in panels
         )
-        above = max(
-            max(ax.title.get_window_extent(renderer).y1 - box_of(ax).y1, 0.0) for ax in panels
-        )
+        above = [  # the room of the tallest title of each row
+            max(
+                max(ax.title.get_window_extent(renderer).y1 - box_of(ax).y1, 0.0)
+                for ax in panels[row * n_columns : (row + 1) * n_columns]
+            )
+            for row in range(n_rows)
+        ]
         under = max(
             (box_of(rug).y0 - drawn(rug).y0) * mm
             for rug, low in zip(rugs, lowest, strict=True)
             if low
         )
-        return left, above * mm, under - tick_below
+        return left, [room * mm for room in above], under - tick_below
 
     handles = [
         [
@@ -769,11 +779,12 @@ def plot_mediation_geometry(
     legend_box = legend.get_window_extent(renderer)
     legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
 
-    def height(side: float, title_room: float, x_label_h: float) -> float:
-        per_row = strip_h + title_room + side + rug_h + tick_below
+    def height(side: float, title_rooms: list[float], x_label_h: float) -> float:
+        per_row = strip_h + side + rug_h + tick_below
         return float(
             margin
             + n_rows * per_row
+            + sum(title_rooms)
             + (n_rows - 1) * gap_y
             + x_label_h
             + _LEGEND_PAD * 25.4
@@ -783,18 +794,18 @@ def plot_mediation_geometry(
 
     # The panels fill the page width, and shrink under a page limit; the texts
     # wrap to the panels, and their room sets the size, so a few rounds.
-    left, title_room, x_label_h = set_texts(50.0)
+    left, title_rooms, x_label_h = set_texts(50.0)
     side = 0.0
     for _ in range(4):
         free = width - 2 * margin - left - right_room
         new = (free - (max_columns - 1) * gap_x) / max_columns
-        while limit is not None and height(new, title_room, x_label_h) > limit and new > smallest:
+        while limit is not None and height(new, title_rooms, x_label_h) > limit and new > smallest:
             new = max(new - 1.0, smallest)
         if abs(new - side) < 0.05:
             break
         side = new
-        left, title_room, x_label_h = set_texts(side)
-    total_h = height(side, title_room, x_label_h)
+        left, title_rooms, x_label_h = set_texts(side)
+    total_h = height(side, title_rooms, x_label_h)
     if limit is not None and total_h > limit + 0.5:
         warnings.warn(
             f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
@@ -819,11 +830,13 @@ def plot_mediation_geometry(
     # A page with a fixed size centres the content.
     start = (figure_w - content_w) / 2 + left
     first = (figure_h - total_h) / 2 + margin
-    per_row = strip_h + title_room + side + rug_h + tick_below + gap_y
+    tops = [first]  # each row as high as its own tallest title needs
+    for room in title_rooms[:-1]:
+        tops.append(tops[-1] + strip_h + room + side + rug_h + tick_below + gap_y)
     for index in range(len(outcomes)):
         row, column = divmod(index, n_columns)
         x0 = start + column * (side + gap_x)
-        top = first + row * per_row
+        top, title_room = tops[row], title_rooms[row]
         place(strips[index], x0, top, side, strip_h - 0.8)
         place(panels[index], x0, top + strip_h + title_room, side, side)
         place(rugs[index], x0, top + strip_h + title_room + side, side, rug_h)
@@ -1089,7 +1102,7 @@ def plot_mediation_summary(
         Line2D([], [], color="black", linestyle=":", label="All of the effect indirect"),
         Line2D([], [], color="black", linestyle="--", label="Median share (grey: 95% CI)"),
     ]
-    legend = fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=small)
+    legend = _block_legend(fig, [[handle] for handle in handles], small + 1)  # fits the width
     _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
@@ -1186,9 +1199,7 @@ def plot_mediation_groups(
         Line2D([], [], marker=marker, color="black", linestyle="-", label=f"{label} (95% CI)")
         for _, marker, label in _EFFECTS
     ]
-    legend = fig.legend(
-        handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=fontsize - 2
-    )
+    legend = _block_legend(fig, [[handle] for handle in handles], fontsize - 1)  # fits the width
     _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
@@ -1242,6 +1253,8 @@ def plot_mediation_qq(
     import matplotlib.pyplot as plt
     from scipy import stats
 
+    from eigenradiomics.feature_models import _finish_panels, _wrap_wide_text
+
     if not results:
         raise ValueError("results is empty.")
     for name, result in results.items():
@@ -1275,5 +1288,8 @@ def plot_mediation_qq(
             ax.set_ylabel(f"Observed $-\\log_{{10}}$ p,\n{label}")
         _title(ax, i, name)
     fig.tight_layout()
+    if _wrap_wide_text(fig):  # titles and axis titles that would touch a neighbour
+        fig.tight_layout()
+    _finish_panels(fig)  # the corner tick label 0
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

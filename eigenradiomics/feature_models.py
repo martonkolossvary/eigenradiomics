@@ -2142,7 +2142,7 @@ def _wrap_wide_text(fig: Any) -> bool:
         texts = [(ax.title, first_room, room), (ax._left_title, width, width)]
         if ax.axison:
             texts += [(ax.xaxis.label, room, room)]
-            along = frame.height * to_mm - 2 * pad  # clear of the texts at the panel ends
+            along = frame.height * to_mm  # a y-axis title may take the panel height
             texts += [(ax.yaxis.label, along, along)]
         for text, head_mm, rest_mm in texts:
             if not plain(text):

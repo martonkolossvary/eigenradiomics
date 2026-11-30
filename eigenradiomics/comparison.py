@@ -667,6 +667,18 @@ def plot_significance_upset(
             _letter(bars, index)
         bars.set_ylabel("Number of features" if index == 0 else "")
     _wrap_wide_text(fig)  # a y-axis title longer than its panel, a long title
+    balanced = _text_wrapper(fig, fig.canvas.get_renderer())  # type: ignore[attr-defined]
+    for ax in fig.axes:  # the y title of the bars ends 1.5 mm before the set labels below
+        label = ax.yaxis.label
+        if ax.get_visible() and ax.axison and label.get_text().strip():
+            room = ax.get_window_extent().height * 25.4 / fig.dpi - 3.0
+            label.set_text(
+                "\n".join(
+                    part
+                    for line in label.get_text().split("\n")
+                    for part in balanced(line, room, label)
+                )
+            )
     if color_map:
         handles = [
             Patch(facecolor=colour, edgecolor=outline_color(colour), label=str(category))
@@ -1054,6 +1066,7 @@ def plot_agreement_overview(
     # final panels can differ from the provisional ones, and the titles and axis
     # titles wrap to the panels (always from their first text).
     used: tuple[float, ...] = ()
+    grid: int | None = None
     texts = {ax: (ax.title.get_text(), ax.get_xlabel(), ax.get_ylabel()) for ax in axes}
     balanced = _text_wrapper(fig, renderer)
 
@@ -1080,9 +1093,12 @@ def plot_agreement_overview(
         # Fewer pair panels in a row when a panel gets smaller than 30 mm, or when a
         # centred title would reach the letter of the next panel.
         needed = max(smallest, title_w - 2 * (gap - y_room - pad))
-        columns = min(max_columns, len(pairs))
-        while columns > 1 and (free - (columns - 1) * gap) / columns < needed:
-            columns -= 1
+        if grid is None:  # the grid comes from the texts as given, before any wrap
+            columns = min(max_columns, len(pairs))
+            while columns > 1 and (free - (columns - 1) * gap) / columns < needed:
+                columns -= 1
+            grid = columns
+        columns = grid  # a wrap never changes the grid
         rows = -(-len(pairs) // columns)
         side = (free - (columns - 1) * gap) / columns
 
@@ -1120,13 +1136,14 @@ def plot_agreement_overview(
             y = shift_y + above + row * (title_room + side + x_room + pad) + title_room
             place(ax, (start + column * (side + gap), y, side, side), height)
         # A centred title clear of its own panel letter and of the next one; an x-axis
-        # title up to the next panel; a y-axis title as long as the panel.
+        # title up to the next panel; a y-axis title about as long as the panel.
         title_max = side + 2 * max(min(overhang + pad, y_room - letter_w - pad), 0.0)
         for ax in axes:
             title, x_label, y_label = texts[ax]
             ax.title.set_text(wrapped(title, max(title_max, 10.0), ax.title))
             ax.xaxis.label.set_text(wrapped(x_label, side + gap - pad, ax.xaxis.label))
-            ax.yaxis.label.set_text(wrapped(y_label, side, ax.yaxis.label))
+            # A y-axis title may pass each end of its panel by 2 mm, short of the letter.
+            ax.yaxis.label.set_text(wrapped(y_label, side + 4.0, ax.yaxis.label))
         fig.canvas.draw()
     if limit is not None and fixed_height + rows * side > limit + 0.5:
         warnings.warn(

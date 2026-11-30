@@ -834,3 +834,53 @@ def test_upset_y_title_clear_of_the_set_labels_at_a_small_size() -> None:
     fig = _quiet(lambda: plot_significance_upset(_synthetic(), ["M3"], figsize=(3.5, 2.5)))
     assert measure(fig).overlaps == []
     plt.close(fig)
+
+
+def test_overview_wraps_never_change_the_pair_grid() -> None:
+    from eigenradiomics import FeatureAssociationResult, plot_agreement_overview
+
+    rng = np.random.default_rng(12)
+    n = 120
+    features = [f"f{i}" for i in range(n)]
+    groups = np.array(["Intensity", "Texture", "Morphology"])[np.arange(n) % 3]
+
+    def result(scale: float) -> FeatureAssociationResult:  # x about -0.5 to 0.5, y -0.2 to 0.2
+        coef = rng.normal(0, scale, n)
+        p = np.clip(rng.uniform(0, 1, n) ** 3, 1e-12, 1)
+        table = pd.DataFrame(
+            {
+                "model": "M3",
+                "feature": features,
+                "status": "ok",
+                "coef": coef,
+                "effect": coef,
+                "effect_name": "beta",
+                "se": 0.05,
+                "ci_low": coef - 0.1,
+                "ci_high": coef + 0.1,
+                "p_value": p,
+                "p_fdr": np.minimum(p * n, 1),
+                "family_group": groups,
+            }
+        )
+        return FeatureAssociationResult(table=table, outcome_type="continuous", tiers=["M3"])
+
+    results = {"Whole": result(0.25), "Shell": result(0.2), "Core": result(0.08)}
+    axis = {name: "Lipid reduction\n(SD per 1 mmol/L)" for name in results}  # 15 and 17
+    fig = _quiet(
+        lambda: plot_agreement_overview(
+            results,
+            "M3",
+            axis_labels=axis,
+            color_by="family_group",
+            marker_by="family_group",
+            fontsize=11,
+            page="full",
+        )
+    )
+    pairs = [ax for ax in fig.axes if " vs " in ax.get_title().replace("\n", " ")]
+    assert len(pairs) == 3 and len({round(ax.get_position().y0, 3) for ax in pairs}) == 1
+    assert all(ax.get_ylabel() == "Lipid reduction\n(SD per 1 mmol/L)" for ax in pairs)
+    layout = measure(fig)
+    assert layout.bands == [] and layout.overlaps == []
+    plt.close(fig)

@@ -51,7 +51,8 @@ TRACK = 0.11  # bottom track height, share of the heatmap side
 TRACK_MIN = 10.0
 TRACK_MAX = 16.0
 TRACK_GAP = 1.5
-LEGEND_GAP = 4.0  # space above the legend band
+LEGEND_GAP = 0.12 * 25.4  # from the lowest text of the plots to the legend band (3 mm)
+TICK_OVER = 0.58 * 7.0 * 25.4 / 72  # the half of a 7 pt tick label under its tick
 SWATCH = 2.2
 ROW_PITCH = 3.0  # one legend row
 CBAR_LENGTH = 32.0
@@ -330,6 +331,7 @@ class Parts:
     group_titles: list[tuple[list[str], float, float]]
     name_w: float  # the widest feature name (0: no names)
     blocks: list[Block]
+    low_tick: float = 0.0  # the lowest tick of the last track, as a share of its height
 
     @property
     def panel_w(self) -> float:
@@ -426,14 +428,17 @@ def compute_layout(
     track_h = float(np.clip(TRACK * side, TRACK_MIN, TRACK_MAX))
     tallest = max([0, *(len(str(t).split("\n")) for t in parts.track_titles)])
     track_h = max(track_h, tallest * line + 0.5)
+    # The drawn extent under the heatmap: the tracks (with the half of the
+    # lowest tick label), then the feature names (1 pt from their axes).
     under_heat = 0.0
     for index, _ in enumerate(parts.track_titles):
         top = y + TRACK_GAP + index * (track_h + TRACK_GAP)
         boxes[f"track{index}"] = (x_heat, top, side, track_h)
         under_heat = top + track_h - y
-    if parts.name_w:
-        under_heat += parts.name_w + 1.5
-    under_panel = parts.panel_name_w + 1.5 if parts.panel_cols else 0.0
+    names_h = parts.name_w + MM_PER_PT if parts.name_w else 0.0
+    tick_h = max(TICK_OVER - parts.low_tick * track_h, 0.0) if parts.track_titles else 0.0
+    under_heat += max(names_h, tick_h)
+    under_panel = parts.panel_name_w + 1.5 * MM_PER_PT if parts.panel_cols else 0.0
     y += max(under_heat, under_panel) + LEGEND_GAP
 
     # The legend band: from the left edge of the tree to the right edge of the plots.
@@ -470,9 +475,9 @@ def compute_layout(
 def fit_layout(parts: Parts, page: Any) -> Layout:
     """Fit the layout to the page.
 
-    The width is fixed. Above the height limit, the heatmap shrinks (bisection)
-    and the parts are centred across the width. A fixed page also centres the
-    parts down the height.
+    Above the height limit, the heatmap shrinks (bisection). A page with a fixed
+    size keeps its width and height and centres the parts; on any other page the
+    figure is then as wide as its parts, so that no white margin stays.
     """
     width, limit, fixed = page_size(page)
     layout = compute_layout(parts, width)
@@ -490,8 +495,13 @@ def fit_layout(parts: Parts, page: Any) -> Layout:
             low, high = (middle, high) if fits else (low, middle)
         side = low
         layout = compute_layout(parts, width, side=side)
-        shift = max(0.0, (width - MARGIN - layout.content_right) / 2)
-        layout = compute_layout(parts, width, side=side, x_shift=shift)
+        if fixed:
+            shift = max(0.0, (width - MARGIN - layout.content_right) / 2)
+            layout = compute_layout(parts, width, side=side, x_shift=shift)
+        else:
+            title_w = text_width([parts.title], TITLE_FONT, bold=True) if parts.title else 0.0
+            narrow = max(layout.content_right + MARGIN, title_w + 2 * MARGIN)
+            layout = compute_layout(parts, min(width, narrow), side=side)
         if layout.height > limit + 0.01:
             warnings.warn(
                 f"The figure needs {layout.height:.0f} mm of height; the page allows "

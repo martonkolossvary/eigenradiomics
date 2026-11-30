@@ -1641,9 +1641,9 @@ def plot_volcano(
     if title:
         fig.suptitle(title, weight="bold")
     if square:
-        _place_legend_beside(fig, list(flat[: len(panels)]), make_legend)
+        _place_legend_beside(fig, list(flat[: len(panels)]), make_legend, dpi)
     else:
-        _place_legend(fig, make_legend())
+        _place_legend(fig, make_legend(), dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1824,6 +1824,44 @@ def _volcano_legend(
         ]
         blocks = [colours, markers, significance, list(extra)]
     blocks = [block for block in blocks if block]
+    return _block_legend(
+        fig,
+        blocks,
+        fontsize,
+        columns=columns,
+        one_row=not nested,
+        loc=loc,
+        anchor=anchor,
+        max_width=max_width,
+        headings=headings,
+    )
+
+
+def _block_legend(
+    fig: Any,
+    blocks: Sequence[Sequence[Any]],
+    fontsize: float,
+    *,
+    columns: int | None = None,
+    one_row: bool = True,
+    loc: str = "lower center",
+    anchor: tuple[float, float] | None = None,
+    max_width: float = 0.98,
+    headings: Sequence[str] = (),
+) -> Any:
+    """A figure legend of blocks of handles, in the widest layout that fits the figure width.
+
+    A block is never split. The layouts, from the widest: every entry in one row
+    (with *one_row*), one block in each column, then whole blocks stacked in
+    fewer columns. *columns* sets the most columns, *max_width* the share of the
+    figure width that the legend may take, and the texts in *headings* are bold.
+    """
+    from matplotlib.lines import Line2D
+
+    def blank(label: str = "") -> Line2D:
+        return Line2D([0], [0], linestyle="", marker="", label=label)
+
+    groups: list[list[Any]] = [list(block) for block in blocks if block]
 
     def draw(parts: list[list[Any]], n_columns: int) -> Any:
         """The legend with the blocks *parts* packed into *n_columns* columns, row by row.
@@ -1854,11 +1892,11 @@ def _volcano_legend(
     # The layouts from the widest to the narrowest: every entry in one row (not
     # with headings), one block in each column, then whole blocks stacked. The
     # first layout that fits the figure width wins.
-    one_row = [[handle] for block in blocks for handle in block]
-    widest = len(blocks) if columns is None else min(columns, len(blocks))
-    layouts = [(blocks, n) for n in range(widest, 0, -1)]
-    if not nested and (columns is None or columns >= len(one_row)):
-        layouts.insert(0, (one_row, len(one_row)))
+    single = [[handle] for block in groups for handle in block]
+    widest = len(groups) if columns is None else min(columns, len(groups))
+    layouts = [(groups, n) for n in range(widest, 0, -1)]
+    if one_row and (columns is None or columns >= len(single)):
+        layouts.insert(0, (single, len(single)))
     renderer = fig.canvas.get_renderer()
     for position, (parts, n_columns) in enumerate(layouts, start=1):
         legend = draw(parts, n_columns)
@@ -1872,46 +1910,335 @@ def _volcano_legend(
     return legend
 
 
-def _place_legend(fig: Any, legend: Any) -> None:
-    """Fit the panels above a figure legend at the bottom.
+#: The gap between the panels and a figure legend under or beside them, in inches (3 mm).
+_LEGEND_PAD = 0.12
 
-    A legend taller than a third of the figure makes the figure taller by its own
-    height, so that the panels keep their size and the legend never covers them.
+
+def _fit_line_labels(fig: Any) -> None:
+    """Keep the direct labels of threshold lines inside their panel and apart.
+
+    A label stands above or below its line (the side of an optional third item,
+    "bottom" or "top", first), at the right end and else at the left end: the
+    first place inside the panel and clear of the labels before wins. A label
+    with no such place, or with its line outside the panel, goes.
+    """
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        frame = ax.get_window_extent(renderer)
+        low, high = ax.get_xlim()
+        placed: list[Any] = []
+        for label, level, *side in getattr(ax, "_eigen_line_labels", ()):
+            y = ax.transData.transform((0.0, level))[1]
+            label.set_visible(frame.y0 <= y <= frame.y1)  # a hidden text has no extent
+            if not label.get_visible():
+                continue
+            first = side[0] if side else "bottom"
+            other = "top" if first == "bottom" else "bottom"
+            for x, ha, va in (
+                (high, "right", first),
+                (high, "right", other),
+                (low, "left", first),
+                (low, "left", other),
+            ):
+                label.set_x(x)
+                label.set_horizontalalignment(ha)
+                label.set_verticalalignment(va)
+                box = label.get_window_extent(renderer)
+                inside = frame.y0 <= box.y0 and box.y1 <= frame.y1
+                if inside and not any(box.overlaps(other) for other in placed):
+                    placed.append(box)
+                    break
+            else:
+                label.set_visible(False)
+
+
+def _wrap_wide_text(fig: Any) -> bool:
+    """Wrap a title or an axis title that is longer than its panel side, to that side.
+
+    A centred title keeps clear of a panel letter at its left (the left title),
+    and the letter stays on the first line of the title. Math text stays as it
+    is. Return True when a text changed.
+    """
+    from matplotlib.font_manager import weight_dict
+
+    from eigenradiomics.plotting import _wrap_mm
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    to_mm = 25.4 / fig.dpi
+    changed = False
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        frame = ax.get_window_extent(renderer)
+        letter = ax._left_title.get_text().strip()
+        beside = letter and len(letter) <= 2 and ax.title.get_text().strip()
+        room = frame.width * to_mm
+        if beside:  # a centred title clear of the letter on both sides
+            room -= 2 * (ax._left_title.get_window_extent(renderer).width * to_mm + 1.5)
+        texts = [(ax.title, room), (ax._left_title, frame.width * to_mm)]
+        if ax.axison:
+            texts += [
+                (ax.xaxis.label, frame.width * to_mm),
+                (ax.yaxis.label, frame.height * to_mm),
+            ]
+        for text, length_mm in texts:
+            label = text.get_text()
+            if not label.strip() or "$" in label or not text.get_visible():
+                continue
+            box = text.get_window_extent(renderer)
+            length = (box.height if text is ax.yaxis.label else box.width) * to_mm
+            if length <= length_mm + 0.5:
+                continue
+            lines = label.split("\n")
+            weight = text.get_fontweight()
+            bold = (weight_dict.get(weight, 400) if isinstance(weight, str) else weight) >= 600
+            wrapped = [
+                w
+                for line in lines
+                for w in _wrap_mm(line, max(length_mm, 5.0), text.get_fontsize(), bold)
+            ]
+            if wrapped != lines:
+                text.set_text("\n".join(wrapped))
+                changed = True
+                if text is ax.title and beside:
+                    ax._left_title.set_text(letter + "\n" * (len(wrapped) - 1))
+    return changed
+
+
+def _clear_corner_labels(fig: Any) -> None:
+    """Blank the lowest y tick label of a panel when it meets the first x tick label.
+
+    In a panel whose axes both start at the corner (for example -log10 p from 0),
+    the two first tick labels can touch; the y label is the one that goes.
+    """
+    from matplotlib.ticker import Formatter
+
+    from eigenradiomics.comparison import _labelled_ticks
+
+    class BlankAt(Formatter):
+        """A formatter that leaves one tick value without a label."""
+
+        def __init__(self, inner: Any, value: float) -> None:
+            self.inner, self.value = inner, value
+
+        def __call__(self, x: float, pos: int | None = None) -> str:
+            return "" if np.isclose(x, self.value) else str(self.inner(x, pos))
+
+        def format_ticks(self, values: Any) -> list[str]:
+            labels = self.inner.format_ticks(values)
+            return [
+                "" if np.isclose(v, self.value) else t for v, t in zip(values, labels, strict=True)
+            ]
+
+        def get_offset(self) -> str:
+            return str(self.inner.get_offset())
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    gap = 0.3 / 25.4 * fig.dpi
+    for ax in fig.axes:
+        if not (ax.get_visible() and ax.axison):
+            continue
+        x_ticks, y_ticks = _labelled_ticks(ax.xaxis), _labelled_ticks(ax.yaxis)
+        if not (x_ticks and y_ticks):
+            continue
+        first_x = min(x_ticks, key=lambda tick: tick.get_loc())
+        first_y = min(y_ticks, key=lambda tick: tick.get_loc())
+        a = first_x.label1.get_window_extent(renderer)
+        b = first_y.label1.get_window_extent(renderer)
+        if a.x0 - gap < b.x1 and b.x0 - gap < a.x1 and a.y0 - gap < b.y1 and b.y0 - gap < a.y1:
+            ax.yaxis.set_major_formatter(
+                BlankAt(ax.yaxis.get_major_formatter(), first_y.get_loc())
+            )
+
+
+def _hold_by_top(legend: Any) -> None:
+    """Anchor a legend by its top edge, so that the gap above it is the same at any dpi."""
+    if hasattr(legend, "set_loc"):  # matplotlib 3.8 and later
+        legend.set_loc("upper center")
+    else:
+        legend._loc = 9  # "upper center"
+
+
+def _place_suptitle(fig: Any, dpi: float | None = None) -> None:
+    """Put the figure title a fixed gap (``_LEGEND_PAD``) above the panels, measured at *dpi*."""
+    title = getattr(fig, "_suptitle", None)
+    if title is None or not title.get_text():
+        return
+    before = fig.dpi
+    if dpi is not None:
+        fig.set_dpi(dpi)
+    try:
+        fig.canvas.draw()
+        grid = _panel_extent(fig, fig.canvas.get_renderer())
+        title.set_verticalalignment("bottom")
+        title.set_y((grid.y1 + _LEGEND_PAD * fig.dpi) / fig.bbox.height)
+    finally:
+        fig.set_dpi(before)
+
+
+def _finish_panels(fig: Any) -> None:
+    """The checks after the layout: direct labels of lines, corner tick labels, figure title."""
+    fig.canvas.draw()
+    _fit_line_labels(fig)
+    _clear_corner_labels(fig)
+
+
+def _panel_extent(fig: Any, renderer: Any) -> Any:
+    """The union of the drawn extents (tight boxes) of the visible axes of a figure."""
+    from matplotlib.transforms import Bbox
+
+    boxes = [ax.get_tightbbox(renderer) for ax in fig.axes if ax.get_visible()]
+    return Bbox.union([box for box in boxes if box is not None])
+
+
+def _fit_square_panels(fig: Any, rect: Callable[[], tuple[float, float, float, float]]) -> None:
+    """Give square panels the figure height that they need, so that no white band stays.
+
+    A panel with a box aspect is smaller than its cell of the layout and stands
+    in the middle of the cell. The width of the figure stays: each round makes
+    the figure lower by the free height of each row, or higher until the panels
+    fill the width of their cells, and lays it out again in *rect* (a function
+    of the current figure size).
+    """
+    square = [ax for ax in fig.axes if ax.get_visible() and ax.get_box_aspect() is not None]
+    for _ in range(6 if square else 0):
+        fig.canvas.draw()
+        cells = [ax.get_position(original=True) for ax in square]
+        boxes = [ax.get_position() for ax in square]
+        width, height = fig.get_size_inches()
+        free_w = max(c.width - b.width for c, b in zip(cells, boxes, strict=True)) * width
+        free_h = max(c.height - b.height for c, b in zip(cells, boxes, strict=True)) * height
+        rows = len({round(c.y0, 3) for c in cells})
+        aspect = max(float(ax.get_box_aspect()) for ax in square)
+        if free_h > 0.01:  # inches
+            fig.set_size_inches(width, height - rows * free_h)
+        elif free_w > 0.01:
+            fig.set_size_inches(width, height + rows * free_w * aspect)
+        else:
+            return
+        fig.tight_layout(rect=rect())
+
+
+def _move_legend(
+    fig: Any,
+    legend: Any,
+    target: Callable[[Any, Any], tuple[float, float]],
+    dpi: float | None = None,
+) -> None:
+    """Shift a legend by the display offset *target(legend box, panel extent)* gives.
+
+    The anchor is kept in figure coordinates, so the place holds at any dpi. Text
+    sizes round to whole pixels, so the shift is measured at *dpi* (the dpi of
+    the file), where the gap is then exact.
+    """
+    from matplotlib.transforms import Bbox
+
+    before = fig.dpi
+    if dpi is not None:
+        fig.set_dpi(dpi)
+    try:
+        for _ in range(2):
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            dx, dy = target(legend.get_window_extent(renderer), _panel_extent(fig, renderer))
+            if abs(dx) < 0.5 and abs(dy) < 0.5:
+                return
+            anchor = legend.get_bbox_to_anchor()
+            moved = Bbox(anchor.get_points() + np.array([dx, dy]))
+            legend.set_bbox_to_anchor(
+                fig.transFigure.inverted().transform_bbox(moved), transform=fig.transFigure
+            )
+    finally:
+        fig.set_dpi(before)
+
+
+def _place_legend(fig: Any, legend: Any, dpi: float | None = None) -> None:
+    """Put a figure legend a fixed gap (``_LEGEND_PAD``) under the panels.
+
+    The panels are laid out above a band for the legend; a legend taller than a
+    third of the figure makes the figure taller by its own height, so that the
+    panels keep their size and the legend never covers them. Square panels then
+    get a figure that fits them (no white band between rows or columns). Last,
+    the top of the legend moves to the fixed gap under the lowest drawn artist
+    of the panels, centred under them; the tight save crops the room under it.
+    So the gap is the same for every figure size, tick label and number of
+    panels; it is measured at *dpi*, the dpi of the file.
     """
     fig.tight_layout()
+    if _wrap_wide_text(fig):
+        fig.tight_layout()
     fig.canvas.draw()
-    share = legend.get_window_extent().height / fig.bbox.height
-    if share > 1 / 3:
-        width, height = fig.get_size_inches()
-        fig.set_size_inches(width, height * (1 + share))
-        share /= 1 + share
-    fig.tight_layout(rect=(0, share + 0.01, 1, 1))
+    legend_h = legend.get_window_extent().height / fig.dpi  # inches
+    width, height = fig.get_size_inches()
+    if legend_h > height / 3:
+        fig.set_size_inches(width, height + legend_h)
+
+    def rect() -> tuple[float, float, float, float]:
+        room = (legend_h + _LEGEND_PAD) / fig.get_size_inches()[1] + 0.01
+        return (0.0, min(room, 0.9), 1.0, 1.0)
+
+    fig.tight_layout(rect=rect())
+    _fit_square_panels(fig, rect)
+    _finish_panels(fig)
+    _hold_by_top(legend)
+    _move_legend(
+        fig,
+        legend,
+        lambda box, grid: (
+            (grid.x0 + grid.x1 - box.x0 - box.x1) / 2,
+            grid.y0 - _LEGEND_PAD * fig.dpi - box.y1,
+        ),
+        dpi,
+    )
+    _place_suptitle(fig, dpi)
 
 
-def _place_legend_beside(fig: Any, axes: Sequence[Any], make_legend: Callable[..., Any]) -> None:
+def _place_legend_beside(
+    fig: Any, axes: Sequence[Any], make_legend: Callable[..., Any], dpi: float | None = None
+) -> None:
     """Square panels: the legend right of the panels when it fits there, else below them.
 
     The legend fits when it is no wider than the room that the square panels
-    leave free across the figure, and no taller than the panels.
+    leave free across the figure, and no taller than the panels. At the right,
+    it stands a fixed gap (``_LEGEND_PAD``) from the rightmost drawn artist of
+    the panels, centred on them; below, :func:`_place_legend` places it.
     """
     from matplotlib.transforms import Bbox
 
     fig.tight_layout()
+    if _wrap_wide_text(fig):
+        fig.tight_layout()
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
-    pad = 0.12 * fig.dpi
+    pad = _LEGEND_PAD * fig.dpi
     grid = Bbox.union([ax.get_tightbbox(renderer) for ax in axes])
     trial = make_legend(loc="center left", anchor=(0.0, 0.5), columns=1)
     box = trial.get_window_extent(renderer)
     trial.remove()
     if box.width + 2 * pad > fig.bbox.width - grid.width or box.height > grid.height:
-        _place_legend(fig, make_legend())
+        _place_legend(fig, make_legend(), dpi)
         return
-    fig.tight_layout(rect=(0.0, 0.0, 1 - (box.width + pad) / fig.bbox.width, 1.0))
-    fig.canvas.draw()
-    grid = Bbox.union([ax.get_tightbbox(renderer) for ax in axes])
-    anchor = ((grid.x1 + pad) / fig.bbox.width, (grid.y0 + grid.y1) / 2 / fig.bbox.height)
-    make_legend(loc="center left", anchor=anchor, columns=1)
+    legend_w = box.width / fig.dpi  # inches
+
+    def rect() -> tuple[float, float, float, float]:
+        return (0.0, 0.0, 1 - (legend_w + _LEGEND_PAD) / fig.get_size_inches()[0], 1.0)
+
+    fig.tight_layout(rect=rect())
+    _fit_square_panels(fig, rect)
+    _finish_panels(fig)
+    legend = make_legend(loc="center left", anchor=(0.0, 0.5), columns=1)
+    _move_legend(
+        fig,
+        legend,
+        lambda box, grid: (
+            grid.x1 + _LEGEND_PAD * fig.dpi - box.x0,
+            (grid.y0 + grid.y1 - box.y0 - box.y1) / 2,
+        ),
+        dpi,
+    )
+    _place_suptitle(fig, dpi)
 
 
 def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:
@@ -2012,32 +2339,17 @@ def _draw_volcano_panel(
     ax.axhline(nominal, color=_NONSIG_EDGE, linestyle=":", linewidth=1.0, zorder=1)
     significant_p = data.loc[data["_sig"], "p_value"]
     label_size = fontsize - 2
+    labels = []
     if len(significant_p):
         cut = -np.log10(max(float(significant_p.max()), np.nextafter(0, 1)))
         ax.axhline(cut, color="black", linestyle="--", linewidth=0.9, zorder=1)
-        ax.text(
-            xlim[1], cut, f"FDR = {fdr_alpha:g} ", ha="right", va="bottom", fontsize=label_size
-        )
-        close = abs(cut - nominal) < 0.06 * (ylim[1] - ylim[0])
-        ax.text(
-            xlim[1],
-            nominal,
-            f"p = {fdr_alpha:g} ",
-            ha="right",
-            va="top" if close and cut > nominal else "bottom",
-            fontsize=label_size,
-            color="0.3",
-        )
-    else:
-        ax.text(
-            xlim[1],
-            nominal,
-            f"p = {fdr_alpha:g} ",
-            ha="right",
-            va="bottom",
-            fontsize=label_size,
-            color="0.3",
-        )
+        fdr_text = f"FDR = {fdr_alpha:g} "
+        labels.append((ax.text(xlim[1], cut, fdr_text, ha="right", fontsize=label_size), cut))
+    p_text = ax.text(
+        xlim[1], nominal, f"p = {fdr_alpha:g} ", ha="right", fontsize=label_size, color="0.3"
+    )
+    labels.append((p_text, nominal))
+    ax._eigen_line_labels = labels  # placed by _fit_line_labels after the layout
 
 
 def plot_rwas_manhattan(
@@ -2626,6 +2938,6 @@ def plot_forest(
     )
     if title:
         ax.set_title(title, weight="bold")
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

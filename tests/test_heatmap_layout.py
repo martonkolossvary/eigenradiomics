@@ -209,7 +209,10 @@ def test_every_shape_keeps_the_layout_rules(name: str) -> None:
         fig = _figure(**CASES[name])
     width, limit, fixed = page_size(CASES[name].get("page", "full"))
     w_mm, h_mm = fig.get_size_inches() * 25.4
-    assert w_mm == pytest.approx(width)
+    if fixed:
+        assert w_mm == pytest.approx(width)
+    else:  # at most the page width: as wide as the parts under a height limit
+        assert w_mm <= width + 0.01
     if limit is not None:
         assert h_mm <= limit + 0.01
         if fixed:

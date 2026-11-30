@@ -557,7 +557,7 @@ def plot_volcano_grid(
     legend = _volcano_legend(
         fig, everything, color_by, marker_by, color_map, marker_map, labels, fdr_alpha, fontsize
     )
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -841,7 +841,7 @@ def plot_effect_agreement(
         extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
         columns=legend_columns,
     )
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _clear_tick_labels(fig, list(axes.ravel()))
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

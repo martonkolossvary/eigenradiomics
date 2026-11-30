@@ -10,6 +10,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -286,7 +287,8 @@ def plot_score_correlations(
     from eigenradiomics._colors import DIVERGING_CMAP
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics._utils import _save_figure
-    from eigenradiomics.plotting import _wrap_mm, module_color_map
+    from eigenradiomics.feature_models import _LEGEND_PAD
+    from eigenradiomics.plotting import _notice_figure, _wrap_mm, module_color_map
 
     absent = [c for c in ("score", "with", "block", "r", "p_fdr") if c not in table.columns]
     if absent:
@@ -300,7 +302,16 @@ def plot_score_correlations(
     halves = table["block"].isin([SCORE_BLOCK, CHANGE_BLOCK])
     names = list(dict.fromkeys([*table["score"], *table.loc[halves, "with"]]))
     if not names:
-        raise ValueError("table has no rows; give two or more scores, or variables.")
+        return _notice_figure(
+            "No correlation to show: give two or more scores, or variables.",
+            page,
+            figsize,
+            fontsize,
+            path,
+            dpi,
+            save_pdf,
+            save_tiff,
+        )
     cell_of: dict[tuple[Any, Any, Any], tuple[float, float]] = {}
     fields = (table[c] for c in ("block", "score", "with", "r", "p_fdr"))
     for block, score, other, r, fdr in zip(*fields, strict=True):
@@ -337,7 +348,8 @@ def plot_score_correlations(
     method = table.attrs.get("method")
     bar_label = f"{str(method).capitalize()} r" if method else "r"
 
-    # The layout, in millimetres.
+    # The layout, in millimetres. The style comes first: it sets the font of each measure.
+    apply_science_style(base_size=fontsize)
     k = len(names)
     n_columns = sum(len(columns) for _, _, columns in blocks)
     limit: float | None
@@ -346,9 +358,11 @@ def plot_score_correlations(
     else:
         width, limit, fixed = hl.page_size(page)
     margin, pad, gap, smallest, largest = 2.0, 1.0, 2.5, 4.0, 12.0
+    small, note_gap, legend_pad = fontsize - 1, 4.0, _LEGEND_PAD * 25.4
     row_w = hl.text_width([str(n) for n in names], fontsize) + pad
-    column_h = hl.text_width([str(c) for _, _, cols in blocks for c in cols], fontsize - 1) + pad
-    title_h = 1.5 * fontsize * 25.4 / 72
+    column_hs = [hl.text_width([str(c) for c in cols], small) + pad for _, _, cols in blocks]
+    title_line = 1.25 * fontsize * 25.4 / 72
+    line_h = 1.3 * small * 25.4 / 72
     legend_w = min(50.0, width / 3)
     rule = (
         f"Grey values: FDR ≥ {alpha:g}." if mark == "fade" else f"Box and bold: FDR < {alpha:g}."
@@ -359,41 +373,114 @@ def plot_score_correlations(
         notes.append(f"{score_title}: above the diagonal at baseline, {lower}.")
         diagonal = "its number of features" if sizes is not None else "its name"
         notes.append(f"The diagonal gives the colour of each score and {diagonal}.")
-    note_w = width - 2 * margin - legend_w - 8.0
-    note_lines = [line for note in notes for line in _wrap_mm(note, note_w, fontsize - 1)]
-    line_h = 1.3 * (fontsize - 1) * 25.4 / 72
-    legend_h = max(4.0 + 2.5 + 4.0, len(note_lines) * line_h) + 2 * pad
+
+    norm = Normalize(-1.0, 1.0)
+
+    def colour_bar(fig: Any, rect: tuple[float, float, float, float]) -> Any:
+        bar = fig.add_axes(rect)
+        fig.colorbar(
+            ScalarMappable(norm=norm, cmap=DIVERGING_CMAP), cax=bar, orientation="horizontal"
+        )
+        bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="left", pad=2)
+        bar.tick_params(labelsize=small, length=2)
+        return bar
+
+    # The drawn box of the colour bar with its title and its tick labels.
+    probe: Any = plt.figure(figsize=(width / 25.4, 100 / 25.4), dpi=dpi)  # the file dpi
+    trial = colour_bar(probe, (0.3, 0.5, legend_w / width, 0.025))  # 2.5 mm high
+    probe.canvas.draw()
+    renderer = probe.canvas.get_renderer()
+    frame, drawn = trial.get_window_extent(renderer), trial.get_tightbbox(renderer)
+    to_mm = 25.4 / probe.dpi
+    bar_left, bar_top = (frame.x0 - drawn.x0) * to_mm, (drawn.y1 - frame.y1) * to_mm
+    bar_box_w, bar_box_h = drawn.width * to_mm, drawn.height * to_mm
+    plt.close(probe)
+
+    def legend_band(figure_w: float, band_left: float) -> tuple[list[str], float, bool]:
+        """The note lines, the band height, and True when the notes stand beside the bar."""
+        beside_w = figure_w - margin - band_left - bar_box_w - note_gap
+        room, beside = (
+            (beside_w, True) if beside_w >= 45.0 else (figure_w - margin - band_left, False)
+        )
+        lines = [line for note in notes for line in _wrap_mm(note, room, small)]
+        if beside:
+            return lines, max(bar_box_h, len(lines) * line_h), True
+        return lines, bar_box_h + pad + len(lines) * line_h, False
+
+    # Each block gets a slot that holds its cells and the widest word of its
+    # title, which wraps to the slot and the gaps beside it.
+    title_words = [
+        max((hl.text_width([w], fontsize, bold=True) for w in str(title).split()), default=0.0)
+        for title, _, _ in blocks
+    ]
+
+    def layout(cell: float) -> SimpleNamespace:
+        """The sizes (mm) of the figure at a cell side of *cell* mm."""
+        slots = [
+            max(len(cols) * cell, word + pad - gap)
+            for (_, _, cols), word in zip(blocks, title_words, strict=True)
+        ]
+        titles = [
+            _wrap_mm(title, slot + gap - pad, fontsize, bold=True)
+            for (title, _, _), slot in zip(blocks, slots, strict=True)
+        ]
+        head_h = max(
+            len(lines) * title_line + pad + h for lines, h in zip(titles, column_hs, strict=True)
+        )
+        content_w = row_w + sum(slots) + (len(blocks) - 1) * gap
+        figure_w = width if fixed else min(width, max(content_w, bar_box_w) + 2 * margin)
+        figure_w = max(figure_w, content_w + 2 * margin)
+        content_left = (figure_w - content_w) / 2
+        band_left = max(min(content_left, figure_w - margin - bar_box_w), margin)
+        note_lines, band_h, beside = legend_band(figure_w, band_left)
+        return SimpleNamespace(
+            slots=slots,
+            titles=titles,
+            head_h=head_h,
+            figure_w=figure_w,
+            content_left=content_left,
+            band_left=band_left,
+            note_lines=note_lines,
+            beside=beside,
+            other_h=2 * margin + head_h + legend_pad + band_h,
+        )
+
+    # The cells shrink to fit the page; a narrower cell wraps the titles into
+    # more lines, so the size comes from a few rounds.
     fixed_w = 2 * margin + row_w + (len(blocks) - 1) * gap
-    fixed_h = margin + title_h + column_h + pad + 3 * pad + legend_h + margin
-    cell = min(largest, (width - fixed_w) / n_columns)
-    if limit is not None:
-        cell = min(cell, (limit - fixed_h) / k)
-    if cell < smallest:
-        cell = smallest
+    cell = wanted = min(largest, (width - fixed_w) / n_columns)
+    for _ in range(6):
+        fit = layout(cell)
+        extra = sum(fit.slots) - n_columns * cell  # the slot room beyond the cells
+        wanted = min(largest, (width - fixed_w - extra) / n_columns)
+        if limit is not None:
+            wanted = min(wanted, (limit - fit.other_h) / k)
+        if abs(max(wanted, smallest) - cell) < 0.01:
+            break
+        cell = max(wanted, smallest)
+    fit = layout(cell)
+    if wanted < smallest - 0.01:
         warnings.warn(
             f"The cells would be smaller than {smallest:g} mm, so the figure grows past the "
             "page; use fewer scores or variables, a larger page or a smaller fontsize.",
             stacklevel=2,
         )
-    figure_w = max(width, fixed_w + n_columns * cell)
-    figure_h = limit if fixed and limit is not None else fixed_h + k * cell
-    apply_science_style(base_size=fontsize)
+    figure_w, needed_h = fit.figure_w, fit.other_h + k * cell
+    figure_h = max(limit, needed_h) if fixed and limit is not None else needed_h
     fig = plt.figure(figsize=(figure_w / 25.4, figure_h / 25.4))
-    norm = Normalize(-1.0, 1.0)
     value_size = min(fontsize - 1, 0.36 * cell * 72 / 25.4)
 
     def ink(colour: Any) -> str:
         red, green, blue = to_rgb(colour)
         return "white" if 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5 else "black"
 
-    content_w = row_w + n_columns * cell + (len(blocks) - 1) * gap
-    x = margin + max((figure_w - 2 * margin - content_w) / 2, 0.0) + row_w
-    top = margin + title_h + column_h + pad
-    axes = []
-    for index, (title, block, columns) in enumerate(blocks):
+    top = (figure_h - needed_h) / 2 + margin + fit.head_h  # a fixed page centres
+    x = fit.content_left + row_w
+    for index, ((_, block, columns), slot) in enumerate(zip(blocks, fit.slots, strict=True)):
         w = len(columns) * cell
+        left = x + (slot - w) / 2  # the cells in the middle of their slot
         ax = fig.add_axes(
-            (x / figure_w, 1 - (top + k * cell) / figure_h, w / figure_w, k * cell / figure_h)
+            (left / figure_w, 1 - (top + k * cell) / figure_h, w / figure_w, k * cell / figure_h)
         )
         ax.set_xlim(0, len(columns))
         ax.set_ylim(k, 0)
@@ -468,35 +555,41 @@ def plot_score_correlations(
         ax.grid(False)
         for spine in ax.spines.values():
             spine.set_visible(False)
-        fig.text(
-            (x + w / 2) / figure_w,
-            1 - margin / figure_h,
-            title,
+        fig.text(  # the title right above the column names of its block
+            (x + slot / 2) / figure_w,
+            1 - (top - column_hs[index] - pad) / figure_h,
+            "\n".join(fit.titles[index]),
             ha="center",
-            va="top",
+            va="bottom",
             fontsize=fontsize,
             fontweight="bold",
         )
-        axes.append(ax)
-        x += w + gap
+        x += slot + gap
 
-    # The legend band: the colour bar, the FDR rule and the halves of the score block.
-    band = top + k * cell + 3 * pad
-    left = margin + max((figure_w - 2 * margin - content_w) / 2, 0.0)
-    bar = fig.add_axes(
-        (left / figure_w, 1 - (band + 4.0 + 2.5) / figure_h, legend_w / figure_w, 2.5 / figure_h)
+    # The legend band, a fixed gap under the cells: the colour bar, then the notes
+    # beside it when they fit there, else under it.
+    band_top = top + k * cell + legend_pad
+    colour_bar(
+        fig,
+        (
+            (fit.band_left + bar_left) / figure_w,
+            1 - (band_top + bar_top + 2.5) / figure_h,
+            legend_w / figure_w,
+            2.5 / figure_h,
+        ),
     )
-    fig.colorbar(ScalarMappable(norm=norm, cmap=DIVERGING_CMAP), cax=bar, orientation="horizontal")
-    bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="left", pad=2)
-    bar.tick_params(labelsize=fontsize - 1, length=2)
-    for line_number, line in enumerate(note_lines):
+    if fit.beside:
+        note_x, note_y = fit.band_left + bar_box_w + note_gap, band_top
+    else:
+        note_x, note_y = fit.band_left, band_top + bar_box_h + pad
+    for line_number, line in enumerate(fit.note_lines):
         fig.text(
-            (left + legend_w + 8.0) / figure_w,
-            1 - (band + line_number * line_h) / figure_h,
+            note_x / figure_w,
+            1 - (note_y + line_number * line_h) / figure_h,
             line,
             ha="left",
             va="top",
             fontsize=fontsize - 1,
         )
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig

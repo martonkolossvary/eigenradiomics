@@ -330,7 +330,7 @@ def plot_mediation_example(
     legend = fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=small)
     if feature_label:
         fig.suptitle(feature_label, fontsize=fontsize + 1)
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -421,9 +421,12 @@ def plot_mediation_geometry(
 
     Under the x-axis, a slim bar for each group shows the middle half and the
     median of the mediator, so that the overlap of the groups shows. All panels
-    share their axes. The layout is in millimetres: 180 mm wide and at most 170
-    mm high for ``page="full"``; the panels shrink to 30 mm, and then the figure
-    grows and warns.
+    share their axes. The layout is in millimetres, and the file has the size of
+    the figure: at most 180 mm wide and 170 mm high for ``page="full"``. The
+    panels fill the page width and shrink to fit the height, to 30 mm; then the
+    figure grows and warns. A page with a fixed size keeps that size and centres
+    the content. The titles, the axis labels and the texts wrap to the panels,
+    and the legend stands a fixed gap under the panels.
 
     Parameters
     ----------
@@ -466,6 +469,8 @@ def plot_mediation_geometry(
     from matplotlib.patches import Patch, Rectangle
 
     from eigenradiomics import _heatmap_layout as hl
+    from eigenradiomics.feature_models import _LEGEND_PAD, _block_legend, _move_legend
+    from eigenradiomics.plotting import _wrap_mm
 
     outcomes = list(followup.columns) if outcomes is None else list(outcomes)
     absent = [o for o in outcomes if o not in followup.columns]
@@ -645,13 +650,10 @@ def plot_mediation_geometry(
                 text += f" ({_number(low)} to {_number(high)})"
             lines.append(text)
         notes.append(lines)
-        ax.set_title((panel_titles or {}).get(outcome, str(outcome)), fontsize=fontsize, pad=2)
         ax.set_xlim(x_lim)
         ax.set_ylim(y_lim)
         ax.tick_params(labelbottom=False)
-        if index % n_columns == 0:
-            ax.set_ylabel(y_label)
-        else:
+        if index % n_columns:
             ax.tick_params(labelleft=False)
         # The middle half and the median of the mediator in each group.
         for g, style in enumerate(_GROUP_STYLE):
@@ -663,94 +665,133 @@ def plot_mediation_geometry(
         rug.set_ylim(-0.7, 1.7)
         rug.set_yticks([])
         rug.grid(False)
-        for side in ("left", "right", "top"):
-            rug.spines[side].set_visible(False)
-        if index // n_columns == n_rows - 1 or index + n_columns >= len(outcomes):
-            rug.set_xlabel(mediator_label)
+        for edge in ("left", "right", "top"):
+            rug.spines[edge].set_visible(False)
         panels.append(ax)
         rugs.append(rug)
         strips.append(strip)
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     mm = 25.4 / fig.dpi
-    margin, gap_y, strip_h, rug_h, smallest = 2.0, 3.0, 2.4, 3.6, 30.0
-    y_room = max(
-        (
-            ax.get_window_extent(renderer).x0
-            - (ax.yaxis.get_tightbbox(renderer) or ax.get_window_extent(renderer)).x0
-        )
-        * mm
-        for ax in panels
-    )
-    title_room = max(
-        max(ax.title.get_window_extent(renderer).y1 - ax.get_window_extent(renderer).y1, 0.0) * mm
-        for ax in panels
-    )
-    below = max(
-        (
-            rug.get_window_extent(renderer).y0
-            - (rug.get_tightbbox(renderer) or rug.get_window_extent(renderer)).y0
-        )
-        * mm
-        for rug in rugs
-    )
-    overhang = max(
-        max((rug.get_tightbbox(renderer).x1 - rug.get_window_extent(renderer).x1) * mm, 0.0)
-        for rug in rugs
-    )
+    margin, pad, gap_y, strip_h, rug_h, smallest = 2.0, 1.2, 3.0, 2.4, 3.6, 30.0
+    titles = [str((panel_titles or {}).get(outcome, str(outcome))) for outcome in outcomes]
+    lowest = [  # a panel with no panel under it gets the x label
+        index // n_columns == n_rows - 1 or index + n_columns >= len(outcomes)
+        for index in range(len(outcomes))
+    ]
+
+    def box_of(ax: Any) -> Any:
+        return ax.get_window_extent(renderer)
+
+    def drawn(ax: Any) -> Any:
+        return ax.get_tightbbox(renderer) or box_of(ax)
+
+    tick_below = max((box_of(rug).y0 - drawn(rug).y0) * mm for rug in rugs)
+    overhang = max(max((drawn(rug).x1 - box_of(rug).x1) * mm, 0.0) for rug in rugs)
     gap_x = max(2 * overhang, 2.0) + 2.0
+    right_room = max(overhang, (gap_x - pad) / 2)  # the last tick label, or a title
+
+    def set_texts(side: float) -> tuple[float, float, float]:
+        """Wrap the titles and the axis labels to a panel side of *side* mm.
+
+        Return the room (mm) left of the panels, above them and under the
+        lowest tick labels.
+        """
+        room = side + gap_x - pad
+        for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
+            ax.set_title("\n".join(_wrap_mm(title, room, fontsize)), fontsize=fontsize, pad=2)
+            if index % n_columns == 0:
+                ax.set_ylabel("\n".join(_wrap_mm(y_label, side, fontsize)))
+        label = "\n".join(_wrap_mm(mediator_label, room, fontsize))
+        for rug, low in zip(rugs, lowest, strict=True):
+            rug.set_xlabel(label if low else "")
+        fig.canvas.draw()
+        left = max(
+            (box_of(ax).x0 - (ax.yaxis.get_tightbbox(renderer) or box_of(ax)).x0) * mm
+            for ax in panels
+        )
+        above = max(
+            max(ax.title.get_window_extent(renderer).y1 - box_of(ax).y1, 0.0) for ax in panels
+        )
+        under = max(
+            (box_of(rug).y0 - drawn(rug).y0) * mm
+            for rug, low in zip(rugs, lowest, strict=True)
+            if low
+        )
+        return left, above * mm, under - tick_below
+
     handles = [
-        *[
+        [
             _group_handle(style, f"{name}: patients and line")
             for style, name in zip(_GROUP_STYLE, group_labels, strict=True)
         ],
-        Line2D(
-            [],
-            [],
-            marker="D",
-            linestyle="",
-            markerfacecolor="white",
-            markeredgecolor="0.3",
-            label="Group centre",
-        ),
-        Line2D(
-            [],
-            [],
-            color="0.35",
-            linestyle=(0, (4, 3)),
-            label="Full mediation would follow this line",
-        ),
-        Patch(
-            facecolor="white",
-            edgecolor="black",
-            hatch=hatch,
-            label="Through the mediator (a × b), hatched",
-        ),
-        Patch(facecolor="black", edgecolor="black", label="Direct effect, solid"),
-        Line2D(
-            [], [], color="0.4", linewidth=3.2, label="Middle half of the mediator (tick: median)"
-        ),
+        [
+            Line2D(
+                [],
+                [],
+                marker="D",
+                linestyle="",
+                markerfacecolor="white",
+                markeredgecolor="0.3",
+                label="Group centre",
+            ),
+            Line2D(
+                [],
+                [],
+                color="0.35",
+                linestyle=(0, (4, 3)),
+                label="Full mediation would follow this line",
+            ),
+        ],
+        [
+            Patch(
+                facecolor="white",
+                edgecolor="black",
+                hatch=hatch,
+                label="Through the mediator (a × b), hatched",
+            ),
+            Patch(facecolor="black", edgecolor="black", label="Direct effect, solid"),
+        ],
+        [
+            Line2D(
+                [],
+                [],
+                color="0.4",
+                linewidth=3.2,
+                label="Middle half of the mediator (tick: median)",
+            )
+        ],
     ]
-    legend = fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=3,
-        frameon=False,
-        fontsize=small,
-        columnspacing=1.2,
-        handletextpad=0.5,
-    )
-    legend_h = legend.get_window_extent(renderer).height * mm
-    free = width - 2 * margin - y_room
-    side = (free - (max_columns - 1) * gap_x) / max_columns
-    per_row = strip_h + title_room + rug_h + below + gap_y
+    legend = _block_legend(fig, handles, fontsize, loc="upper center", anchor=(0.5, 0.5))
+    legend_box = legend.get_window_extent(renderer)
+    legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
 
-    def height(side: float) -> float:
-        return float(margin + n_rows * (per_row + side) + legend_h + margin)
+    def height(side: float, title_room: float, x_label_h: float) -> float:
+        per_row = strip_h + title_room + side + rug_h + tick_below
+        return float(
+            margin
+            + n_rows * per_row
+            + (n_rows - 1) * gap_y
+            + x_label_h
+            + _LEGEND_PAD * 25.4
+            + legend_h
+            + margin
+        )
 
-    while limit is not None and height(side) > limit and side > smallest:
-        side = max(side - 1.0, smallest)
-    total_h = height(side)
+    # The panels fill the page width, and shrink under a page limit; the texts
+    # wrap to the panels, and their room sets the size, so a few rounds.
+    left, title_room, x_label_h = set_texts(50.0)
+    side = 0.0
+    for _ in range(4):
+        free = width - 2 * margin - left - right_room
+        new = (free - (max_columns - 1) * gap_x) / max_columns
+        while limit is not None and height(new, title_room, x_label_h) > limit and new > smallest:
+            new = max(new - 1.0, smallest)
+        if abs(new - side) < 0.05:
+            break
+        side = new
+        left, title_room, x_label_h = set_texts(side)
+    total_h = height(side, title_room, x_label_h)
     if limit is not None and total_h > limit + 0.5:
         warnings.warn(
             f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
@@ -763,29 +804,66 @@ def plot_mediation_geometry(
             "or a smaller max_columns.",
             stacklevel=2,
         )
-    figure_h = limit if fixed and limit is not None else total_h
-    fig.set_size_inches(width / 25.4, figure_h / 25.4)
+    grid_w = n_columns * side + (n_columns - 1) * gap_x
+    content_w = left + grid_w + right_room
+    figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
+    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
+    fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
 
     def place(ax: Any, x: float, y: float, w: float, h: float) -> None:
-        ax.set_position((x / width, 1 - (y + h) / figure_h, w / width, h / figure_h))
+        ax.set_position((x / figure_w, 1 - (y + h) / figure_h, w / figure_w, h / figure_h))
 
-    grid_w = n_columns * side + (n_columns - 1) * gap_x
-    start = margin + y_room + max((free - grid_w) / 2, 0.0)
+    # A page with a fixed size centres the content.
+    start = (figure_w - content_w) / 2 + left
+    first = (figure_h - total_h) / 2 + margin
+    per_row = strip_h + title_room + side + rug_h + tick_below + gap_y
     for index in range(len(outcomes)):
         row, column = divmod(index, n_columns)
         x0 = start + column * (side + gap_x)
-        top = margin + row * (per_row + side)
+        top = first + row * per_row
         place(strips[index], x0, top, side, strip_h - 0.8)
         place(panels[index], x0, top + strip_h + title_room, side, side)
         place(rugs[index], x0, top + strip_h + title_room + side, side, rug_h)
-    legend.set_bbox_to_anchor((0.5, margin / figure_h), transform=fig.transFigure)
-    # The text of each panel; a line that is too wide breaks before its CI.
-    for ax, lines in zip(panels, notes, strict=True):
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        if box.width > page_w - 2 * edge:
+            dx = page_w / 2 - (box.x0 + box.x1) / 2
+        else:
+            dx = (start + grid_w / 2) / figure_w * page_w - (box.x0 + box.x1) / 2
+            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        bottom = min(rug.get_tightbbox().y0 for rug in rugs)
+        return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
+
+    _move_legend(fig, legend, legend_shift, dpi)
+    # The text of each panel, wrapped to the panel: a line that is too wide breaks
+    # before its CI, and a part that is still too wide wraps. A text taller than
+    # 60% of the panel gets a smaller font, down to 5 pt.
+    note_w = 0.94 * side - 1.0
+    indent = "   "
+
+    def wrap_note(lines: list[str], size: float) -> list[str]:
         wrapped = []
         for line in lines:
             head, _, tail = line.rpartition(" (")
-            too_wide = hl.text_width([line], small) > side - 3.0
-            wrapped += [head, f"   ({tail}"] if too_wide and head else [line]
+            short = hl.text_width([line], size) <= note_w
+            pieces = [line] if short or not head else [head, f"({tail}"]
+            for k, piece in enumerate(pieces):
+                parts = (
+                    [piece]
+                    if short
+                    else _wrap_mm(piece, note_w - hl.text_width([indent], size), size)
+                )
+                wrapped += [(indent if k or j else "") + part for j, part in enumerate(parts)]
+        return wrapped
+
+    for ax, lines in zip(panels, notes, strict=True):
+        size = small
+        wrapped = wrap_note(lines, size)
+        while size > 5.0 and len(wrapped) * 1.3 * size * 25.4 / 72 + 1.0 > 0.6 * side:
+            size -= 0.5
+            wrapped = wrap_note(lines, size)
         ax.text(
             0.03,
             0.97,
@@ -793,12 +871,12 @@ def plot_mediation_geometry(
             transform=ax.transAxes,
             ha="left",
             va="top",
-            fontsize=small,
+            fontsize=size,
             linespacing=1.3,
             zorder=7,
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5},
         )
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 
 
@@ -1009,7 +1087,7 @@ def plot_mediation_summary(
         Line2D([], [], color="black", linestyle="--", label="Median share (grey: 95% CI)"),
     ]
     legend = fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=small)
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1108,7 +1186,7 @@ def plot_mediation_groups(
     legend = fig.legend(
         handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=fontsize - 2
     )
-    _place_legend(fig, legend)
+    _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 

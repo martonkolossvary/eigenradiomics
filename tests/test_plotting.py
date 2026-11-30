@@ -449,10 +449,11 @@ def test_pages_set_the_width_and_save_at_this_size(tmp_path, page, size):
         df, linkage=z, cluster_labels=lab, page=page, path=tmp_path / "f.png", dpi=100
     )
     width, height = fig.get_size_inches() * 25.4
-    assert width == pytest.approx(size[0])
-    if size[1] is not None:
-        assert height == pytest.approx(size[1])
-    assert abs(Image.open(tmp_path / "f.png").size[0] - size[0] / 25.4 * 100) < 1  # not cropped
+    if size[1] is not None:  # a fixed page keeps its size
+        assert (width, height) == pytest.approx(size)
+    else:  # at most the page width: as wide as the parts under a height limit
+        assert width <= size[0] + 0.01
+    assert abs(Image.open(tmp_path / "f.png").size[0] - width / 25.4 * 100) < 1  # not cropped
     plt.close(fig)
 
 

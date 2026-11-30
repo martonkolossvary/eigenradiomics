@@ -5,6 +5,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -53,9 +54,12 @@ def plot_miami(
     Benjamini-Hochberg threshold (alpha / number of features), with the label
     "(none pass)".
 
-    The layout is in millimetres: 180 mm wide and at most 170 mm high for
-    ``page="full"``. The tracks are 45 mm high and shrink to 22 mm to fit; then
-    the figure grows and warns.
+    The layout is in millimetres, and the file has the size of the figure: 180
+    mm wide and at most 170 mm high for ``page="full"``. The tracks are 45 mm
+    high and shrink to 22 mm to fit; then the figure grows and warns. A page
+    with a fixed size keeps that size and centres the content. The y-scale
+    holds the threshold lines, whose labels stay inside their track, and the
+    legend stands a fixed gap under the x label.
 
     Parameters
     ----------
@@ -93,13 +97,19 @@ def plot_miami(
     """
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
-    from matplotlib.ticker import FuncFormatter
+    from matplotlib.ticker import FuncFormatter, MaxNLocator
 
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics._colors import line_color, outline_color
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics._utils import _save_figure
-    from eigenradiomics.feature_models import _NONSIG_EDGE
+    from eigenradiomics.feature_models import (
+        _LEGEND_PAD,
+        _NONSIG_EDGE,
+        _block_legend,
+        _fit_line_labels,
+        _move_legend,
+    )
     from eigenradiomics.plotting import _module_order, _wrap_mm, module_color_map
 
     if not tracks:
@@ -138,68 +148,154 @@ def plot_miami(
         name: -np.log10(table[columns[name][0]].astype(float).clip(lower=tiny))
         for name, table in tracks.items()
     }
+    # The FDR threshold of each track: the largest p with FDR < alpha, else the
+    # lowest Benjamini-Hochberg threshold. The y-scale holds the data and the lines.
+    levels: dict[str, tuple[float, bool]] = {}
+    for name, table in tracks.items():
+        p = table[columns[name][0]].astype(float)
+        passing = p[table[columns[name][1]].astype(float) < alpha]
+        cut = float(passing.max()) if len(passing) else alpha / max(int(p.notna().sum()), 1)
+        levels[name] = (float(-np.log10(max(cut, tiny))), bool(len(passing)))
     y_max = max(
         float(np.nanmax(h.to_numpy())) if h.notna().any() else 1.0 for h in heights.values()
     )
-    y_max = max(y_max, 1.0) * 1.08
+    y_max = max(y_max, *(level for level, _ in levels.values()), 1.0) * 1.08
     miami = len(tracks) == 2
 
-    # The layout, in millimetres.
+    # The layout, in millimetres. The style comes first: it sets the font of each measure.
+    apply_science_style(base_size=fontsize)
     limit: float | None
     if figsize is not None:
         width, limit, fixed = figsize[0] * 25.4, figsize[1] * 25.4, True
     else:
         width, limit, fixed = hl.page_size(page)
-    margin, track_h, smallest, between = 2.0, 45.0, 22.0, 1.5
+    margin, largest, smallest, between = 2.0, 45.0, 22.0, 1.5
     line_h = 1.3 * fontsize * 25.4 / 72
-    tick_w = hl.text_width([f"{y_max:.0f}"], fontsize - 1) + 2.0
-    plot_w = width - 2 * margin - tick_w - 3 * line_h  # a first guess, for the group names
+
+    def y_axis(ax: Any) -> None:
+        """Integer-friendly ticks with positive labels on both halves, at any track height."""
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10]))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):g}"))
+
+    # The room of the tick labels and the legend, measured once.
+    fig: Any = plt.figure(figsize=(width / 25.4, 100 / 25.4))
+    probe = fig.add_axes((0.3, 0.3, 0.4, 0.4))
+    probe.set_ylim(0.0, y_max)
+    y_axis(probe)
+    probe.tick_params(axis="x", bottom=False, labelbottom=False)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    to_mm = 25.4 / fig.dpi
+    tick_w = (
+        probe.get_window_extent(renderer).x0 - probe.yaxis.get_tightbbox(renderer).x0
+    ) * to_mm
+    probe.remove()
+    point: dict[str, Any] = {"marker": "o", "linestyle": "", "markersize": 4}
+    handles = [
+        [
+            Line2D(
+                [],
+                [],
+                **point,
+                markerfacecolor="0.3",
+                markeredgecolor="0.1",
+                label=f"FDR < {alpha:g} (filled, group colour)",
+            ),
+            Line2D(
+                [],
+                [],
+                **point,
+                markerfacecolor="none",
+                markeredgecolor=_NONSIG_EDGE,
+                label=f"FDR ≥ {alpha:g} (open)",
+            ),
+        ],
+        [Line2D([], [], color="0.3", linestyle="--", linewidth=0.7, label="FDR threshold")],
+    ]
+    legend = _block_legend(fig, handles, fontsize, loc="upper center", anchor=(0.5, 0.5))
+    legend_h = legend.get_window_extent(renderer).height * to_mm
+    if x_label is None:
+        by = getattr(pd.Series(groups), "name", None)
+        sort = getattr(order, "name", None) if order is not None else None
+        x_label = "Features, grouped" + (f" by {by}" if by else "")
+        x_label += f" and ordered by {sort} (largest first)" if sort else ""
     widths_mm = {n: hl.text_width([str(n)], fontsize, bold=True) for n in names}
-    ends: list[float] = []  # the right end of the last name in each row of names
-    rows_of: dict[Any, int] = {}
-    for name in names:
-        centre = ((spans[name][0] + spans[name][1]) / 2 + gap / 2) / (x_max + gap) * plot_w
-        half = widths_mm[name] / 2 + 1.0
-        row = next((r for r, end in enumerate(ends) if centre - half >= end), len(ends))
-        if row == len(ends):
-            ends.append(-np.inf)
-        ends[row] = centre + half
-        rows_of[name] = row
-    names_h = max(len(ends), 1) * line_h + 1.0
-    x_label_h = 1.4 * fontsize * 25.4 / 72
-    legend_h = 1.6 * fontsize * 25.4 / 72 + 2.0
-    fixed_h = margin + names_h + x_label_h + legend_h + 2 * margin
-    fixed_h += 0.0 if miami else between * len(tracks)
-    if limit is not None and fixed_h + len(tracks) * track_h > limit:
-        track_h = max((limit - fixed_h) / len(tracks), smallest)
-    total_h = fixed_h + len(tracks) * track_h
+
+    def layout(track_h: float) -> SimpleNamespace:
+        """The sizes (mm) at a track height of *track_h* mm.
+
+        A track name wraps to the height of its track and stands left of the
+        ticks. The group names stand at the middle of their group, inside the
+        page; a name that would touch the one before goes to a lower row.
+        """
+        labels = {
+            name: "\n".join([*_wrap_mm(str(name), track_h - 2.0, fontsize), "−log10 p"])
+            for name in tracks
+        }
+        label_w = max(label.count("\n") + 1 for label in labels.values()) * line_h + 1.0
+        left = margin + label_w + tick_w
+        plot_w = width - left - margin
+        ends: list[float] = []  # the right end of the last name in each row of names
+        rows_of, centres = {}, {}
+        for name in names:
+            middle = (spans[name][0] + spans[name][1]) / 2 + gap / 2
+            half = widths_mm[name] / 2
+            centre = left + middle / (x_max + gap) * plot_w
+            centre = min(max(centre, margin + half), width - margin - half)
+            row = next((r for r, end in enumerate(ends) if centre - half - 1.0 >= end), len(ends))
+            if row == len(ends):
+                ends.append(-np.inf)
+            ends[row] = centre + half
+            rows_of[name], centres[name] = row, centre
+        names_h = max(len(ends), 1) * line_h + 1.0
+        x_lines = _wrap_mm(x_label, plot_w, fontsize)
+        fixed_h = margin + names_h + 0.5 + len(x_lines) * line_h
+        fixed_h += _LEGEND_PAD * 25.4 + legend_h + margin
+        fixed_h += 0.0 if miami else between * len(tracks)
+        return SimpleNamespace(
+            labels=labels,
+            left=left,
+            plot_w=plot_w,
+            rows_of=rows_of,
+            centres=centres,
+            names_h=names_h,
+            x_lines=x_lines,
+            fixed_h=fixed_h,
+        )
+
+    # The tracks are 45 mm high and shrink to fit the page, to 22 mm; the track
+    # names wrap to their track, so the size comes from a few rounds.
+    track_h = largest
+    for _ in range(4):
+        fit = layout(track_h)
+        wanted = largest
+        if limit is not None and fit.fixed_h + len(tracks) * largest > limit:
+            wanted = max((limit - fit.fixed_h) / len(tracks), smallest)
+        if abs(wanted - track_h) < 0.05:
+            break
+        track_h = wanted
+    fit = layout(track_h)
+    total_h = fit.fixed_h + len(tracks) * track_h
     if limit is not None and total_h > limit + 0.5:
         warnings.warn(
             f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
             "a larger page or fewer tracks.",
             stacklevel=2,
         )
-    figure_h = limit if fixed and limit is not None else total_h
-    # A track name wraps to the height of its track; its lines stand left of the ticks.
-    labels = {
-        name: "\n".join([*_wrap_mm(str(name), track_h - 2.0, fontsize), "−log10 p"])
-        for name in tracks
-    }
-    label_w = max(label.count("\n") + 1 for label in labels.values()) * line_h + 1.0
-    left = margin + label_w + tick_w
-    plot_w = width - left - margin
-    apply_science_style(base_size=fontsize)
-    fig = plt.figure(figsize=(width / 25.4, figure_h / 25.4))
+    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
+    fig.set_size_inches(width / 25.4, figure_h / 25.4)
+    left, plot_w = fit.left, fit.plot_w
 
     def axes_at(y: float, h: float) -> Any:
         return fig.add_axes((left / width, 1 - (y + h) / figure_h, plot_w / width, h / figure_h))
 
     size = float(np.clip(3000.0 / max(len(features), 1), 4.0, 16.0))
-    top = margin
+    first_top = (figure_h - total_h) / 2 + margin  # a page with a fixed size centres the content
+    top = first_top
     axes = []
     for index, (name, table) in enumerate(tracks.items()):
         if miami and index == 1:
-            top += names_h
+            top += fit.names_h
         ax = axes_at(top, track_h)
         sign = -1.0 if miami and index == 1 else 1.0
         values = heights[name]
@@ -238,39 +334,34 @@ def plot_miami(
                 linewidth=0.4,
                 zorder=2,
             )
-        p = table[columns[name][0]].astype(float)
-        passing = p[fdr < alpha]
-        cut = float(passing.max()) if len(passing) else alpha / max(int(p.notna().sum()), 1)
-        level = sign * -np.log10(max(cut, tiny))
-        ax.axhline(level, color="0.3", linestyle="--", linewidth=0.7, zorder=1)
-        label = f"FDR {alpha:g}" if len(passing) else f"FDR {alpha:g} (none pass)"
-        ax.text(
+        level, any_pass = levels[name]
+        ax.axhline(sign * level, color="0.3", linestyle="--", linewidth=0.7, zorder=1)
+        label = ax.text(
             x_max + gap / 2,
-            level,
-            label,
+            sign * level,
+            f"FDR {alpha:g}" if any_pass else f"FDR {alpha:g} (none pass)",
             ha="right",
-            va="bottom" if sign > 0 else "top",
             fontsize=fontsize - 1,
             color="0.3",
             zorder=4,
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 0.6},
         )
+        # The label of the line on the side of the strong p-values, inside the track.
+        ax._eigen_line_labels = [(label, sign * level, "bottom" if sign > 0 else "top")]
         ax.set_xlim(-gap / 2, x_max + gap / 2)
         ax.set_ylim((0.0, y_max) if sign > 0 else (-y_max, 0.0))
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):g}"))
-        ax.set_ylabel(labels[name])
+        y_axis(ax)
+        ax.set_ylabel(fit.labels[name], fontsize=fontsize)
         ax.grid(axis="x", visible=False)
         ax.tick_params(axis="x", bottom=False, labelbottom=False)
         axes.append(ax)
         top += track_h + (0.0 if miami and index == 0 else between)
     # The group names, in their colour: between the halves, or below the last track.
-    names_top = margin + track_h if miami else top
+    names_top = first_top + track_h if miami else top
     for group in names:
-        centre = (spans[group][0] + spans[group][1]) / 2
-        y = names_top + 0.5 + rows_of[group] * line_h
         fig.text(
-            (left + (centre + gap / 2) / (x_max + gap) * plot_w) / width,
-            1 - y / figure_h,
+            fit.centres[group] / width,
+            1 - (names_top + 0.5 + fit.rows_of[group] * line_h) / figure_h,
             str(group),
             ha="center",
             va="top",
@@ -278,43 +369,28 @@ def plot_miami(
             fontweight="bold",
             color=line_color(colors.get(group, "lightgrey")),
         )
-    bottom = (margin + 2 * track_h + names_h) if miami else (top + names_h)
-    if x_label is None:
-        by = getattr(pd.Series(groups), "name", None)
-        sort = getattr(order, "name", None) if order is not None else None
-        x_label = "Features, grouped" + (f" by {by}" if by else "")
-        x_label += f" and ordered by {sort} (largest first)" if sort else ""
-    fig.text(0.5, 1 - (bottom + 0.5) / figure_h, x_label, ha="center", va="top", fontsize=fontsize)
-    handles = [
-        Line2D(
-            [],
-            [],
-            marker="o",
-            linestyle="",
-            markersize=4,
-            markerfacecolor="0.3",
-            markeredgecolor="0.1",
-            label=f"FDR < {alpha:g} (filled, group colour)",
-        ),
-        Line2D(
-            [],
-            [],
-            marker="o",
-            linestyle="",
-            markersize=4,
-            markerfacecolor="none",
-            markeredgecolor=_NONSIG_EDGE,
-            label=f"FDR ≥ {alpha:g} (open)",
-        ),
-        Line2D([], [], color="0.3", linestyle="--", linewidth=0.7, label="FDR threshold"),
-    ]
-    fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=3,
-        frameon=False,
-        fontsize=fontsize - 1,
-        bbox_to_anchor=(0.5, margin / figure_h),
+    bottom = (first_top + 2 * track_h + fit.names_h) if miami else (top + fit.names_h)
+    x_text = fig.text(
+        (left + plot_w / 2) / width,
+        1 - (bottom + 0.5) / figure_h,
+        "\n".join(fit.x_lines),
+        ha="center",
+        va="top",
+        fontsize=fontsize,
     )
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    fig.canvas.draw()
+    _fit_line_labels(fig)
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the x label, centred, inside the page."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        if box.width > page_w - 2 * edge:
+            dx = page_w / 2 - (box.x0 + box.x1) / 2
+        else:
+            dx = (left + plot_w / 2) / width * page_w - (box.x0 + box.x1) / 2
+            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        return dx, x_text.get_window_extent().y0 - _LEGEND_PAD * fig.dpi - box.y1
+
+    _move_legend(fig, legend, legend_shift, dpi)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig

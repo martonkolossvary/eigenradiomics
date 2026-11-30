@@ -168,7 +168,7 @@ def test_square_cells_the_halves_of_the_score_block_and_the_diagonal() -> None:
     sizes = {"M1": 40, "M2": 30, "M3": 20, "M4": 10}
     fig = plot_score_correlations(table, sizes=sizes, score_title="Module scores")
     width, height = (value * 25.4 for value in fig.get_size_inches())
-    assert width == pytest.approx(180.0) and height <= 170.0
+    assert width <= 180.0 and height <= 170.0  # as wide as the content, at most the page
     blocks = _blocks(fig)
     assert len(blocks) == 3  # the scores and two variable blocks
     cells = set()
@@ -177,7 +177,7 @@ def test_square_cells_the_halves_of_the_score_block_and_the_diagonal() -> None:
         columns, rows = ax.get_xlim()[1], ax.get_ylim()[0]
         cells.add((round(box.width / columns, 3), round(box.height / rows, 3)))
     assert len(cells) == 1 and len({round(v, 3) for v in cells.pop()}) == 1  # square, one size
-    titles = {t.get_text() for t in fig.texts}
+    titles = {t.get_text().replace("\n", " ") for t in fig.texts}  # a title may wrap
     assert {"Module scores", "Variables", "Change variables"} <= titles
     texts = _cell_texts(blocks[0])
     base = table[(table["block"] == "Scores") & (table["score"] == "M1") & (table["with"] == "M2")]
@@ -249,9 +249,12 @@ def test_figure_errors() -> None:
         plot_score_correlations(table, mark="star")
     with pytest.raises(ValueError, match="order"):
         plot_score_correlations(table, order="random")
-    one = compute_score_correlations(_data()[0][["M1"]])
-    with pytest.raises(ValueError, match="no rows"):
-        plot_score_correlations(one)
+    one = compute_score_correlations(_data()[0][["M1"]])  # no pair: a notice
+    fig = plot_score_correlations(one)
+    assert [t.get_text() for t in fig.texts] == [
+        "No correlation to show: give two or more scores, or variables."
+    ]
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------------------

@@ -19,6 +19,7 @@ from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, to_rgba
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
+from matplotlib.transforms import ScaledTranslation
 from numpy.typing import NDArray
 from scipy.cluster.hierarchy import dendrogram, leaves_list
 
@@ -939,6 +940,11 @@ def plot_clustered_heatmap(
     ]
     track_titles = [bar.title or f"bar {index + 1}" for index, bar in enumerate(bars)]
     strip_titles = [strip.title or f"strip {index + 1}" for index, strip in enumerate(strips)]
+    low_tick = 0.0  # where the lowest tick of the last track stands, as a share of its height
+    if scales:
+        (bottom_limit, top_limit), last_ticks, _ = scales[-1]
+        span = top_limit - bottom_limit
+        low_tick = (min(last_ticks) - bottom_limit) / span if span and len(last_ticks) else 1.0
 
     blocks: list[hl.Block] = []
     if show_legend:
@@ -991,6 +997,7 @@ def plot_clustered_heatmap(
             group_titles=group_titles,
             name_w=hl.text_width(names) if (with_names and names) else 0.0,
             blocks=blocks,
+            low_tick=low_tick,
         )
 
     grid = hl.fit_layout(measured(names is not None), page)
@@ -1344,6 +1351,8 @@ def plot_module_composition(
     """
     from matplotlib.ticker import PercentFormatter
 
+    from eigenradiomics.feature_models import _LEGEND_PAD
+
     labels = pd.Series(cluster_labels).dropna()
     cats = pd.Series(categories).reindex(labels.index).astype(object).fillna("unknown")
     modules = _module_order(labels, unassigned_label)
@@ -1402,23 +1411,46 @@ def plot_module_composition(
         entries = {}
         for category in order:
             entries.setdefault(family_group_name(category) or str(category), palette[category])
-    ax.legend(
-        handles=[
-            Patch(facecolor=colour, edgecolor=outline_color(colour), linewidth=0.5, label=name)
-            for name, colour in entries.items()
-        ],
-        title=str(categories.name) if categories.name is not None else None,
-        loc="upper left",
-        bbox_to_anchor=(1.02, 1.0),
-        frameon=False,
-        fontsize=7,
-        title_fontsize=7,
-        handlelength=1.0,
-    )
+    ax.grid(False)  # a global style may switch grids on
+    # The legend a fixed gap (_LEGEND_PAD) right of the axes, at any axes width.
+    handles = [
+        Patch(facecolor=colour, edgecolor=outline_color(colour), linewidth=0.5, label=name)
+        for name, colour in entries.items()
+    ]
+
+    def make_legend(columns: int = 1) -> Any:
+        return ax.legend(
+            handles=handles,
+            title=str(categories.name) if categories.name is not None else None,
+            loc="upper left",
+            bbox_to_anchor=(1.0, 1.0),
+            bbox_transform=ax.transAxes + ScaledTranslation(_LEGEND_PAD, 0.0, fig.dpi_scale_trans),
+            borderaxespad=0.0,
+            ncol=columns,
+            frameon=False,
+            fontsize=7,
+            title_fontsize=7,
+            handlelength=1.0,
+        )
+
+    legend = make_legend()
     if title is not None:
         ax.set_title(title, fontsize=8)
     if own_figure:
         fig.tight_layout()
+        # A legend taller than the bars makes a new figure taller (with figsize,
+        # the legend takes more columns), so that it never squeezes the bars.
+        fig.canvas.draw()
+        legend_h = legend.get_window_extent().height
+        bars_h = ax.get_window_extent().height
+        if legend_h > bars_h:
+            if figsize is None:
+                width, height = fig.get_size_inches()
+                fig.set_size_inches(width, height + (legend_h - bars_h) / fig.dpi + 0.05)
+            else:
+                legend.remove()
+                make_legend(int(np.ceil(legend_h / bars_h)))
+            fig.tight_layout()
     # The code of an IBSI family in each segment that is wide enough for it.
     span = float(np.diff(ax.get_xlim())[0])
     axes_mm = ax.get_position().width * fig.get_figwidth() * 25.4
@@ -1509,6 +1541,8 @@ def plot_module_trait_heatmap(
     fig : matplotlib.figure.Figure
     """
     from matplotlib.patches import Rectangle
+
+    from eigenradiomics.feature_models import _LEGEND_PAD
 
     if "r" not in associations or "p_fdr" not in associations:
         raise ValueError(
@@ -1604,13 +1638,29 @@ def plot_module_trait_heatmap(
     ax.tick_params(length=0)
     for spine in ax.spines.values():
         spine.set_visible(False)
-    colorbar = fig.colorbar(image, ax=ax, fraction=0.05, pad=0.02)
-    colorbar.set_label(f"{colorbar_label}\n(box: FDR < {alpha:g})", fontsize=7)
-    colorbar.ax.tick_params(labelsize=7)
+    ax.grid(False)  # a global style may switch grids on
     if title is not None:
         ax.set_title(title, fontsize=8)
-    if own_figure:
-        fig.tight_layout()
+    bar_w = 0.12  # inches (3 mm)
+
+    def colour_bar(rect: tuple[float, float, float, float]) -> Any:
+        bar = fig.colorbar(image, cax=fig.add_axes(rect))
+        bar.set_label(f"{colorbar_label}\n(box: FDR < {alpha:g})", fontsize=7)
+        bar.ax.tick_params(labelsize=7)
+        return bar
+
+    if own_figure:  # room at the right for the colour bar, its ticks and its label
+        trial = colour_bar((0.4, 0.4, bar_w / fig.get_figwidth(), 0.2))
+        fig.canvas.draw()
+        room = trial.ax.get_tightbbox().width / fig.dpi + _LEGEND_PAD
+        trial.remove()
+        fig.tight_layout(rect=(0.0, 0.0, 1 - room / fig.get_figwidth(), 1.0))
+    # The colour bar a fixed gap (_LEGEND_PAD) right of the cells, as high as the
+    # cells: the square cells leave their axes box smaller than its place.
+    fig.canvas.draw()
+    box = ax.get_position()
+    width = fig.get_figwidth()
+    colour_bar((box.x1 + _LEGEND_PAD / width, box.y0, bar_w / width, box.height))
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -1773,21 +1823,39 @@ def plot_hub_significance(
     return fig
 
 
-def _wrap_mm(text: str, width: float, points: float) -> list[str]:
+def _notice_figure(
+    message: str,
+    page: Any,
+    figsize: tuple[float, float] | None,
+    fontsize: float,
+    path: str | Path | None,
+    dpi: int,
+    save_pdf: bool,
+    save_tiff: bool,
+) -> plt.Figure:
+    """A low figure of the page width with one message, for an input with nothing to draw."""
+    width = figsize[0] * 25.4 if figsize is not None else hl.page_size(page)[0]
+    fig = plt.figure(figsize=(width / 25.4, 20 / 25.4))
+    fig.text(0.5, 0.5, message, ha="center", va="center", fontsize=fontsize)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
+    return fig
+
+
+def _wrap_mm(text: str, width: float, points: float, bold: bool = False) -> list[str]:
     """Wrap *text* into lines of at most *width* mm at *points*; a word that is too long is cut."""
     lines: list[str] = []
     current = ""
     for word in str(text).split():
         trial = f"{current} {word}" if current else word
-        if hl.text_width([trial], points) <= width:
+        if hl.text_width([trial], points, bold) <= width:
             current = trial
             continue
         if current:
             lines.append(current)
         current = word
-        while len(current) > 1 and hl.text_width([current], points) > width:
+        while len(current) > 1 and hl.text_width([current], points, bold) > width:
             cut = len(current) - 1
-            while cut > 1 and hl.text_width([current[:cut]], points) > width:
+            while cut > 1 and hl.text_width([current[:cut]], points, bold) > width:
                 cut -= 1
             lines.append(current[:cut])
             current = current[cut:]
@@ -1958,10 +2026,12 @@ def plot_module_hubs(
     list. One legend at the bottom shows the colours, the markers, filled and
     open, and the hub zone.
 
-    The layout is in millimetres: the page width is fixed, and the height follows
-    from the content. Above the height limit of the page, the panels shrink;
-    below 30 mm, they keep that size, the figure grows above the limit, and a
-    warning says so.
+    The layout is in millimetres, and the file has the size of the figure: the
+    panels fill the page width, and the height follows from the content; a short
+    row of panels gives a figure as wide as its content. Above the height limit
+    of the page, the panels shrink; below 30 mm, they keep that size, the figure
+    grows above the limit, and a warning says so. A page with a fixed size keeps
+    that size and centres the content. Without a module, the figure says so.
 
     Parameters
     ----------
@@ -2024,8 +2094,12 @@ def plot_module_hubs(
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics.comparison import _clear_tick_labels
     from eigenradiomics.feature_models import (
+        _LEGEND_PAD,
         FeatureAssociationResult,
+        _clear_corner_labels,
         _draw_points,
+        _hold_by_top,
+        _move_legend,
         _volcano_encodings,
         _volcano_legend,
     )
@@ -2052,7 +2126,9 @@ def plot_module_hubs(
     module_of = pd.Series(cluster_labels).dropna()
     modules = [m for m in _module_order(module_of, unassigned_label) if m != unassigned_label]
     if not modules:
-        raise ValueError("cluster_labels has no module to draw.")
+        return _notice_figure(
+            "No module to show.", page, figsize, fontsize, path, dpi, save_pdf, save_tiff
+        )
     column_of = _kme_columns(kme, modules)
 
     # The members of each module, with their own kME and their significance.
@@ -2136,10 +2212,7 @@ def plot_module_hubs(
         strips.append(strip)
         ax = fig.add_axes((0.1 + 0.3 * (index % columns), 0.3, 0.2, 0.2))
         part = points[points["module"] == module]
-        ax.set_title(
-            f"{module}: {len(part)} features, {int(part['_sig'].sum())} at FDR < {alpha:g}",
-            fontsize=fontsize,
-        )
+        ax.set_title(f"{module}: {len(part)} features", fontsize=fontsize)
         ax.axvspan(hub_threshold, 1.0, color=hub_band, linewidth=0, zorder=0)
         if signed:
             ax.axvspan(-1.0, -hub_threshold, color=hub_band, linewidth=0, zorder=0)
@@ -2160,7 +2233,8 @@ def plot_module_hubs(
         )
         ax.set_xlim(x_low, 1.0)
         ax.set_ylim(0.0, y_high)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
+        for axis in (ax.xaxis, ax.yaxis):  # the same ticks at any panel size
+            axis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
         if index % columns == 0:
             ax.set_ylabel(y_label or r"$-\log_{10}$(p-value)")
         else:
@@ -2192,7 +2266,13 @@ def plot_module_hubs(
     x_room = max(r[1] for r in rooms)
     gap = max(max(r[3] for r in rooms[1:]) if len(axes) > 1 else 0.0, 0.0)
     gap = max(gap + max(r[4] for r in rooms), 2.0) + 2 * pad
-    title_w = max(hl.text_width([ax.get_title()], fontsize) for ax in axes)
+    right_room = max(r[4] for r in rooms)
+    title_parts = []
+    for module in modules:
+        part = points[points["module"] == module]
+        title_parts.append(
+            (f"{module}: {len(part)} features", f"{int(part['_sig'].sum())} at FDR < {alpha:g}")
+        )
     empty = f"No feature with |kME| ≥ {hub_threshold:g} at FDR < {alpha:g}"
 
     def wrapped(side: float) -> dict[Any, list[tuple[str, list[str]]]]:
@@ -2211,12 +2291,6 @@ def plot_module_hubs(
     def list_heights(text: dict[Any, list[tuple[str, list[str]]]]) -> list[float]:
         counts = [sum(len(lines) for _, lines in text[m]) for m in modules]
         return [max(counts[r * columns : (r + 1) * columns]) * line_h for r in range(n_rows)]
-
-    def legend_size() -> float:
-        trial = make_legend()
-        box = trial.get_window_extent(renderer)
-        trial.remove()
-        return float(box.height * mm)
 
     hub_patch = Patch(
         facecolor=hub_band, edgecolor="none", label=f"Hub zone (|kME| ≥ {hub_threshold:g})"
@@ -2238,32 +2312,55 @@ def plot_module_hubs(
         )
 
     x_label_h = 1.3 * fontsize * 25.4 / 72
-    legend_h = legend_size()
-    free = width - 2 * margin - y_room
+    legend_pad = _LEGEND_PAD * 25.4
+    legend = make_legend(loc="upper center", anchor=(0.5, 0.5))  # placed at the end
+    legend_box = legend.get_window_extent(renderer)
+    legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
+    free = width - 2 * margin - y_room - right_room
     title_room = max(r[2] for r in rooms)
+
+    def set_titles(side: float) -> float:
+        """Fit the titles to the room up to the next panel; return the title room (mm).
+
+        All titles take one line when each fits; else each breaks after its
+        comma, and a part that is still too wide wraps.
+        """
+        room_mm = side + gap - pad
+        one_line = all(
+            hl.text_width([f"{head}, {tail}"], fontsize) <= room_mm for head, tail in title_parts
+        )
+        for ax, (head, tail) in zip(axes, title_parts, strict=True):
+            lines = (
+                [f"{head}, {tail}"]
+                if one_line
+                else [*_wrap_mm(head, room_mm, fontsize), *_wrap_mm(tail, room_mm, fontsize)]
+            )
+            ax.set_title("\n".join(lines), fontsize=fontsize)
+        fig.canvas.draw()
+        return max(room(ax)[2] for ax in axes)
 
     def height(side: float) -> tuple[float, list[float]]:
         heights = list_heights(wrapped(side))
         per_row = strip_h + title_room + side + x_room + pad
         total = margin + n_rows * per_row + sum(heights) + (n_rows - 1) * row_gap
-        return total + x_label_h + pad + legend_h + 2 * margin, heights
+        return total + x_label_h + legend_pad + legend_h + margin, heights
 
-    for attempt in range(2):  # a panel has the size of one of max_columns, also in a short row
-        side = (free - (max_columns - 1) * gap) / max_columns
+    # A panel has the size of one of max_columns, also in a short row. The titles
+    # wrap to the panels, and their room sets the height; a page limit shrinks the
+    # panels, and the titles wrap again.
+    side = (free - (max_columns - 1) * gap) / max_columns
+    for _ in range(4):
+        title_room = set_titles(side)
         total, heights = height(side)
+        previous = side
         while limit is not None and total > limit and side > smallest:
             side = max(side - 1.0, smallest)
             total, heights = height(side)
-        if attempt or title_w <= side + gap - pad:
+        if side == previous:
             break
-        for ax, module in zip(axes, modules, strict=True):  # a title that would reach the
-            part = points[points["module"] == module]  # next panel takes two lines
-            ax.set_title(
-                f"{module}: {len(part)} features\n{int(part['_sig'].sum())} at FDR < {alpha:g}",
-                fontsize=fontsize,
-            )
-        fig.canvas.draw()
-        title_room = max(room(ax)[2] for ax in axes)
+    else:
+        title_room = set_titles(side)
+        total, heights = height(side)
     if limit is not None and total > limit + 0.5:
         warnings.warn(
             f"The figure needs {total:.0f} mm, more than the {limit:.0f} mm of the page; "
@@ -2276,16 +2373,19 @@ def plot_module_hubs(
             "page, a smaller max_columns or a smaller fontsize.",
             stacklevel=2,
         )
-    figure_h = limit if fixed and limit is not None else total
-    fig.set_size_inches(width / 25.4, figure_h / 25.4)
+    # A page without a fixed size is as wide as the content, at most the page width.
+    grid_w = columns * side + (columns - 1) * gap
+    content_w = y_room + grid_w + right_room
+    figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
+    figure_h = max(limit, total) if fixed and limit is not None else total
+    fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
 
     def place(ax: Any, x: float, y: float, w: float, h: float) -> None:
-        ax.set_position((x / width, 1 - (y + h) / figure_h, w / width, h / figure_h))
+        ax.set_position((x / figure_w, 1 - (y + h) / figure_h, w / figure_w, h / figure_h))
 
-    grid_w = columns * side + (columns - 1) * gap
-    start = margin + y_room + max((free - grid_w) / 2, 0.0)
+    start = (figure_w - content_w) / 2 + y_room
     text = wrapped(side)
-    top_y = margin
+    top_y = margin + (figure_h - total) / 2  # a fixed page centres the content
     for row in range(n_rows):
         for column in range(columns):
             index = row * columns + column
@@ -2298,12 +2398,12 @@ def plot_module_hubs(
             for number, lines in text[modules[index]]:
                 if number:
                     fig.text(
-                        x / width, 1 - y / figure_h, number, ha="left", va="top", fontsize=small
+                        x / figure_w, 1 - y / figure_h, number, ha="left", va="top", fontsize=small
                     )
                 indent = number_w if number else 0.0
                 for k, line in enumerate(lines):
                     fig.text(
-                        (x + indent) / width,
+                        (x + indent) / figure_w,
                         1 - (y + k * line_h) / figure_h,
                         line,
                         ha="left",
@@ -2313,15 +2413,28 @@ def plot_module_hubs(
                 y += len(lines) * line_h
         top_y += strip_h + title_room + side + x_room + pad + heights[row] + row_gap
     x_label = "Module membership kME" if signed else "Module membership |kME|"
-    fig.text(
-        (start + grid_w / 2) / width,
+    centre = (start + grid_w / 2) / figure_w
+    x_text = fig.text(
+        centre,
         1 - (top_y - row_gap + pad) / figure_h,
         x_label,
         ha="center",
         va="top",
         fontsize=fontsize,
     )
-    make_legend(anchor=(0.5, margin / figure_h))
+    _hold_by_top(legend)
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the x label, centred, inside the margins."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        if box.width > page_w - 2 * edge:
+            dx = page_w / 2 - (box.x0 + box.x1) / 2
+        else:
+            dx = centre * page_w - (box.x0 + box.x1) / 2
+            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        return dx, x_text.get_window_extent().y0 - _LEGEND_PAD * fig.dpi - box.y1
+
+    _move_legend(fig, legend, legend_shift, dpi)
 
     # The numbers, once the panels have their places.
     fig.canvas.draw()
@@ -2361,7 +2474,8 @@ def plot_module_hubs(
             stacklevel=2,
         )
     _clear_tick_labels(fig, axes)
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    _clear_corner_labels(fig)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return cast(plt.Figure, fig)
 
 

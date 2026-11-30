@@ -217,8 +217,10 @@ def test_kme_columns_with_a_prefix_and_errors() -> None:
         plot_module_hubs(kme, labels, pd.DataFrame({"p": [0.1]}))
     with pytest.raises(ValueError, match="no column for the module"):
         plot_module_hubs(kme[["M1"]], labels, result)
-    with pytest.raises(ValueError, match="no module"):
-        plot_module_hubs(kme, pd.Series({"x": "grey"}), result)
+    fig = plot_module_hubs(kme, pd.Series({"x": "grey"}), result)  # no module: a notice
+    assert [t.get_text() for t in fig.texts] == ["No module to show."]
+    assert round(fig.get_size_inches()[0] * 25.4) == 180
+    plt.close(fig)
 
 
 def test_a_short_last_row_a_fixed_size_and_the_grouping_options() -> None:

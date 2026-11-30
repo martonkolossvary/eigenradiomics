@@ -4103,7 +4103,10 @@ variable (falling back to <code>dpi</code>).</p>
 <span class="normal"><a href="#__codelineno-0-1058">1058</a></span>
 <span class="normal"><a href="#__codelineno-0-1059">1059</a></span>
 <span class="normal"><a href="#__codelineno-0-1060">1060</a></span>
-<span class="normal"><a href="#__codelineno-0-1061">1061</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-878" name="__codelineno-0-878"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_batch_effects</span><span class="p">(</span>
+<span class="normal"><a href="#__codelineno-0-1061">1061</a></span>
+<span class="normal"><a href="#__codelineno-0-1062">1062</a></span>
+<span class="normal"><a href="#__codelineno-0-1063">1063</a></span>
+<span class="normal"><a href="#__codelineno-0-1064">1064</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-878" name="__codelineno-0-878"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_batch_effects</span><span class="p">(</span>
 <a id="__codelineno-0-879" name="__codelineno-0-879"></a>    <span class="n">results</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">],</span>
 <a id="__codelineno-0-880" name="__codelineno-0-880"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-881" name="__codelineno-0-881"></a>    <span class="n">primary_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
@@ -4282,11 +4285,14 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-1054" name="__codelineno-0-1054"></a>    <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
 <a id="__codelineno-0-1055" name="__codelineno-0-1055"></a>        <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
 <a id="__codelineno-0-1056" name="__codelineno-0-1056"></a>
-<a id="__codelineno-0-1057" name="__codelineno-0-1057"></a>    <span class="c1"># Constrained layout manages spacing; disable bbox_inches=&quot;tight&quot; on save so</span>
-<a id="__codelineno-0-1058" name="__codelineno-0-1058"></a>    <span class="c1"># it does not fight the layout engine or clip the out-of-axes panel letters.</span>
-<a id="__codelineno-0-1059" name="__codelineno-0-1059"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-<a id="__codelineno-0-1060" name="__codelineno-0-1060"></a>
-<a id="__codelineno-0-1061" name="__codelineno-0-1061"></a>    <span class="k">return</span> <span class="n">fig</span>
+<a id="__codelineno-0-1057" name="__codelineno-0-1057"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.feature_models</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_wide_text</span>
+<a id="__codelineno-0-1058" name="__codelineno-0-1058"></a>
+<a id="__codelineno-0-1059" name="__codelineno-0-1059"></a>    <span class="n">_wrap_wide_text</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>  <span class="c1"># a long title or axis title wraps; the layout follows at the save</span>
+<a id="__codelineno-0-1060" name="__codelineno-0-1060"></a>    <span class="c1"># Constrained layout manages spacing; disable bbox_inches=&quot;tight&quot; on save so</span>
+<a id="__codelineno-0-1061" name="__codelineno-0-1061"></a>    <span class="c1"># it does not fight the layout engine or clip the out-of-axes panel letters.</span>
+<a id="__codelineno-0-1062" name="__codelineno-0-1062"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<a id="__codelineno-0-1063" name="__codelineno-0-1063"></a>
+<a id="__codelineno-0-1064" name="__codelineno-0-1064"></a>    <span class="k">return</span> <span class="n">fig</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

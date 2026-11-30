@@ -36,14 +36,37 @@ def text_boxes(fig: Any) -> list[tuple[Any, Bbox, Any]]:
     renderer = _renderer(fig)
     found: list[tuple[Any, Bbox, Any]] = []
 
+    probe = Text(0, 0, "")
+    probe.set_figure(fig)
+
     def add(text: Any, owner: Any) -> None:
-        if text.get_visible() and text.get_text().strip():
-            box = (
-                Text.get_window_extent(text, renderer)
-                if isinstance(text, Annotation)
-                else text.get_window_extent(renderer)
-            )
+        if not (text.get_visible() and text.get_text().strip()):
+            return
+        box = (
+            Text.get_window_extent(text, renderer)
+            if isinstance(text, Annotation)
+            else text.get_window_extent(renderer)
+        )
+        lines = text.get_text().split("\n")
+        if len(lines) == 1 or text.get_rotation() % 360:
             found.append((text, box, owner))
+            return
+        # A text of several lines: one box for each line with ink, so that a short
+        # line (or an empty line that only pads) never counts as wide as the longest.
+        height = box.height / len(lines)
+        probe.update_from(text)
+        probe.set_rotation(0)
+        for k, line in enumerate(lines):
+            if not line.strip():
+                continue
+            probe.set_text(line)
+            width = probe.get_window_extent(renderer).width
+            align = text.get_horizontalalignment()
+            x0 = {"left": box.x0, "right": box.x1 - width}.get(
+                align, (box.x0 + box.x1 - width) / 2
+            )
+            top = box.y1 - k * height
+            found.append((text, Bbox([[x0, top - height], [x0 + width, top]]), owner))
 
     for text in fig.texts:
         add(text, fig)
@@ -124,8 +147,8 @@ def text_overlaps(fig: Any, tolerance: float = 0.3) -> list[tuple[str, str, floa
     found = []
     for i, (a, box_a, owner_a) in enumerate(boxes):
         for b, box_b, owner_b in boxes[i + 1 :]:
-            if owner_a is owner_b and owner_a in fig.legends:
-                continue
+            if a is b or (owner_a is owner_b and owner_a in fig.legends):
+                continue  # two lines of one text, or two texts of one legend
             width = _mm(fig, min(box_a.x1, box_b.x1) - max(box_a.x0, box_b.x0))
             height = _mm(fig, min(box_a.y1, box_b.y1) - max(box_a.y0, box_b.y0))
             if width <= tolerance or height <= tolerance:
@@ -233,7 +256,7 @@ def saved_size(fig: Any) -> tuple[float, float]:
 def lone_words(fig: Any, share: float = 0.4) -> list[str]:
     """Wrapped texts whose last line is one word shorter than *share* of the longest line."""
     found = []
-    for text, _, _ in text_boxes(fig):
+    for text in dict.fromkeys(text for text, _, _ in text_boxes(fig)):
         lines = text.get_text().split("\n")
         last = lines[-1].strip()
         short = len(last) < share * max(len(line) for line in lines)

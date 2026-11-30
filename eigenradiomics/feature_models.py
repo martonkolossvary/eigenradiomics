@@ -1923,8 +1923,8 @@ def _fit_line_labels(fig: Any) -> None:
     """Keep the direct labels of threshold lines inside their panel, apart and off the data.
 
     A label stands above or below its line (the side of an optional third item,
-    "bottom" or "top", first): at the right end, at the left end, or at a
-    quarter, the middle or three quarters of the line. The first place inside
+    "bottom" or "top", first): at the right end, at the left end, or at one of
+    the eighths along the line. The first place inside
     the panel, clear of the labels before and over no data point wins; with no
     such place, the place over the fewest points. A label with no place inside
     the panel, or with its line outside the panel, goes.
@@ -1955,8 +1955,8 @@ def _fit_line_labels(fig: Any) -> None:
                 continue
             first = side[0] if side else "bottom"
             other = "top" if first == "bottom" else "bottom"
-            spots = [(1.0, "right"), (0.0, "left"), (0.75, "center"), (0.25, "center")]
-            spots.append((0.5, "center"))
+            spots = [(1.0, "right"), (0.0, "left")]  # the ends, then eighths along the line
+            spots += [(k / 8, "center") for k in (7, 1, 6, 2, 5, 3, 4)]
             best: tuple[int, float, str, str] | None = None
             for share, ha in spots:
                 for va in (first, other):

@@ -110,7 +110,7 @@ def plot_miami(
         _fit_line_labels,
         _move_legend,
     )
-    from eigenradiomics.plotting import _module_order, _wrap_mm, module_color_map
+    from eigenradiomics.plotting import _module_order, _wrap_balanced, module_color_map
 
     if not tracks:
         raise ValueError("tracks needs one or more tables.")
@@ -229,7 +229,7 @@ def plot_miami(
         page; a name that would touch the one before goes to a lower row.
         """
         labels = {
-            name: "\n".join([*_wrap_mm(str(name), track_h - 2.0, fontsize), "−log10 p"])
+            name: "\n".join([*_wrap_balanced(str(name), track_h - 2.0, fontsize), "−log10 p"])
             for name in tracks
         }
         label_w = max(label.count("\n") + 1 for label in labels.values()) * line_h + 1.0
@@ -248,7 +248,7 @@ def plot_miami(
             ends[row] = centre + half
             rows_of[name], centres[name] = row, centre
         names_h = max(len(ends), 1) * line_h + 1.0
-        x_lines = _wrap_mm(x_label, plot_w, fontsize)
+        x_lines = _wrap_balanced(x_label, plot_w, fontsize)
         fixed_h = margin + names_h + 0.5 + len(x_lines) * line_h
         fixed_h += _LEGEND_PAD * 25.4 + legend_h + margin
         fixed_h += 0.0 if miami else between * len(tracks)

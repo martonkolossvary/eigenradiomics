@@ -1853,8 +1853,10 @@ def _block_legend(
 
     A block is never split. The layouts, from the widest: every entry in one row
     (with *one_row*), one block in each column, then whole blocks stacked in
-    fewer columns. *columns* sets the most columns, *max_width* the share of the
-    figure width that the legend may take, and the texts in *headings* are bold.
+    fewer columns, with balanced rows of blocks (2 + 2, not 3 + 1) and the normal
+    line spacing; a blank row separates two rows only for blocks with headings.
+    *columns* sets the most columns, *max_width* the share of the figure width
+    that the legend may take, and the texts in *headings* are bold.
     """
     from matplotlib.lines import Line2D
 
@@ -1870,7 +1872,7 @@ def _block_legend(
         line up; a blank row separates two rows of groups.
         """
         bands = [parts[i : i + n_columns] for i in range(0, len(parts), n_columns)]
-        gap = 1 if max(len(block) for block in parts) > 1 else 0
+        gap = 1 if has_headings and max(len(block) for block in parts) > 1 else 0
         cells: list[list[Any]] = [[] for _ in range(n_columns)]
         for k, band in enumerate(bands):
             depth = max(len(block) for block in band) + (gap if k < len(bands) - 1 else 0)
@@ -1893,8 +1895,11 @@ def _block_legend(
     # with headings), one block in each column, then whole blocks stacked. The
     # first layout that fits the figure width wins.
     single = [[handle] for block in groups for handle in block]
+    has_headings = any(handle.get_label() in headings for block in groups for handle in block)
     widest = len(groups) if columns is None else min(columns, len(groups))
-    layouts = [(groups, n) for n in range(widest, 0, -1)]
+    # Whole blocks in n columns; the rows of blocks are balanced (2 + 2, not 3 + 1).
+    counts = dict.fromkeys(-(-len(groups) // -(-len(groups) // n)) for n in range(widest, 0, -1))
+    layouts = [(groups, n) for n in counts]
     if one_row and (columns is None or columns >= len(single)):
         layouts.insert(0, (single, len(single)))
     renderer = fig.canvas.get_renderer()
@@ -1915,102 +1920,188 @@ _LEGEND_PAD = 0.12
 
 
 def _fit_line_labels(fig: Any) -> None:
-    """Keep the direct labels of threshold lines inside their panel and apart.
+    """Keep the direct labels of threshold lines inside their panel, apart and off the data.
 
     A label stands above or below its line (the side of an optional third item,
-    "bottom" or "top", first), at the right end and else at the left end: the
-    first place inside the panel and clear of the labels before wins. A label
-    with no such place, or with its line outside the panel, goes.
+    "bottom" or "top", first): at the right end, at the left end, or at a
+    quarter, the middle or three quarters of the line. The first place inside
+    the panel, clear of the labels before and over no data point wins; with no
+    such place, the place over the fewest points. A label with no place inside
+    the panel, or with its line outside the panel, goes.
     """
+    from matplotlib.collections import PathCollection
+
     renderer = fig.canvas.get_renderer()
     for ax in fig.axes:
+        items = getattr(ax, "_eigen_line_labels", ())
+        if not items:
+            continue
         frame = ax.get_window_extent(renderer)
         low, high = ax.get_xlim()
+        points, radius = [], 0.0
+        for collection in ax.collections:
+            offsets = np.asarray(collection.get_offsets(), dtype=float).reshape(-1, 2)
+            if isinstance(collection, PathCollection) and len(offsets):
+                points.append(collection.get_offset_transform().transform(offsets))
+                sizes = collection.get_sizes()
+                if len(sizes):
+                    radius = max(radius, float(np.sqrt(np.max(sizes))) / 2 / 72 * fig.dpi)
+        shown = np.vstack(points) if points else np.empty((0, 2))
         placed: list[Any] = []
-        for label, level, *side in getattr(ax, "_eigen_line_labels", ()):
+        for label, level, *side in items:
             y = ax.transData.transform((0.0, level))[1]
             label.set_visible(frame.y0 <= y <= frame.y1)  # a hidden text has no extent
             if not label.get_visible():
                 continue
             first = side[0] if side else "bottom"
             other = "top" if first == "bottom" else "bottom"
-            for x, ha, va in (
-                (high, "right", first),
-                (high, "right", other),
-                (low, "left", first),
-                (low, "left", other),
-            ):
-                label.set_x(x)
-                label.set_horizontalalignment(ha)
-                label.set_verticalalignment(va)
-                box = label.get_window_extent(renderer)
-                inside = frame.y0 <= box.y0 and box.y1 <= frame.y1
-                if inside and not any(box.overlaps(other) for other in placed):
-                    placed.append(box)
+            spots = [(1.0, "right"), (0.0, "left"), (0.75, "center"), (0.25, "center")]
+            spots.append((0.5, "center"))
+            best: tuple[int, float, str, str] | None = None
+            for share, ha in spots:
+                for va in (first, other):
+                    label.set_x(low + share * (high - low))
+                    label.set_horizontalalignment(ha)
+                    label.set_verticalalignment(va)
+                    box = label.get_window_extent(renderer)
+                    inside = frame.y0 <= box.y0 and box.y1 <= frame.y1
+                    if not inside or any(box.overlaps(o) for o in placed):
+                        continue
+                    x, y_points = shown[:, 0], shown[:, 1]
+                    covered = int(
+                        np.sum(
+                            (x > box.x0 - radius)
+                            & (x < box.x1 + radius)
+                            & (y_points > box.y0 - radius)
+                            & (y_points < box.y1 + radius)
+                        )
+                    )
+                    if best is None or covered < best[0]:
+                        best = (covered, share, ha, va)
+                    if covered == 0:
+                        break
+                if best is not None and best[0] == 0:
                     break
-            else:
+            if best is None:
                 label.set_visible(False)
+                continue
+            _, share, ha, va = best
+            label.set_x(low + share * (high - low))
+            label.set_horizontalalignment(ha)
+            label.set_verticalalignment(va)
+            placed.append(label.get_window_extent(renderer))
 
 
 def _wrap_wide_text(fig: Any) -> bool:
-    """Wrap a title or an axis title that is longer than its panel side, to that side.
+    """Wrap a title or an axis title that would touch a neighbour panel or the figure edge.
 
-    A centred title keeps clear of a panel letter at its left (the left title),
-    and the letter stays on the first line of the title. Math text stays as it
-    is. Return True when a text changed.
+    A centred title or x-axis title may take its panel width and half of the
+    free room to the panel beside it on each side (up to the figure edge for an
+    outer panel), less a pad; a y-axis title may take the panel height. Only a
+    wider text wraps: each explicit line on its own, into lines of about equal
+    width, so that no short last word stands alone. The titles of one row then
+    get the same number of lines where their words allow it (two words or more
+    for each line). A centred title keeps clear of a panel letter at its left,
+    and the letter stays on the first line. Math text stays as it is. Return
+    True when a text changed.
     """
     from matplotlib.font_manager import weight_dict
 
-    from eigenradiomics.plotting import _wrap_mm
+    from eigenradiomics.plotting import _wrap_balanced, _wrap_to_lines
 
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     to_mm = 25.4 / fig.dpi
+    pad, edge = 1.5, 1.0  # mm: between two texts, and to the figure edge
+    shown = [ax for ax in fig.axes if ax.get_visible()]
+    frames = {ax: ax.get_window_extent(renderer) for ax in shown}
+
+    def side_room(ax: Any) -> float:
+        """The room (mm) that a centred text may take on each side of its panel."""
+        frame = frames[ax]
+        row = [
+            o for o in shown if o is not ax and frames[o].y0 < frame.y1 and frames[o].y1 > frame.y0
+        ]
+        left = [frames[o].x1 for o in row if frames[o].x1 <= frame.x0 + 1]
+        right = [frames[o].x0 for o in row if frames[o].x0 >= frame.x1 - 1]
+        # Half of the gap to a neighbour less half a pad; up to the edge less a margin.
+        room_left = (
+            (frame.x0 - max(left)) / 2 * to_mm - pad / 2 if left else frame.x0 * to_mm - edge
+        )
+        room_right = (
+            (min(right) - frame.x1) / 2 * to_mm - pad / 2
+            if right
+            else (fig.bbox.width - frame.x1) * to_mm - edge
+        )
+        return float(max(min(room_left, room_right), 0.0))
+
+    def is_bold(text: Any) -> bool:
+        weight = text.get_fontweight()
+        return (weight_dict.get(weight, 400) if isinstance(weight, str) else weight) >= 600
+
+    def plain(text: Any) -> bool:
+        label = text.get_text()
+        return bool(label.strip()) and "$" not in label and text.get_visible()
+
     changed = False
-    for ax in fig.axes:
-        if not ax.get_visible():
-            continue
-        frame = ax.get_window_extent(renderer)
+    letters: dict[Any, str] = {}
+    for ax in shown:
+        frame = frames[ax]
+        width = frame.width * to_mm
+        room = width + 2 * side_room(ax)
         letter = ax._left_title.get_text().strip()
-        beside = letter and len(letter) <= 2 and ax.title.get_text().strip()
-        room = frame.width * to_mm
-        if beside:  # a centred title clear of the letter on both sides
-            room -= 2 * (ax._left_title.get_window_extent(renderer).width * to_mm + 1.5)
-        texts = [(ax.title, room), (ax._left_title, frame.width * to_mm)]
+        first_room = room  # the first line of a title shares its line with a panel letter
+        if letter and len(letter) <= 2 and ax.title.get_text().strip():
+            letters[ax] = letter  # a centred first line clear of the letter on both sides
+            first_room = width - 2 * (
+                ax._left_title.get_window_extent(renderer).width * to_mm + 1.5
+            )
+        texts = [(ax.title, first_room, room), (ax._left_title, width, width)]
         if ax.axison:
-            texts += [
-                (ax.xaxis.label, frame.width * to_mm),
-                (ax.yaxis.label, frame.height * to_mm),
-            ]
-        for text, length_mm in texts:
-            label = text.get_text()
-            if not label.strip() or "$" in label or not text.get_visible():
+            texts += [(ax.xaxis.label, room, room)]
+            texts += [(ax.yaxis.label, frame.height * to_mm, frame.height * to_mm)]
+        for text, head_mm, rest_mm in texts:
+            if not plain(text):
                 continue
             box = text.get_window_extent(renderer)
             length = (box.height if text is ax.yaxis.label else box.width) * to_mm
-            if length <= length_mm + 0.5:
+            if length <= min(head_mm, rest_mm) + 0.3:
                 continue
-            lines = label.split("\n")
-            weight = text.get_fontweight()
-            bold = (weight_dict.get(weight, 400) if isinstance(weight, str) else weight) >= 600
-            wrapped = [
-                w
-                for line in lines
-                for w in _wrap_mm(line, max(length_mm, 5.0), text.get_fontsize(), bold)
-            ]
-            if wrapped != lines:
+            label = text.get_text()
+            size, bold = text.get_fontsize(), is_bold(text)
+            head, *rest = label.split("\n")
+            wrapped = _wrap_balanced(head, max(head_mm, 5.0), size, bold)
+            if rest:
+                wrapped += _wrap_balanced("\n".join(rest), max(rest_mm, 5.0), size, bold)
+            if wrapped != label.split("\n"):
                 text.set_text("\n".join(wrapped))
                 changed = True
-                if text is ax.title and beside:
-                    ax._left_title.set_text(letter + "\n" * (len(wrapped) - 1))
+    # The titles of one row: the same number of lines where the words allow it.
+    rows: dict[int, list[Any]] = {}
+    for ax in shown:
+        if plain(ax.title):
+            rows.setdefault(round(frames[ax].y1), []).append(ax)
+    for members in rows.values():
+        most = max(len(ax.title.get_text().split("\n")) for ax in members)
+        for ax in members:
+            label = ax.title.get_text()
+            if "\n" in label or len(label.split()) < 2 * most:
+                continue
+            wrapped = _wrap_to_lines(label, most, ax.title.get_fontsize(), is_bold(ax.title))
+            if wrapped != [label]:
+                ax.title.set_text("\n".join(wrapped))
+                changed = True
+    for ax, letter in letters.items():  # the letter on the first line of its title
+        ax._left_title.set_text(letter + "\n" * (len(ax.title.get_text().split("\n")) - 1))
     return changed
 
 
 def _clear_corner_labels(fig: Any) -> None:
-    """Blank the lowest y tick label of a panel when it meets the first x tick label.
+    """Blank the y tick label 0 of every panel whose y-axis starts at 0 and has x tick labels.
 
-    In a panel whose axes both start at the corner (for example -log10 p from 0),
-    the two first tick labels can touch; the y label is the one that goes.
+    In such a panel (for example -log10 p from 0) the first x tick label and
+    the y label 0 can meet at the corner. The rule does not look at the ticks,
+    so every figure of a series looks the same.
     """
     from matplotlib.ticker import Formatter
 
@@ -2035,22 +2126,14 @@ def _clear_corner_labels(fig: Any) -> None:
             return str(self.inner.get_offset())
 
     fig.canvas.draw()
-    renderer = fig.canvas.get_renderer()
-    gap = 0.3 / 25.4 * fig.dpi
     for ax in fig.axes:
-        if not (ax.get_visible() and ax.axison):
+        if not (ax.get_visible() and ax.axison) or not _labelled_ticks(ax.xaxis):
             continue
-        x_ticks, y_ticks = _labelled_ticks(ax.xaxis), _labelled_ticks(ax.yaxis)
-        if not (x_ticks and y_ticks):
-            continue
-        first_x = min(x_ticks, key=lambda tick: tick.get_loc())
-        first_y = min(y_ticks, key=lambda tick: tick.get_loc())
-        a = first_x.label1.get_window_extent(renderer)
-        b = first_y.label1.get_window_extent(renderer)
-        if a.x0 - gap < b.x1 and b.x0 - gap < a.x1 and a.y0 - gap < b.y1 and b.y0 - gap < a.y1:
-            ax.yaxis.set_major_formatter(
-                BlankAt(ax.yaxis.get_major_formatter(), first_y.get_loc())
-            )
+        formatter = ax.yaxis.get_major_formatter()
+        if ax.get_ylim()[0] == 0 and not getattr(formatter, "_eigen_blank", False):
+            blank = BlankAt(formatter, 0.0)
+            blank._eigen_blank = True  # type: ignore[attr-defined]
+            ax.yaxis.set_major_formatter(blank)
 
 
 def _hold_by_top(legend: Any) -> None:

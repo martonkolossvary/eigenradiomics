@@ -288,7 +288,12 @@ def plot_score_correlations(
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics._utils import _save_figure
     from eigenradiomics.feature_models import _LEGEND_PAD
-    from eigenradiomics.plotting import _notice_figure, _wrap_mm, module_color_map
+    from eigenradiomics.plotting import (
+        _notice_figure,
+        _wrap_balanced,
+        _wrap_mm,
+        module_color_map,
+    )
 
     absent = [c for c in ("score", "with", "block", "r", "p_fdr") if c not in table.columns]
     if absent:
@@ -421,12 +426,10 @@ def plot_score_correlations(
             for (_, _, cols), word in zip(blocks, title_words, strict=True)
         ]
         titles = [
-            _wrap_mm(title, slot + gap - pad, fontsize, bold=True)
+            _wrap_balanced(title, slot + gap - pad, fontsize, bold=True)
             for (title, _, _), slot in zip(blocks, slots, strict=True)
         ]
-        head_h = max(
-            len(lines) * title_line + pad + h for lines, h in zip(titles, column_hs, strict=True)
-        )
+        head_h = max(len(lines) for lines in titles) * title_line + pad + max(column_hs)
         content_w = row_w + sum(slots) + (len(blocks) - 1) * gap
         figure_w = width if fixed else min(width, max(content_w, bar_box_w) + 2 * margin)
         figure_w = max(figure_w, content_w + 2 * margin)
@@ -555,9 +558,9 @@ def plot_score_correlations(
         ax.grid(False)
         for spine in ax.spines.values():
             spine.set_visible(False)
-        fig.text(  # the title right above the column names of its block
+        fig.text(  # one line for all titles, right above the tallest column names
             (x + slot / 2) / figure_w,
-            1 - (top - column_hs[index] - pad) / figure_h,
+            1 - (top - max(column_hs) - pad) / figure_h,
             "\n".join(fit.titles[index]),
             ha="center",
             va="bottom",

@@ -1393,8 +1393,10 @@ def plot_module_composition(
             linewidth=0.5,
         )
         left += width
-    for row, (end, total) in enumerate(zip(left, counts.sum(axis=1), strict=True)):
+    count_labels = [
         ax.text(end, row, f" {int(total)}", va="center", ha="left", fontsize=7)
+        for row, (end, total) in enumerate(zip(left, counts.sum(axis=1), strict=True))
+    ]
     ax.set_yticks(y)
     ax.set_yticklabels([str(module) for module in modules])
     ax.set_ylim(len(modules) - 0.5, -0.5)
@@ -1451,6 +1453,15 @@ def plot_module_composition(
                 legend.remove()
                 make_legend(int(np.ceil(legend_h / bars_h)))
             fig.tight_layout()
+    # The x-axis ends where the longest bar and its count end, so that the legend
+    # stands its gap from the counts (no white band inside the axes).
+    fig.canvas.draw()
+    axes_px = ax.get_window_extent().width
+    ends = [
+        end * axes_px / max(axes_px - label.get_window_extent().width, 1.0)
+        for end, label in zip(left, count_labels, strict=True)
+    ]
+    ax.set_xlim(0.0, max(ends) if ends else 1.0)
     # The code of an IBSI family in each segment that is wide enough for it.
     span = float(np.diff(ax.get_xlim())[0])
     axes_mm = ax.get_position().width * fig.get_figwidth() * 25.4
@@ -1862,6 +1873,45 @@ def _wrap_mm(text: str, width: float, points: float, bold: bool = False) -> list
     if current:
         lines.append(current)
     return lines or [""]
+
+
+def _balanced_lines(line: str, n: int, high: float, points: float, bold: bool) -> list[str]:
+    """Wrap one line into at most *n* lines with the shortest longest line (at most *high* mm)."""
+    if len(_wrap_mm(line, high, points, bold)) > n:
+        return _wrap_mm(line, high, points, bold)
+    low = max((hl.text_width([word], points, bold) for word in line.split()), default=0.0)
+    if low >= high or len(_wrap_mm(line, low, points, bold)) <= n:  # no word is ever cut
+        return _wrap_mm(line, max(low, min(high, low)), points, bold)
+    for _ in range(18):
+        middle = (low + high) / 2
+        if len(_wrap_mm(line, middle, points, bold)) <= n:
+            high = middle
+        else:
+            low = middle
+    return _wrap_mm(line, high, points, bold)
+
+
+def _wrap_balanced(text: str, width: float, points: float, bold: bool = False) -> list[str]:
+    """Wrap *text* to *width* mm into lines of about equal width; explicit breaks stay.
+
+    A line that fits stays whole. A wider line takes the fewest lines that fit,
+    each as short as that number allows, so that no short last word stands alone.
+    """
+    out: list[str] = []
+    for line in str(text).split("\n"):
+        if hl.text_width([line], points, bold) <= width:
+            out.append(line)
+            continue
+        n = len(_wrap_mm(line, width, points, bold))
+        out += _balanced_lines(line, n, width, points, bold)
+    return out or [""]
+
+
+def _wrap_to_lines(text: str, n: int, points: float, bold: bool = False) -> list[str]:
+    """Wrap a text without explicit breaks into *n* balanced lines, or fewer for fewer words."""
+    if "\n" in text or n <= 1:
+        return str(text).split("\n")
+    return _balanced_lines(text, n, hl.text_width([text], points, bold), points, bold)
 
 
 def _kme_columns(kme: pd.DataFrame, modules: Sequence[Any]) -> dict[Any, Any]:
@@ -2333,7 +2383,10 @@ def plot_module_hubs(
             lines = (
                 [f"{head}, {tail}"]
                 if one_line
-                else [*_wrap_mm(head, room_mm, fontsize), *_wrap_mm(tail, room_mm, fontsize)]
+                else [
+                    *_wrap_balanced(head, room_mm, fontsize),
+                    *_wrap_balanced(tail, room_mm, fontsize),
+                ]
             )
             ax.set_title("\n".join(lines), fontsize=fontsize)
         fig.canvas.draw()

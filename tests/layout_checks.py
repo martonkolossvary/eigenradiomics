@@ -230,6 +230,72 @@ def saved_size(fig: Any) -> tuple[float, float]:
     return round((box.width + 2 * pad) * 25.4, 1), round((box.height + 2 * pad) * 25.4, 1)
 
 
+def lone_words(fig: Any, share: float = 0.4) -> list[str]:
+    """Wrapped texts whose last line is one word shorter than *share* of the longest line."""
+    found = []
+    for text, _, _ in text_boxes(fig):
+        lines = text.get_text().split("\n")
+        last = lines[-1].strip()
+        short = len(last) < share * max(len(line) for line in lines)
+        if len(lines) > 1 and len(last.split()) == 1 and short:
+            found.append(text.get_text())
+    return found
+
+
+def line_label_points(fig: Any) -> list[tuple[str, int]]:
+    """The direct labels of threshold lines that cover data points: (text, number of points)."""
+    import numpy as np
+    from matplotlib.collections import PathCollection
+
+    renderer = _renderer(fig)
+    found = []
+    for ax in fig.axes:
+        labels = [
+            item[0] for item in getattr(ax, "_eigen_line_labels", ()) if item[0].get_visible()
+        ]
+        points = [
+            c.get_offset_transform().transform(np.asarray(c.get_offsets(), float).reshape(-1, 2))
+            for c in ax.collections
+            if isinstance(c, PathCollection)
+        ]
+        if not labels or not points:
+            continue
+        xy = np.vstack(points)
+        for label in labels:
+            box = label.get_window_extent(renderer)
+            inside = (xy[:, 0] > box.x0) & (xy[:, 0] < box.x1)
+            inside &= (xy[:, 1] > box.y0) & (xy[:, 1] < box.y1)
+            if inside.any():
+                found.append((label.get_text(), int(inside.sum())))
+    return found
+
+
+def axes_legend_gaps(fig: Any) -> list[tuple[str, float]]:
+    """The gap (mm) of each axes legend right of its axes to the rightmost drawn artist there.
+
+    The artists are the frame, the texts of the axes (also outside the frame)
+    and the x tick labels.
+    """
+    renderer = _renderer(fig)
+    found = []
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is None or not ax.get_visible():
+            continue
+        box, frame = legend.get_window_extent(renderer), ax.get_window_extent(renderer)
+        if box.x0 < frame.x1 - 1:
+            continue
+        rights = [frame.x1]
+        rights += [t.get_window_extent(renderer).x1 for t in ax.texts if t.get_text().strip()]
+        rights += [
+            tick.label1.get_window_extent(renderer).x1 for tick in _labelled_ticks(ax.xaxis)
+        ]
+        found.append(
+            ("right", round(_mm(fig, box.x0 - max(r for r in rights if r <= box.x0 + 1)), 2))
+        )
+    return found
+
+
 @dataclass
 class Layout:
     """All measures of one figure."""
@@ -261,6 +327,9 @@ def measure(fig: Any, smallest_band: float = 6.0, dpi: float = 300) -> Layout:
 
 __all__ = [
     "Layout",
+    "axes_legend_gaps",
+    "line_label_points",
+    "lone_words",
     "clipped_texts",
     "content_boxes",
     "cut_by_figure",

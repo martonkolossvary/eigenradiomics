@@ -330,3 +330,180 @@ def test_upset_legend_fits_the_width_a_fixed_gap_under_the_dots(n_results, figsi
     _clean(fig)
     assert list(fig.get_size_inches()) == pytest.approx(list(size))  # the size stays
     plt.close(fig)
+
+
+# The faults found in real use of the first fixes, rebuilt with synthetic text
+# of the same lengths.
+LONG_MEDIATOR = "Tissue volume change, adjusted (log ratio)"  # 42 characters
+SHORT_MEDIATOR = "Marker fall, adjusted (mmol/L)"
+
+
+@pytest.mark.parametrize("n", [3, 6])
+@pytest.mark.parametrize("label", [LONG_MEDIATOR, SHORT_MEDIATOR])
+def test_geometry_mediator_titles_wrap_inside_the_figure(mediation, n, label) -> None:
+    from tests.layout_checks import lone_words
+
+    many, exposure, mediator, covariates, result = mediation
+    fig = _quiet(
+        lambda: plot_mediation_geometry(
+            many,
+            exposure,
+            mediator,
+            adjust_for=["age"],
+            covariate_data=covariates,
+            result=result,
+            outcomes=list(many.columns[:n]),
+            mediator_label=label,
+        )
+    )
+    _clean(fig)
+    assert lone_words(fig) == []
+    plt.close(fig)
+
+
+def test_geometry_legend_rows_are_balanced_with_one_line_spacing(mediation) -> None:
+    from tests.legend_cases import legend_cells, together
+
+    many, exposure, mediator, covariates, result = mediation
+    fig = _quiet(
+        lambda: plot_mediation_geometry(
+            many,
+            exposure,
+            mediator,
+            adjust_for=["age"],
+            covariate_data=covariates,
+            result=result,
+            outcomes=list(many.columns[:6]),
+        )
+    )
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    cells = legend_cells(fig)  # {entry: (column, row)}
+    columns = {column for column, _ in cells.values()}
+    assert len(columns) in (2, 4)  # four blocks in one row, or two rows of two blocks
+    names = list(cells)
+    assert all(together(cells, block) for block in (names[0:2], names[2:4], names[4:6]))
+    texts = {t.get_text(): t for t in fig.legends[0].get_texts()}
+    for column in columns:  # one line spacing down each column: no blank row
+        centres = sorted(
+            (
+                sum(texts[name].get_window_extent(renderer).intervaly) / 2
+                for name, (c, _) in cells.items()
+                if c == column
+            ),
+            reverse=True,
+        )
+        if len(centres) > 2:
+            assert np.ptp(np.diff(centres)) <= 2  # pixels
+    plt.close(fig)
+
+
+def test_score_correlation_block_titles_share_one_line() -> None:
+    rng = np.random.default_rng(3)
+    scores = pd.DataFrame(rng.normal(size=(80, 6)), columns=[f"S{i}" for i in range(6)])
+    lengths = [2, 4, 6, 8, 10, 12, 17, 3, 5, 9, 14, 7, 16]  # rotated names of 2 to 17 letters
+    names = [chr(97 + i) + "x" * (length - 1) for i, length in enumerate(lengths)]
+    variables = pd.DataFrame(rng.normal(size=(80, len(names))), columns=names)
+    groups = {"Clinical": names[:7], "Volumes": names[7:11], "Change": names[11:]}
+    table = compute_score_correlations(scores, variables, groups=groups)
+    fig = _quiet(lambda: plot_score_correlations(table, score_title="Module scores"))
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    bottoms = [t.get_window_extent(renderer).y0 for t in fig.texts if t.get_fontweight() == "bold"]
+    assert len(bottoms) == 4 and np.ptp(bottoms) < 1.0  # pixels: one line for all titles
+    _clean(fig, (180.0, 170.0))
+    plt.close(fig)
+
+
+def test_composition_legend_gap_counts_from_the_count_labels() -> None:
+    from tests.layout_checks import axes_legend_gaps
+
+    rng = np.random.default_rng(1)
+    names = [f"f{i}" for i in range(300)]
+    labels = pd.Series(rng.choice(["M1", "M2", "M3", "grey"], 300), index=names)
+    families = pd.Series([f"Category {k}" for k in rng.integers(0, 3, 300)], index=names)
+    fig = _quiet(lambda: plot_module_composition(labels, families))
+    ((side, gap),) = axes_legend_gaps(fig)
+    assert side == "right" and gap == pytest.approx(GAP, abs=0.1)
+    plt.close(fig)
+
+
+def _named_tiers(names: list[str]):
+    from eigenradiomics import FeatureAssociationResult
+
+    result = _volcano_result(n_tiers=len(names))
+    table = result.table.assign(
+        model=result.table["model"].map(dict(zip(result.tiers, names, strict=True)))
+    )
+    return FeatureAssociationResult(table=table, outcome_type=result.outcome_type, tiers=names)
+
+
+def test_volcano_titles_use_the_room_beside_them_and_keep_one_row_alike() -> None:
+    from tests.layout_checks import lone_words
+
+    names = ["Model 1: base", "Model 2: + clinical factors", "Model 3: + tissue volume"]
+    fig = _quiet(
+        lambda: plot_volcano(
+            _named_tiers(names),
+            square=True,
+            figsize=(180 / 25.4, 3.2),
+            fontsize=11,
+            x_label="Difference at follow-up (SD)",
+        )
+    )
+    titles = [ax.get_title() for ax in fig.axes if ax.get_title()]
+    assert titles == names  # each fits beside its neighbours on one line
+    assert all("\n" not in ax.xaxis.label.get_text() for ax in fig.axes)
+    assert lone_words(fig) == []
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_volcano_grid_titles_keep_their_breaks_without_lone_words() -> None:
+    from eigenradiomics import plot_volcano_grid
+    from tests.layout_checks import lone_words
+    from tests.test_comparison import _synthetic
+
+    first, second = _synthetic(n_results=2, n_families=2).values()
+    results = {
+        "Primary\nAgents continued vs none": first,
+        "Secondary\nTest arm vs usual care": second,
+    }
+    fig = _quiet(lambda: plot_volcano_grid(results, ["M3"], fontsize=11))
+    titles = [ax.get_title() for ax in fig.axes if ax.get_title()]
+    assert titles == list(results)  # they fit their panels: the explicit break only
+    assert lone_words(fig) == []
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_miami_threshold_labels_cover_no_point() -> None:
+    from tests.layout_checks import line_label_points
+
+    groups, kme, track = _modules()
+    for strengths in ((6.0, 3.0), (2.0,), (6.0, 3.0, 1.0)):
+        tracks = {f"Track {k}": track(s) for k, s in enumerate(strengths)}
+        fig = _quiet(lambda tracks=tracks: plot_miami(tracks, groups, order=kme))
+        assert line_label_points(fig) == []
+        plt.close(fig)
+
+
+def test_the_corner_rule_is_the_same_in_every_figure_of_a_series() -> None:
+    from eigenradiomics import FeatureAssociationResult
+
+    base = _volcano_result(n_tiers=1)
+    zeros = []
+    for scale in (0.3, 1.0, 4.0):  # other effect ranges, other x tick labels
+        table = base.table.assign(coef=base.table["coef"] * scale)
+        result = FeatureAssociationResult(table=table, outcome_type="continuous", tiers=base.tiers)
+        fig = _quiet(lambda result=result: plot_volcano(result, square=True))
+        fig.canvas.draw()
+        ax = next(ax for ax in fig.axes if ax.get_title())
+        ticks = dict(
+            zip(ax.get_yticks(), (t.get_text() for t in ax.get_yticklabels()), strict=False)
+        )
+        zeros.append(ticks.get(0.0))
+        plt.close(fig)
+    assert zeros == ["", "", ""]  # the y label 0 goes in every figure

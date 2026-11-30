@@ -470,7 +470,7 @@ def plot_mediation_geometry(
 
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics.feature_models import _LEGEND_PAD, _block_legend, _move_legend
-    from eigenradiomics.plotting import _wrap_mm
+    from eigenradiomics.plotting import _wrap_balanced, _wrap_mm
 
     outcomes = list(followup.columns) if outcomes is None else list(outcomes)
     absent = [o for o in outcomes if o not in followup.columns]
@@ -698,11 +698,14 @@ def plot_mediation_geometry(
         lowest tick labels.
         """
         room = side + gap_x - pad
+        label_size = rugs[0].xaxis.label.get_fontsize()  # the style draws labels larger
         for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
-            ax.set_title("\n".join(_wrap_mm(title, room, fontsize)), fontsize=fontsize, pad=2)
+            ax.set_title(
+                "\n".join(_wrap_balanced(title, room, fontsize)), fontsize=fontsize, pad=2
+            )
             if index % n_columns == 0:
-                ax.set_ylabel("\n".join(_wrap_mm(y_label, side, fontsize)))
-        label = "\n".join(_wrap_mm(mediator_label, room, fontsize))
+                ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)))
+        label = "\n".join(_wrap_balanced(mediator_label, room, label_size))
         for rug, low in zip(rugs, lowest, strict=True):
             rug.set_xlabel(label if low else "")
         fig.canvas.draw()

@@ -45,6 +45,7 @@ from eigenradiomics.feature_models import (
     _move_legend,
     _place_legend,
     _symmetric_xlim,
+    _text_wrapper,
     _volcano_encodings,
     _volcano_legend,
     _volcano_points,
@@ -1048,9 +1049,16 @@ def plot_agreement_overview(
         ax.set_position((x / width, 1 - (y + h) / height, w / width, h / height))
 
     # Measure, lay out in millimetres, and measure again: the tick labels of the
-    # final panels can differ from the provisional ones.
+    # final panels can differ from the provisional ones, and the titles and axis
+    # titles wrap to the panels (always from their first text).
     used: tuple[float, ...] = ()
-    for _ in range(3):
+    texts = {ax: (ax.title.get_text(), ax.get_xlabel(), ax.get_ylabel()) for ax in axes}
+    balanced = _text_wrapper(fig, renderer)
+
+    def wrapped(text: str, room: float, like: Any) -> str:
+        return "\n".join(part for line in text.split("\n") for part in balanced(line, room, like))
+
+    for _ in range(4):
         rooms = [extent(ax) for ax in axes]
         y_room, x_room, title_room, overhang, title_w = (
             max(r[i] for r in rooms) for i in range(5)
@@ -1109,6 +1117,14 @@ def plot_agreement_overview(
             row, column = divmod(index, columns)
             y = shift_y + above + row * (title_room + side + x_room + pad) + title_room
             place(ax, (start + column * (side + gap), y, side, side), height)
+        # A centred title clear of its own panel letter and of the next one; an x-axis
+        # title up to the next panel; a y-axis title as long as the panel.
+        title_max = side + 2 * max(min(overhang + pad, y_room - letter_w - pad), 0.0)
+        for ax in axes:
+            title, x_label, y_label = texts[ax]
+            ax.title.set_text(wrapped(title, max(title_max, 10.0), ax.title))
+            ax.xaxis.label.set_text(wrapped(x_label, side + gap - pad, ax.xaxis.label))
+            ax.yaxis.label.set_text(wrapped(y_label, side, ax.yaxis.label))
         fig.canvas.draw()
     if limit is not None and fixed_height + rows * side > limit + 0.5:
         warnings.warn(

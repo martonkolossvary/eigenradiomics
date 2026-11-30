@@ -550,8 +550,9 @@ def test_module_composition_of_families_shows_the_groups_and_the_family_codes():
         "#c9ca15",
         "#5fecd4",
     ]
-    codes = [t.get_text() for t in ax.texts if not t.get_text().startswith(" ")]
-    assert sorted(codes) == ["GLCM", "GLRLM", "IH", "MORPH"]  # NGTDM (1 of 30) is too narrow
+    codes = {t.get_text(): t for t in ax.texts if not t.get_text().startswith(" ")}
+    assert sorted(codes) == ["GLCM", "GLRLM", "IH", "MORPH", "NGTDM"]
+    assert codes["NGTDM"].get_rotation() == 90  # 1 of 30: too narrow flat, upright in the bar
     plt.close(fig)
     fig = plot_module_composition(labels, families, colors={"glcm": "red"})
     legend = fig.axes[0].get_legend()  # explicit colours win: the categories, not the groups

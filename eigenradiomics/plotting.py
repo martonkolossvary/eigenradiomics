@@ -1468,19 +1468,43 @@ def plot_module_composition(
         for end, label in zip(left, count_labels, strict=True)
     ]
     ax.set_xlim(0.0, max(ends) if ends else 1.0)
-    # The code of an IBSI family in each segment that is wide enough for it.
+    # The code of an IBSI family in each segment: flat at 6 or 5 pt when the
+    # segment is wide enough, else upright when the bar is high enough.
     span = float(np.diff(ax.get_xlim())[0])
     axes_mm = ax.get_position().width * fig.get_figwidth() * 25.4
+    bar_mm = 0.8 * ax.get_position().height * fig.get_figheight() * 25.4 / max(len(modules), 1)
     for row, module in enumerate(modules):
         start = 0.0
         for category in order:
             width = float(values.at[module, category])
             code = family_code(category)
             room = (width - gap) / span * axes_mm
-            if code and room >= hl.text_width([code], 6) + 1.0:
-                ink = "white" if luminance(palette[category]) < 0.18 else "black"
+            ink = "white" if luminance(palette[category]) < 0.18 else "black"
+            place = next(
+                (
+                    (size, angle)
+                    for angle in (0, 90)
+                    for size in (6.0, 5.0)
+                    if code
+                    and (
+                        room >= hl.text_width([code], size) + 1.0
+                        if angle == 0
+                        else room >= size * 1.2 * 25.4 / 72 + 0.5
+                        and bar_mm >= hl.text_width([code], size) + 0.6
+                    )
+                ),
+                None,
+            )
+            if place is not None and code:
                 ax.text(
-                    start + width / 2, row, code, ha="center", va="center", fontsize=6, color=ink
+                    start + width / 2,
+                    row,
+                    code,
+                    ha="center",
+                    va="center",
+                    fontsize=place[0],
+                    rotation=place[1],
+                    color=ink,
                 )
             start += width
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
@@ -1513,7 +1537,10 @@ def plot_module_trait_heatmap(
     cell with an FDR below *alpha*, and its text is bold; the box and the text
     are white on a dark cell and black on a light cell, so they show on every
     cell. The cells are square, and a new figure takes its size from the
-    number of modules and variables. For the module-module correlations and
+    number of modules and variables, up to a full page (180 x 170 mm); above,
+    the cells shrink, and the values get a font that fits their cell (from 4.5
+    pt; smaller cells show the colour and the box only). For the module-module
+    correlations and
     several blocks of variables in one figure, use
     :func:`~eigenradiomics.plot_score_correlations`.
 
@@ -1548,8 +1575,8 @@ def plot_module_trait_heatmap(
     ax : matplotlib.axes.Axes, optional
         Draw into this axes; otherwise into a new figure.
     figsize : tuple, optional
-        Size of a new figure; by default 0.42 inch for each cell, and room for
-        the names and the colourbar.
+        Size of a new figure; by default 0.42 inch for each cell (less above a
+        full page), and room for the names and the colourbar.
     path, dpi, save_pdf, save_tiff :
         Save the figure, as in :func:`plot_clustered_heatmap`.
 
@@ -1573,7 +1600,11 @@ def plot_module_trait_heatmap(
     values = r.to_numpy(dtype=float)
     n_rows, n_cols = values.shape
     if ax is None:
-        size = figsize or (2.2 + 0.42 * n_cols, 1.6 + 0.42 * n_rows)
+        # 0.42 inch for each cell, up to a full page (180 x 170 mm); above, the cells
+        # shrink, down to 0.12 inch, and then the figure grows.
+        cell = min(0.42, (180 / 25.4 - 2.2) / n_cols, (170 / 25.4 - 1.6) / n_rows)
+        cell = max(cell, 0.12)
+        size = figsize or (2.2 + cell * n_cols, 1.6 + cell * n_rows)
         fig, ax = plt.subplots(figsize=size)
         own_figure = True
     else:
@@ -1588,6 +1619,15 @@ def plot_module_trait_heatmap(
         interpolation="nearest",
     )
     significant = fdr < alpha
+    # The values take a font that fits their cell, down to 4.5 pt; smaller cells
+    # keep the colour and the box only.
+    fig.canvas.draw()
+    cell_mm = ax.get_window_extent().width / max(n_cols, 1) * 25.4 / fig.dpi
+    widest = max(
+        (hl.text_width([value_format.format(v)], 7) for v in values.ravel() if np.isfinite(v)),
+        default=1.0,
+    )
+    value_size = min(7.0, 7.0 * (cell_mm - 0.8) / max(widest, 1e-9))
     for row in range(n_rows):
         for column in range(n_cols):
             value = values[row, column]
@@ -1601,10 +1641,10 @@ def plot_module_trait_heatmap(
             ax.text(
                 column,
                 row,
-                label,
+                label if value_size >= 4.5 else "",
                 ha="center",
                 va="center",
-                fontsize=7,
+                fontsize=max(value_size, 4.5),
                 color=ink,
                 fontweight="bold" if significant[row, column] else "normal",
             )

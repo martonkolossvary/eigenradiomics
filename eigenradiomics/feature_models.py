@@ -2320,14 +2320,17 @@ def _panel_extent(fig: Any, renderer: Any) -> Any:
     return Bbox.union([box for box in boxes if box is not None])
 
 
-def _fit_square_panels(fig: Any, rect: Callable[[], tuple[float, float, float, float]]) -> None:
+def _fit_square_panels(
+    fig: Any, rect: Callable[[], tuple[float, float, float, float]] | None
+) -> None:
     """Give square panels the figure height that they need, so that no white band stays.
 
     A panel with a box aspect is smaller than its cell of the layout and stands
     in the middle of the cell. The width of the figure stays: each round makes
     the figure lower by the free height of each row, or higher until the panels
     fill the width of their cells, and lays it out again in *rect* (a function
-    of the current figure size).
+    of the current figure size); with ``rect=None`` a constrained layout lays it
+    out again at the next draw.
     """
     square = [ax for ax in fig.axes if ax.get_visible() and ax.get_box_aspect() is not None]
     for _ in range(6 if square else 0):
@@ -2345,7 +2348,8 @@ def _fit_square_panels(fig: Any, rect: Callable[[], tuple[float, float, float, f
             fig.set_size_inches(width, height + rows * free_w * aspect)
         else:
             return
-        fig.tight_layout(rect=rect())
+        if rect is not None:
+            fig.tight_layout(rect=rect())
 
 
 def _move_legend(

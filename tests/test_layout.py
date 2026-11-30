@@ -796,3 +796,32 @@ def test_flow_diagram_wraps_by_the_drawn_width() -> None:
     )
     _clean(fig)
     plt.close(fig)
+
+
+def test_composition_codes_fit_narrow_segments() -> None:
+    sizes = {"firstorder": 30, "shape": 14, "glcm": 12, "glrlm": 10, "glszm": 10}
+    sizes |= {"gldzm": 7, "ngtdm": 6, "ngldm": 6, "gldm": 5}  # four segments of 5% to 7%
+    families = [family for family, size in sizes.items() for _ in range(size)]
+    names = [f"f{i}" for i in range(len(families))]
+    labels = pd.Series("M1", index=names)
+    categories = pd.Series(families, index=names, name="Family")
+    fig = _quiet(lambda: plot_module_composition(labels, categories))
+    assert round(fig.get_size_inches()[0] * 25.4) in range(150, 154)
+    codes = [t for t in fig.axes[0].texts if not t.get_text().startswith(" ")]
+    assert len(codes) >= 8  # every texture family carries its code, flat or upright
+    assert measure(fig).overlaps == []
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("n_cols", [4, 40])
+def test_trait_heatmap_fits_a_full_page(n_cols) -> None:
+    rng = np.random.default_rng(11)
+    rows = [f"M{i}" for i in range(6)]
+    cols = [f"V{j}" for j in range(n_cols)]
+    r = pd.DataFrame(rng.uniform(-0.6, 0.6, (6, n_cols)), index=rows, columns=cols)
+    p = pd.DataFrame(rng.uniform(0, 0.2, (6, n_cols)), index=rows, columns=cols)
+    fig = _quiet(lambda: plot_module_trait_heatmap({"r": r, "p": p, "p_fdr": p}))
+    width, height = fig.get_size_inches() * 25.4
+    assert width <= 180.5 and height <= 170.5
+    assert measure(fig).overlaps == []  # values that do not fit their cell shrink or go
+    plt.close(fig)

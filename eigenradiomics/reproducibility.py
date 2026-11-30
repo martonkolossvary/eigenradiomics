@@ -763,13 +763,18 @@ def plot_reproducibility_histograms(
             )
 
     if not is_custom_axes:
-        from eigenradiomics.feature_models import _finish_panels, _wrap_wide_text
+        from eigenradiomics.feature_models import (
+            _finish_panels,
+            _fit_square_panels,
+            _wrap_wide_text,
+        )
 
         if title is not None:
             fig.suptitle(title, weight="bold", fontsize=12)
         fig.tight_layout()
         if _wrap_wide_text(fig):  # long titles and axis titles
             fig.tight_layout()
+        _fit_square_panels(fig, lambda: (0.0, 0.0, 1.0, 1.0))  # no white band at any figsize
         _finish_panels(fig)  # notes in their panel, crowded and corner tick labels
         _save_figure(fig, path, dpi, save_pdf, save_tiff)
 

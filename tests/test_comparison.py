@@ -491,13 +491,19 @@ def test_a_fixed_figsize_keeps_its_size():
     plt.close(fig)
 
 
-def test_a_title_too_long_for_its_letter_warns():
+def test_a_title_too_long_for_its_letter_wraps_clear_of_it():
+    from tests.layout_checks import measure
+
     results = _synthetic(n_results=2)
     long_names = {
         name: f"A very long and descriptive result name {k}" for k, name in enumerate(results)
     }
-    with pytest.warns(UserWarning, match="touches its title"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)  # no "touches its title" any more
         fig = plot_agreement_overview(results, "M3", set_labels=long_names, page=120)
+    titles = [ax.get_title() for ax in fig.axes if " vs " in ax.get_title().replace("\n", " ")]
+    assert titles and all("\n" in title for title in titles)  # the long titles wrap
+    assert measure(fig).overlaps == []
     plt.close(fig)
 
 

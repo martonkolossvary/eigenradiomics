@@ -296,3 +296,22 @@ def test_trait_heatmap_colour_bar_next_to_the_cells(n_rows, n_cols) -> None:
     assert _mm(fig, bar.height) == pytest.approx(_mm(fig, cells.height), abs=0.05)
     assert not any(line.get_visible() for line in fig.axes[0].get_xgridlines())
     plt.close(fig)
+
+
+@pytest.mark.parametrize(("n_tiers", "figsize"), [(1, None), (4, None), (3, (7.0, 2.0))])
+def test_forest_keeps_the_tiers_in_one_block_and_warns_on_short_rows(n_tiers, figsize) -> None:
+    from eigenradiomics import plot_forest
+    from tests.legend_cases import legend_cells, together
+
+    result = _volcano_result(n_tiers=n_tiers, n_features=30)
+    if figsize is None:
+        fig = _quiet(lambda: plot_forest(result, top=30))
+        _clean(fig)
+    else:
+        with pytest.warns(UserWarning, match="lower than their names"):
+            fig = plot_forest(result, top=30, figsize=figsize)
+    assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
+    if n_tiers > 1:
+        cells = legend_cells(fig)
+        assert together(cells, list(cells))  # one row, or one column
+    plt.close(fig)

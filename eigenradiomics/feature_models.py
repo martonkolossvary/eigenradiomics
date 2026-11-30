@@ -2927,17 +2927,22 @@ def plot_forest(
     else:
         handles = [point("o", "black", filled), point("o", "white", open_)]
         legend_title = None
-    legend = fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=min(len(handles), 3),
-        frameon=False,
-        fontsize=fontsize - 1,
-        title=legend_title,
-        title_fontsize=fontsize - 1,
-    )
+    # One block: in one row when it fits the figure, else in one column.
+    legend = _block_legend(fig, [handles], fontsize)
+    if legend_title:
+        legend.set_title(legend_title, prop={"size": fontsize - 1})
     if title:
         ax.set_title(title, weight="bold")
     _place_legend(fig, legend, dpi)
+    names = [label for label in ax.get_yticklabels() if label.get_text()]
+    if names:  # a row lower than its name: the names of neighbouring rows touch
+        fig.canvas.draw()
+        pitch = ax.get_window_extent().height / abs(float(np.diff(ax.get_ylim())[0]))
+        if pitch < 1.1 * float(names[0].get_fontsize()) / 72 * fig.dpi:
+            warnings.warn(
+                "The rows are lower than their names, so the names touch; use a taller "
+                "figsize, a smaller fontsize or fewer features.",
+                stacklevel=2,
+            )
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig

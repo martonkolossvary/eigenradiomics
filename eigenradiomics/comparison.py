@@ -33,12 +33,14 @@ import pandas as pd
 from eigenradiomics._colors import outline_color
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.feature_models import (
+    _LEGEND_PAD,
     _NONSIG_COLOR,
     _NONSIG_EDGE,
     _X_LABELS,
     FeatureAssociationResult,
     _check_outlier_strategy,
     _draw_volcano_panel,
+    _move_legend,
     _place_legend,
     _symmetric_xlim,
     _volcano_encodings,
@@ -1090,16 +1092,22 @@ def plot_agreement_overview(
         fixed_height = above + rows * (title_room + x_room) + (rows - 1) * pad + band + margin
         if limit is not None and fixed_height + rows * side > limit:
             side = max((limit - fixed_height) / rows, 25.0)
-        height = limit if fixed and limit is not None else fixed_height + rows * side
+        needed_h = fixed_height + rows * side
+        height = max(limit, needed_h) if fixed and limit is not None else needed_h
+        shift_y = (height - needed_h) / 2  # a page with a fixed size centres the content
         fig.set_size_inches(width / 25.4, height / 25.4)
 
-        place(bars, (upset_left, margin + upset_title, upset_w, bars_h), height)
-        place(dots, (upset_left, margin + upset_title + bars_h + 1.0, upset_w, dots_h), height)
+        place(bars, (upset_left, shift_y + margin + upset_title, upset_w, bars_h), height)
+        place(
+            dots,
+            (upset_left, shift_y + margin + upset_title + bars_h + 1.0, upset_w, dots_h),
+            height,
+        )
         grid_w = columns * side + (columns - 1) * gap
         start = first_left + max((free - grid_w) / 2, 0.0)
         for index, ax in enumerate(axes):
             row, column = divmod(index, columns)
-            y = above + row * (title_room + side + x_room + pad) + title_room
+            y = shift_y + above + row * (title_room + side + x_room + pad) + title_room
             place(ax, (start + column * (side + gap), y, side, side), height)
         fig.canvas.draw()
     if limit is not None and fixed_height + rows * side > limit + 0.5:
@@ -1109,14 +1117,14 @@ def plot_agreement_overview(
             stacklevel=2,
         )
     if right:
-        center = margin + upset_title + (bars_h + 1.0 + dots_h) / 2
+        center = shift_y + margin + upset_title + (bars_h + 1.0 + dots_h) / 2
         legend = make_legend(
             loc="center left",
             anchor=((upset_left + upset_w + 2 * pad) / width, 1 - center / height),
             max_width=room_right / width,
         )
-    else:
-        legend = make_legend(anchor=(0.5, margin / height))
+    else:  # moved to a fixed gap under the panels at the end
+        legend = make_legend(loc="upper center", anchor=(0.5, 0.5))
     _clear_tick_labels(fig, axes)
 
     if panel_letters:
@@ -1149,6 +1157,15 @@ def plot_agreement_overview(
                         "title or use a wider page.",
                         stacklevel=2,
                     )
-    del legend
+    if not right:
+        _move_legend(
+            fig,
+            legend,
+            lambda box, grid: (
+                (grid.x0 + grid.x1 - box.x0 - box.x1) / 2,
+                grid.y0 - _LEGEND_PAD * fig.dpi - box.y1,
+            ),
+            dpi,
+        )
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig

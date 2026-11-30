@@ -1054,6 +1054,9 @@ def plot_batch_effects(
     if title is not None:
         fig.suptitle(title, weight="bold", fontsize=12)
 
+    from eigenradiomics.feature_models import _wrap_wide_text
+
+    _wrap_wide_text(fig)  # a long title or axis title wraps; the layout follows at the save
     # Constrained layout manages spacing; disable bbox_inches="tight" on save so
     # it does not fight the layout engine or clip the out-of-axes panel letters.
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)

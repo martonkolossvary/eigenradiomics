@@ -763,9 +763,14 @@ def plot_reproducibility_histograms(
             )
 
     if not is_custom_axes:
+        from eigenradiomics.feature_models import _finish_panels, _wrap_wide_text
+
         if title is not None:
             fig.suptitle(title, weight="bold", fontsize=12)
         fig.tight_layout()
+        if _wrap_wide_text(fig):  # long titles and axis titles
+            fig.tight_layout()
+        _finish_panels(fig)  # notes in their panel, crowded and corner tick labels
         _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig
@@ -1007,6 +1012,20 @@ def plot_reproducibility(
     if show_legend and legend_axes:
         from matplotlib.patches import Rectangle
 
+        from eigenradiomics.feature_models import _wrap_wide_text
+        from eigenradiomics.plotting import _fit_legend_row, _fit_row_names
+
+        _wrap_wide_text(fig)  # a long title
+        # The legend row as high as its legends and the frame around them; in the
+        # stacked layout the square histograms keep their row, the synteny takes the rest.
+        frame_margin = 0.1 + 2 * 0.012 * fig.get_size_inches()[1]
+        stacked = gs.nrows == 3 and gs.ncols == 1
+        _fit_legend_row(
+            fig, gs, gs_leg, list(legend_axes), margin=frame_margin, grow=1 if stacked else None
+        )
+        if synteny_ax is not None:  # the feature names of the synteny panel fit their rows
+            twins = [ax for ax in fig.axes if ax.get_shared_x_axes().joined(ax, synteny_ax)]
+            _fit_row_names(fig, twins)
         fig.draw_without_rendering()
         legends = [ax.get_legend() for ax in legend_axes]
         legends = [lg for lg in legends if lg is not None]

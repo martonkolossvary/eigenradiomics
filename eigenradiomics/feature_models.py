@@ -2027,34 +2027,47 @@ def _text_wrapper(fig: Any, renderer: Any) -> Callable[..., list[str]]:
                 current += char
         return _glue_symbols([*words, current] if current else words)
 
-    def greedy(words: list[str], limit: float, like: Any) -> list[str]:
+    def greedy(words: list[tuple[str, str]], limit: float, like: Any) -> list[str]:
+        """Fill lines with (piece, glue) items; the glue joins a piece to the one before."""
         lines: list[str] = []
         current = ""
-        for word in words:
-            trial = f"{current} {word}" if current else word
+        for piece, glue in words:
+            trial = f"{current}{glue}{piece}" if current else piece
             if current and width_mm(trial, like) > limit:
                 lines.append(current)
-                current = word
+                current = piece
             else:
                 current = trial
         return [*lines, current] if current else lines
 
+    def pieces(line: str, limit: float, like: Any) -> list[tuple[str, str]]:
+        """The words of a line; a word wider than *limit* breaks after its underscores."""
+        out: list[tuple[str, str]] = []
+        for word in words_of(line):
+            glue = " "
+            parts = word.split("_") if width_mm(word, like) > limit else [word]
+            for k, part in enumerate(parts):
+                out.append((part + ("_" if k < len(parts) - 1 else ""), glue))
+                glue = ""
+        return out
+
     def balanced(line: str, limit: float, like: Any, lines: int | None = None) -> list[str]:
         """Wrap a line to *limit* mm (or into *lines* lines) with the shortest longest line.
 
-        A word is never cut; no short last word stands alone.
+        A word is never cut, except after an underscore when it is wider than the
+        line; no short last word stands alone.
         """
-        words = words_of(line)
+        if lines is None and width_mm(line, like) <= limit:
+            return [line]
+        words = pieces(line, limit if lines is None else np.inf, like)
         if not words:
             return [line]
         if lines is None:
-            if width_mm(line, like) <= limit:
-                return [line]
             lines = len(greedy(words, limit, like))
             high = limit
         else:
             high = width_mm(line, like)
-        low = max(width_mm(word, like) for word in words)
+        low = max(width_mm(piece, like) for piece, _ in words)
         if low >= high:
             return greedy(words, high, like)
         for _ in range(14):

@@ -2948,7 +2948,9 @@ def plot_batch_distributions(
     ax2.set_xlabel(f"Value of {feat_label}", fontsize=10)
     ax2.grid(True, linestyle=":", alpha=0.5)
 
-    ax1.legend(loc="upper right", frameon=True, facecolor="white", edgecolor="0.8", fontsize=9)
+    legend = ax1.legend(
+        loc="upper right", frameon=True, facecolor="white", edgecolor="0.8", fontsize=9
+    )
 
     if title:
         fig.suptitle(title, fontsize=12, fontweight="bold")
@@ -2958,7 +2960,29 @@ def plot_batch_distributions(
             fontsize=12,
             fontweight="bold",
         )
+    from eigenradiomics.feature_models import (
+        _block_legend,
+        _hold_legend_under,
+        _text_wrapper,
+        _wrap_wide_text,
+    )
 
+    _wrap_wide_text(fig)  # long titles and axis titles
+    fig.canvas.draw()  # long batch names wrap to half of the panel
+    balanced = _text_wrapper(fig, fig.canvas.get_renderer())  # type: ignore[attr-defined]
+    room = ax1.get_window_extent().width * 25.4 / fig.dpi * 0.5
+    for text in legend.get_texts():
+        text.set_text("\n".join(balanced(text.get_text(), room, text)))
+    fig.canvas.draw()
+    box, frame = legend.get_window_extent(), ax1.get_window_extent()
+    if box.height > 0.8 * frame.height:  # too big for the panel: under the panels instead
+        handles = list(legend.legend_handles)
+        labels = [text.get_text() for text in legend.get_texts()]
+        legend.remove()
+        for handle, label in zip(handles, labels, strict=True):
+            handle.set_label(label)
+        below = _block_legend(fig, [[h] for h in handles], 10, loc="outside lower center")
+        _hold_legend_under(fig, below, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig
@@ -3043,6 +3067,61 @@ def _draw_bottom_bars(
             ax_bar.set_xticks([])
         created.append(ax_bar)
     return created
+
+
+def _fit_legend_row(
+    fig: Any,
+    grid: Any,
+    row: Any,
+    holders: Sequence[Any],
+    margin: float = 0.1,
+    grow: int | None = None,
+) -> None:
+    """Fit the last row of *grid* (a constrained layout) to the axes legends it holds.
+
+    The row gets the height of its tallest legend and *margin* (inches), each
+    legend axes (in the sub-grid *row*) the width of its legend, and the gap
+    between the rows the fixed legend gap. The height that the row frees goes to
+    the row *grow* (for example the one row that can stretch), else to every
+    row. Legend text shrinks, down to 6 pt, when the legends are wider than the
+    figure. The legends leave the layout, so that it does not shrink their axes.
+    """
+    from eigenradiomics.feature_models import _LEGEND_PAD
+
+    legends = [holder.get_legend() for holder in holders]
+    for legend in legends:
+        if legend is not None:
+            legend.set_in_layout(False)
+    for _ in range(6):
+        fig.canvas.draw()
+        boxes = [legend.get_window_extent() if legend else None for legend in legends]
+        widths = [box.width if box is not None else 1.0 for box in boxes]
+        too_wide = sum(widths) > 0.96 * fig.bbox.width
+        if too_wide:  # smaller legend text, down to 6 pt
+            scale = 0.96 * fig.bbox.width / sum(widths)
+            for legend in legends:
+                for text in [*legend.get_texts(), legend.get_title()] if legend else []:
+                    text.set_fontsize(max(float(text.get_fontsize()) * scale, 6.0))
+            fig.canvas.draw()
+            boxes = [legend.get_window_extent() if legend else None for legend in legends]
+            widths = [box.width if box is not None else 1.0 for box in boxes]
+        tallest = max((box.height for box in boxes if box is not None), default=0.0)
+        if tallest <= 0:
+            return
+        row.set_width_ratios([max(width, 1.0) for width in widths])
+        row_h = holders[0].get_window_extent().height
+        wanted = tallest + margin * fig.dpi  # the pad of the legend and a margin
+        if abs(row_h - wanted) < 1 and not too_wide:
+            return
+        ratios = list(grid.get_height_ratios() or [1.0] * grid.nrows)
+        per_unit = row_h / ratios[-1]  # pixels for one unit of ratio
+        freed = ratios[-1] - wanted / per_unit
+        ratios[-1] = wanted / per_unit
+        if grow is not None:
+            ratios[grow] += freed
+        grid.set_height_ratios(ratios)
+        mean_row = per_unit * sum(ratios) / len(ratios)
+        grid.update(hspace=_LEGEND_PAD * fig.dpi / max(mean_row, 1.0))
 
 
 def _fit_row_names(fig: Any, axes: Sequence[Any]) -> None:
@@ -3135,7 +3214,7 @@ def plot_reproducibility_synteny(
     -------
     matplotlib.figure.Figure
     """
-    from eigenradiomics.feature_models import _LEGEND_PAD, _wrap_wide_text
+    from eigenradiomics.feature_models import _wrap_wide_text
 
     # Resolve reproducibility DataFrame
     key = None
@@ -3637,36 +3716,7 @@ def plot_reproducibility_synteny(
             fig.suptitle(title, weight="bold", fontsize=12)
         if show_legend:  # the legend row as high as its tallest legend, each as wide as its own
             holders = [h for h in (ax_leg_cutoffs, ax_leg_families, ax_leg_discs) if h is not None]
-            legends = [holder.get_legend() for holder in holders]
-            for legend in legends:  # the row holds them; the layout does not shrink their axes
-                if legend is not None:
-                    legend.set_in_layout(False)
-            for _ in range(6):
-                fig.canvas.draw()
-                boxes = [legend.get_window_extent() if legend else None for legend in legends]
-                widths = [box.width if box is not None else 1.0 for box in boxes]
-                too_wide = sum(widths) > 0.96 * fig.bbox.width
-                if too_wide:  # smaller legend text, down to 6 pt
-                    scale = 0.96 * fig.bbox.width / sum(widths)
-                    for legend in legends:
-                        for text in [*legend.get_texts(), legend.get_title()] if legend else []:
-                            text.set_fontsize(max(float(text.get_fontsize()) * scale, 6.0))
-                    fig.canvas.draw()
-                    boxes = [legend.get_window_extent() if legend else None for legend in legends]
-                    widths = [box.width if box is not None else 1.0 for box in boxes]
-                tallest = max((box.height for box in boxes if box is not None), default=0.0)
-                if tallest <= 0:
-                    break
-                gs_leg.set_width_ratios([max(width, 1.0) for width in widths])
-                row_h = holders[0].get_window_extent().height
-                main_h = main_ax.get_window_extent().height
-                wanted = tallest + 0.1 * fig.dpi  # the pad of the legend and a margin
-                if abs(row_h - wanted) < 1 and not too_wide:
-                    break
-                gs.set_height_ratios([max(main_h + row_h - wanted, wanted), wanted])
-                # The gap between the rows: a share of the mean row height, so set it
-                # from the fixed legend gap, not from the figure height.
-                gs.update(hspace=_LEGEND_PAD * fig.dpi / max((main_h + row_h) / 2, 1.0))
+            _fit_legend_row(fig, gs, gs_leg, holders)
         _wrap_wide_text(fig)
         _fit_row_names(fig, [main_ax, ax2])
         _save_figure(fig, path, dpi, save_pdf, save_tiff)

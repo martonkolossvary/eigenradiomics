@@ -756,3 +756,32 @@ def test_mediation_summary_notes_stay_in_their_panel(mediation) -> None:
                 assert frame.x0 - 1 <= box.x0 and box.x1 <= frame.x1 + 1
     assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
     plt.close(fig)
+
+
+def test_batch_legend_moves_under_the_panels_when_too_big() -> None:
+    from eigenradiomics.plotting import plot_batch_distributions
+
+    rng = np.random.default_rng(10)
+    names = [f"Scanner_Vendor_Model_Site_{k}_with_a_long_name" for k in range(20)]
+    batches = pd.Series([names[k % 20] for k in range(400)])
+    before = pd.DataFrame({"f0": rng.normal(size=400) + batches.factorize()[0] * 0.1})
+    after = before - before.groupby(batches.to_numpy()).transform("mean")
+    fig = _quiet(lambda: plot_batch_distributions(before, after, batches, feature_name="f0"))
+    assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_flow_diagram_wraps_by_the_drawn_width() -> None:
+    from eigenradiomics import plot_flow_diagram
+
+    wide = "WWW MMM 0000 WWWW MMMM 00000 WWWWW MMMMM 000000"
+    fig = _quiet(
+        lambda: plot_flow_diagram(
+            [(f"1000 PATIENTS {wide}", f"100 LEFT OUT {wide}"), "900 PATIENTS"],
+            {"A BRANCH HEADING OF WIDE CAPITALS AND 0000": ["400 PATIENTS"], "B": ["500"]},
+            title=f"A LONG TITLE OF WIDE CAPITALS {wide} {wide}",
+        )
+    )
+    _clean(fig)
+    plt.close(fig)

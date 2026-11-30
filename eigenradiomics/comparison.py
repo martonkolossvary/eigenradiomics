@@ -49,6 +49,7 @@ from eigenradiomics.feature_models import (
     _volcano_encodings,
     _volcano_legend,
     _volcano_points,
+    _wrap_wide_text,
 )
 
 #: Catalog columns copied from the first result into the overlap table.
@@ -665,6 +666,7 @@ def plot_significance_upset(
         if panel_letters:
             _letter(bars, index)
         bars.set_ylabel("Number of features" if index == 0 else "")
+    _wrap_wide_text(fig)  # a y-axis title longer than its panel, a long title
     if color_map:
         handles = [
             Patch(facecolor=colour, edgecolor=outline_color(colour), label=str(category))

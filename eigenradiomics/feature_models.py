@@ -2142,7 +2142,8 @@ def _wrap_wide_text(fig: Any) -> bool:
         texts = [(ax.title, first_room, room), (ax._left_title, width, width)]
         if ax.axison:
             texts += [(ax.xaxis.label, room, room)]
-            texts += [(ax.yaxis.label, frame.height * to_mm, frame.height * to_mm)]
+            along = frame.height * to_mm - 2 * pad  # clear of the texts at the panel ends
+            texts += [(ax.yaxis.label, along, along)]
         for text, head_mm, rest_mm in texts:
             if not plain(text):
                 continue
@@ -2617,6 +2618,61 @@ def _draw_volcano_panel(
     ax._eigen_line_labels = labels  # placed by _fit_line_labels after the layout
 
 
+def _clear_touching_ticks(fig: Any) -> None:
+    """Blank a y tick label that touches a text of another axes (thin stacked tracks).
+
+    The tick keeps its mark; the label goes, so that the titles and the labels
+    of the axes next to it stay readable.
+    """
+    from matplotlib.ticker import FixedFormatter, FixedLocator
+
+    from eigenradiomics.comparison import _labelled_ticks
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    shown = [ax for ax in fig.axes if ax.get_visible() and ax.axison]
+
+    def texts_of(ax: Any) -> list[Any]:
+        found = [ax.title, ax.xaxis.label, ax.yaxis.label]
+        found += [tick.label1 for axis in (ax.xaxis, ax.yaxis) for tick in _labelled_ticks(axis)]
+        return [text.get_window_extent(renderer) for text in found if text.get_text().strip()]
+
+    boxes = {ax: texts_of(ax) for ax in shown}
+    for ax in shown:
+        ticks = _labelled_ticks(ax.yaxis)
+        others = [box for other in shown if other is not ax for box in boxes[other]]
+        labels = [tick.label1.get_text() for tick in ticks]
+        touching = [
+            any(tick.label1.get_window_extent(renderer).overlaps(box) for box in others)
+            for tick in ticks
+        ]
+        if any(touching):
+            ax.yaxis.set_major_locator(FixedLocator([tick.get_loc() for tick in ticks]))
+            ax.yaxis.set_major_formatter(
+                FixedFormatter(
+                    ["" if hit else label for label, hit in zip(labels, touching, strict=True)]
+                )
+            )
+
+
+def _shrink_crowded_texts(fig: Any, ax: Any, smallest: float = 5.0) -> None:
+    """Make the texts of a diagram panel (axes off) smaller until no two touch, to 5 pt."""
+    from matplotlib.text import Text
+
+    def touching() -> bool:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        boxes = [Text.get_window_extent(text, renderer) for text in ax.texts if text.get_text()]
+        return any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[i + 1 :])
+
+    while touching():
+        sizes = [float(text.get_fontsize()) for text in ax.texts]
+        if max(sizes, default=0.0) <= smallest:
+            return
+        for text, size in zip(ax.texts, sizes, strict=True):
+            text.set_fontsize(max(size - 0.5, smallest))
+
+
 def _stagger_tick_labels(fig: Any, axis: Any, gap_mm: float = 1.0) -> None:
     """Put a flat x tick label that would touch the one before it on a lower line.
 
@@ -3043,6 +3099,7 @@ def plot_rwas_manhattan(
     _clear_tick_labels(fig, [ax for ax in fig.axes if ax.get_visible() and ax.axison])
     fig.tight_layout()
     _clear_corner_labels(fig)  # the y label 0 against the first family name
+    _clear_touching_ticks(fig)  # thin tracks of a small figure
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig

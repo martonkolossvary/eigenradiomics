@@ -825,3 +825,12 @@ def test_trait_heatmap_fits_a_full_page(n_cols) -> None:
     assert width <= 180.5 and height <= 170.5
     assert measure(fig).overlaps == []  # values that do not fit their cell shrink or go
     plt.close(fig)
+
+
+def test_upset_y_title_clear_of_the_set_labels_at_a_small_size() -> None:
+    from eigenradiomics import plot_significance_upset
+    from tests.test_comparison import _synthetic
+
+    fig = _quiet(lambda: plot_significance_upset(_synthetic(), ["M3"], figsize=(3.5, 2.5)))
+    assert measure(fig).overlaps == []
+    plt.close(fig)

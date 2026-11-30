@@ -38,7 +38,7 @@ from eigenradiomics._colors import family_color, outline_color
 from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
-from eigenradiomics.feature_models import _block_legend
+from eigenradiomics.feature_models import _block_legend, _shrink_crowded_texts
 from eigenradiomics.mediation import MediationResult, describe_mediator_overlap
 
 #: The two exposure groups (unexposed, exposed): light grey open circles with a light
@@ -332,6 +332,7 @@ def plot_mediation_example(
     if feature_label:
         fig.suptitle(feature_label, fontsize=fontsize + 1)
     _place_legend(fig, legend, dpi)
+    _shrink_crowded_texts(fig, axes[2])  # the path labels of a small diagram, down to 5 pt
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 

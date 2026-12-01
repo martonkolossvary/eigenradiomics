@@ -28,6 +28,7 @@ from eigenradiomics import (  # noqa: E402
     RadiomicsPrepTransformer,
     Strip,
     WGCNAReducer,
+    association_rows,
     compute_batch_effects,
     compute_clinical_correlations,
     compute_feature_associations,
@@ -143,13 +144,12 @@ def preprocessing_figure() -> None:
 
 
 def clustered_heatmap_figure() -> None:
-    """The heatmap figure: |r| modules, two halves, two tracks and an aligned panel."""
+    """The heatmap figure: |r| modules, two tracks, colour rows and an aligned panel."""
     matrix = _wgcna_matrix()
     signs = RNG.choice([-1.0, 1.0], matrix.shape[1])  # a module holds features of both signs
     cols = [f"original__feat_{i}" for i in range(matrix.shape[1])]
     samples = [f"S{i}" for i in range(matrix.shape[0])]
     X = pd.DataFrame(matrix * signs, columns=cols, index=samples)
-    follow_up = X + RNG.normal(0.0, 0.6, X.shape)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # the noise features are grey
         reducer = HierarchicalModuleReducer(
@@ -176,17 +176,23 @@ def clustered_heatmap_figure() -> None:
     corr = compute_clinical_correlations(X[names], clinical, min_pairs=20)
     groups = {"Biomarkers": ["Biomarker A", "Biomarker B"], "Clinical": ["Age", "Sex"],
               "Change": ["Score change"]}  # fmt: skip
+    # Three outcomes: one colour row each, the aligned signed -log10 p.
+    noise = RNG.normal(0, 0.8, (2, len(samples)))
+    outcomes = {
+        "Outcome A": outcome,
+        "Outcome B": pd.Series(matrix[:, 38:76].mean(axis=1) + noise[0], index=samples),
+        "Outcome C": pd.Series(matrix[:, 114:152].mean(axis=1) + noise[1], index=samples),
+    }
+    results = {name: compute_feature_associations(X[names], y) for name, y in outcomes.items()}
     fig = plot_clustered_heatmap(
         X[names].corr().abs(),  # |r|: similarity="absolute" ignores the sign
         linkage=artifacts.linkage,
         cluster_labels=artifacts.cluster_labels,
-        lower=follow_up[names].corr().abs(),
-        upper_label="Baseline",
-        lower_label="Follow-up",
         top=[Strip(family, title="Family group")],
         bottom=[
-            result.bar(title="\u2212log10 p"),  # with the FDR cut
+            result.bar(title="\u2212log10 p", fade=True),  # with the FDR cut; pale: FDR >= 0.05
             result.bar(value="coef", align=kme, title="Aligned\neffect (SD)"),
+            association_rows(results, cap=10, align=kme),
         ],
         right=CorrPanel(corr, groups=groups, align=kme, label="Aligned Spearman r"),
         colorbar_label="|Pearson r| between features",

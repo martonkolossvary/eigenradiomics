@@ -193,6 +193,42 @@ def test_square_cells_the_halves_of_the_score_block_and_the_diagonal() -> None:
     plt.close(fig)
 
 
+@pytest.mark.parametrize(
+    ("score_block", "source", "note"),
+    [
+        ("baseline", "Scores", "Scores: the correlations at baseline."),
+        ("change", "Score changes", "Scores: the correlations of the score changes."),
+    ],
+)
+def test_the_score_block_shows_one_full_matrix(score_block, source, note) -> None:
+    table = _table()
+    fig = plot_score_correlations(table, score_block=score_block, order="cluster")
+    blocks = _blocks(fig)
+    names = [t.get_text() for t in blocks[0].get_yticklabels()]
+    r = table[table["block"] == source].set_index(["score", "with"])["r"]
+    texts = _cell_texts(blocks[0])
+    for i, a in enumerate(names):
+        for j, b in enumerate(names):
+            if i != j:  # both halves: the same symmetric matrix
+                value = r.get((a, b), r.get((b, a)))
+                assert texts[i, j].get_text() == _value_text(value)
+    distance = np.ones((4, 4)) - np.eye(4)
+    order = ["M1", "M2", "M3", "M4"]
+    for (a, b), value in r.items():  # the tree of the matrix that the block shows
+        distance[order.index(a), order.index(b)] = distance[order.index(b), order.index(a)] = (
+            1 - value
+        )
+    assert names == [order[i] for i in leaves_list(linkage(squareform(distance), "average"))]
+    lines = " ".join(t.get_text() for t in fig.texts)
+    assert note in lines and "above the diagonal" not in lines
+    variables = [t.get_text() for ax in blocks[1:] for t in ax.texts]
+    default = plot_score_correlations(table, order="cluster")
+    if score_block == "baseline":  # the order stays, so the variable blocks stay the same
+        assert variables == [t.get_text() for ax in _blocks(default)[1:] for t in ax.texts]
+    plt.close(fig)
+    plt.close(default)
+
+
 def test_fade_writes_weak_values_in_grey_and_box_marks_the_strong_ones() -> None:
     table = _table()
     fig = plot_score_correlations(table)
@@ -249,6 +285,10 @@ def test_figure_errors() -> None:
         plot_score_correlations(table, mark="star")
     with pytest.raises(ValueError, match="order"):
         plot_score_correlations(table, order="random")
+    with pytest.raises(ValueError, match="score_block must be"):
+        plot_score_correlations(table, score_block="upper")
+    with pytest.raises(ValueError, match="needs the score changes"):
+        plot_score_correlations(compute_score_correlations(_data()[0]), score_block="change")
     one = compute_score_correlations(_data()[0][["M1"]])  # no pair: a notice
     fig = plot_score_correlations(one)
     assert [t.get_text() for t in fig.texts] == [

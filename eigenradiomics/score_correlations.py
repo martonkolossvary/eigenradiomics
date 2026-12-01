@@ -214,6 +214,7 @@ def plot_score_correlations(
     mark: str = "fade",
     values: bool = True,
     order: str = "given",
+    score_block: str = "halves",
     score_title: str = "Scores",
     fontsize: float = 8,
     page: Any = "full",
@@ -227,14 +228,15 @@ def plot_score_correlations(
 
     Each row is a score. The square score block comes first: above the
     diagonal the correlations of the scores at baseline, below it those of
-    the score changes (empty without change scores); the diagonal shows the
-    colour of each score with its size, or its name without *sizes*. The
-    variable blocks follow side by side, with a small gap. All cells are square
-    and of one size, coloured on one signed scale (:data:`DIVERGING_CMAP`, -1
-    to 1), with the value in each cell (".24", "-.60"): white on a dark cell
-    and black on a light one. Block titles stand above, the column names are
-    turned on top, and the row names stand left. One legend band at the bottom
-    gives the colour bar, the FDR rule and the halves of the score block.
+    the score changes (empty without change scores), or one full matrix (see
+    *score_block*); the diagonal shows the colour of each score with its size,
+    or its name without *sizes*. The variable blocks follow side by side,
+    with a small gap. All cells are square and of one size, coloured on one
+    signed scale (:data:`DIVERGING_CMAP`, -1 to 1), with the value in each
+    cell (".24", "-.60"): white on a dark cell and black on a light one. Block
+    titles stand above, the column names are turned on top, and the row names
+    stand left. One legend band at the bottom gives the colour bar, the FDR
+    rule and the matrix of the score block.
 
     The layout is in millimetres: the page width is fixed, and the height
     follows from the content. The cells shrink to fit the page (at most 12 mm);
@@ -261,7 +263,12 @@ def plot_score_correlations(
         Write r in the cells.
     order : {"given", "cluster"}, default="given"
         The order of the scores: as in the table, or the tree (average
-        linkage of 1 - r) of the score correlations at baseline.
+        linkage of 1 - r) of the score correlations at baseline (of the
+        changes with ``score_block="change"``).
+    score_block : {"halves", "baseline", "change"}, default="halves"
+        The cells of the score block: the baseline above the diagonal and the
+        changes below it, or one full symmetric matrix of the scores at
+        baseline or of the score changes. The variable blocks stay the same.
     score_title : str, default="Scores"
         The title of the score block, for example "Module scores".
     fontsize : float, default=8
@@ -304,6 +311,10 @@ def plot_score_correlations(
         raise ValueError(f"mark must be 'fade' or 'box', got {mark!r}.")
     if order not in ("given", "cluster"):
         raise ValueError(f"order must be 'given' or 'cluster', got {order!r}.")
+    if score_block not in ("halves", "baseline", "change"):
+        raise ValueError(
+            f"score_block must be 'halves', 'baseline' or 'change', got {score_block!r}."
+        )
     halves = table["block"].isin([SCORE_BLOCK, CHANGE_BLOCK])
     names = list(dict.fromkeys([*table["score"], *table.loc[halves, "with"]]))
     if not names:
@@ -325,6 +336,12 @@ def plot_score_correlations(
         if block in (SCORE_BLOCK, CHANGE_BLOCK):
             cell_of[block, other, score] = value
     has_change = bool((table["block"] == CHANGE_BLOCK).any())
+    if score_block == "change" and not has_change:
+        raise ValueError(
+            "score_block='change' needs the score changes; give change_scores to "
+            "compute_score_correlations."
+        )
+    tree_block = CHANGE_BLOCK if score_block == "change" else SCORE_BLOCK
     if order == "cluster" and len(names) > 2:
         from scipy.cluster.hierarchy import leaves_list, linkage
         from scipy.spatial.distance import squareform
@@ -334,7 +351,7 @@ def plot_score_correlations(
                 [
                     0.0
                     if a == b
-                    else 1.0 - np.nan_to_num(cell_of.get((SCORE_BLOCK, a, b), (0.0,))[0])
+                    else 1.0 - np.nan_to_num(cell_of.get((tree_block, a, b), (0.0,))[0])
                     for b in names
                 ]
                 for a in names
@@ -373,9 +390,13 @@ def plot_score_correlations(
         f"Grey values: FDR ≥ {alpha:g}." if mark == "fade" else f"Box and bold: FDR < {alpha:g}."
     )
     notes = [rule]
-    if len(names) > 1:
+    if len(names) > 1 and score_block == "halves":
         lower = "below it the changes" if has_change else "no change data below it"
         notes.append(f"{score_title}: above the diagonal at baseline, {lower}.")
+    elif len(names) > 1:
+        matrix = "at baseline" if score_block == "baseline" else "of the score changes"
+        notes.append(f"{score_title}: the correlations {matrix}.")
+    if len(names) > 1:
         diagonal = "its number of features" if sizes is not None else "its name"
         notes.append(f"The diagonal gives the colour of each score and {diagonal}.")
 
@@ -513,8 +534,10 @@ def plot_score_correlations(
                             color=ink(face),
                         )
                     continue
-                if block is None:
+                if block is None and score_block == "halves":
                     key = (SCORE_BLOCK, score, column) if j > i else (CHANGE_BLOCK, score, column)
+                elif block is None:
+                    key = (tree_block, score, column)
                 else:
                     key = (block, score, column)
                 r, fdr = cell_of.get(key, (np.nan, np.nan))

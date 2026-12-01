@@ -1,0 +1,1 @@
+`plot_score_correlations(score_block=...)`: `"halves"` (the default: the baseline above the diagonal, the changes below it), or one full symmetric matrix of the scores at baseline (`"baseline"`) or of the score changes (`"change"`). The diagonal and the variable blocks stay the same, the note names the matrix, and `order="cluster"` follows the matrix that the block shows.

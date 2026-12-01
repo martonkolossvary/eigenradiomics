@@ -113,6 +113,10 @@ write_workbook({"Score correlations": table}, "score_correlations.xlsx")
 The default `mark="fade"` writes the values with an FDR of `alpha` or more in
 grey; `mark="box"` boxes the significant cells, as the module-trait heatmap
 does. `order="cluster"` orders the scores by the tree of their correlations.
+`score_block="baseline"` or `"change"` fills the score block with one full
+symmetric matrix, of the scores at baseline or of their changes, instead of the
+two halves; a dense block reads better this way. The note under the figure
+names the matrix, and the variable blocks stay the same.
 
 ---
 

@@ -135,6 +135,7 @@ def _scores(k: int, n_vars: int, groups: int = 1, long: bool = False) -> pd.Data
         (6, 6, 6, True, {}),
         (6, 4, 1, False, {"fontsize": 12}),
         (6, 0, 1, False, {"page": "a5-landscape"}),
+        (6, 4, 1, False, {"score_block": "baseline"}),
     ],
 )
 def test_score_correlations_keep_the_band_gap_and_the_page(k, n_vars, groups, long, options):

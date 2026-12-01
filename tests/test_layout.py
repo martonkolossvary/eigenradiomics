@@ -22,6 +22,7 @@ from eigenradiomics import (
     Bar,
     ColorRows,
     CorrPanel,
+    Strip,
     compute_mediation_effects,
     compute_score_correlations,
     plot_clustered_heatmap,
@@ -38,7 +39,7 @@ from tests.layout_checks import measure
 from tests.test_feature_models import _volcano_result
 from tests.test_mediation_figures import _modules, _trial
 from tests.test_module_hubs import _case
-from tests.test_plotting import _blocks, _legend_entries, _legend_titles
+from tests.test_plotting import _blocks, _legend_titles
 
 GAP = 0.12 * 25.4  # the gap of every legend to its content, in mm
 
@@ -296,9 +297,10 @@ def test_clustered_heatmap_with_colour_rows_keeps_the_gap_and_the_page(
     width, limit, _ = page_size(page)
     _clean(fig, (width, limit))
     assert _heatmap_gap(fig) == pytest.approx(GAP, abs=0.12)
-    titles = _legend_titles(fig)
-    assert ("Bars" in titles) and ("Signed −log10 p" in titles)
-    assert ("FDR ≥ 0.05" in _legend_entries(fig, "Signed −log10 p")) == (significant != "all")
+    titles = " ".join(_legend_titles(fig))  # a title may wrap into lines
+    assert "Bars" in titles and "Signed" in titles and "log10 p" in titles
+    rules = [t.get_text() for t in fig.texts].count("FDR ≥ 0.05")
+    assert rules == (1 if significant == "all" else 2)  # the bars, and the cells when pale
     plt.close(fig)
 
 
@@ -348,7 +350,8 @@ def test_every_colour_bar_title_is_centred_on_its_bar() -> None:
     rows = ColorRows(pd.DataFrame(rng.normal(size=(60, 2)), index=df.index), label=long_title)
     wrapped = _quiet(lambda: plot_clustered_heatmap(df, linkage=z, bottom=[rows]))
     titles = [t.get_text() for t in wrapped.texts if t.get_fontweight() == "bold"]
-    assert long_title not in titles and any("\n" in t for t in titles)  # balanced lines
+    lines = [t for t in titles if t in long_title]
+    assert long_title not in titles and len(lines) >= 2  # balanced lines
     r = pd.DataFrame(rng.uniform(-0.6, 0.6, (4, 3)), index=[f"M{i}" for i in range(4)])
     trait = _quiet(lambda: plot_module_trait_heatmap({"r": r, "p": r.abs(), "p_fdr": r.abs()}))
     result = _volcano_result(n_tiers=1)
@@ -407,6 +410,219 @@ def test_two_row_tracks_keep_their_scales_together_with_one_pale_entry() -> None
     assert panel.y1 < second.y0 or panel.x0 > second.x1  # the panel scale after them
     assert [t.get_text() for t in fig.texts].count(rule) == 2  # one for bars, one for cells
     plt.close(fig)
+
+
+def _heatmap_case(
+    n: int = 150,
+    n_modules: int = 6,
+    n_vars: int = 6,
+    n_groups: int = 2,
+    n_bars: int = 1,
+    rows: tuple[int, ...] = (2, 1),
+    long: bool = False,
+    page: object = "full",
+    unassigned: float = 0.1,
+    edges: object = True,
+):
+    """A heatmap with a family strip, bar tracks, colour rows and a panel (synthetic data)."""
+    from tests.test_heatmap_layout import _network
+
+    rng = np.random.default_rng(n + n_vars + len(rows))
+    sim, z, labels = _network(rng, n, n_modules, unassigned, False)
+    names = list(sim.index)
+    right = None
+    if n_vars:
+        variables = [
+            f"{'A long name of variable' if long else 'Variable'} {k + 1}" for k in range(n_vars)
+        ]
+        corr = pd.DataFrame(rng.uniform(-0.6, 0.6, (n, n_vars)), index=names, columns=variables)
+        head = "A long title of a group of variables" if long else "Group"
+        cuts = np.array_split(np.arange(n_vars), n_groups)
+        groups = {f"{head} {k + 1}": [variables[i] for i in cut] for k, cut in enumerate(cuts)}
+        right = CorrPanel(corr, groups=groups, label="Aligned Spearman r")
+    p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
+    rule = "FDR ≥ 0.05"
+    tracks: list = [
+        Bar(p * (k + 1), title=f"−log10 p {k + 1}", significant=p > 1.3, fade_label=rule)
+        for k in range(n_bars)
+    ]
+    for k, count in enumerate(rows):
+        row_names = [
+            f"{'Comparison of the groups' if long else 'Row'} {k + 1}.{j + 1}"
+            for j in range(count)
+        ]
+        frame = pd.DataFrame(rng.normal(0, 0.3, (n, count)), index=names, columns=row_names)
+        unit = "Aligned effect (SD per 1 unit of the variable)" if long else "Effect (SD)"
+        tracks.append(
+            ColorRows(
+                frame, significant=frame.abs() > 0.3, label=f"{unit} {k + 1}", fade_label=rule
+            )
+        )
+    family = pd.Series(rng.choice(["Intensity", "Morphology", "Texture"], n), index=names)
+    return (
+        plot_clustered_heatmap(
+            sim.abs(),
+            linkage=z,
+            cluster_labels=labels if n_modules else None,
+            top=[Strip(family, title="Family group")],
+            bottom=tracks,
+            right=right,
+            colorbar_label="|Spearman r| at baseline",
+            title="A long title of the heatmap of all the features" if long else None,
+            page=page,
+            show_module_edges=edges,
+        ),
+        labels,
+        z,
+    )
+
+
+def _legend_extents(fig) -> list[tuple[float, float, list[str]]]:
+    """The drawn blocks of the heatmap legend band: (x0, x1) in mm and their titles, in order.
+
+    Every drawn part of the band (texts, colour bars, swatches) joins the block
+    that it overlaps; parts less than 3 mm apart (the columns of a swatch block)
+    form one block.
+    """
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    heat = fig.axes[0].get_window_extent(renderer)
+    titles = [
+        t for t in fig.texts
+        if t.get_fontweight() == "bold" and t.get_fontsize() == 7
+        and t.get_window_extent(renderer).y1 < heat.y0
+    ]  # fmt: skip
+    top = max(t.get_window_extent(renderer).y1 for t in titles) + 1
+    parts = [(t.get_window_extent(renderer), t) for t in fig.texts if t.get_text().strip()]
+    parts += [(ax.get_tightbbox(renderer), None) for ax in fig.axes]
+    parts += [(patch.get_window_extent(renderer), None) for patch in fig.patches]
+    inside = sorted(
+        ((box.x0, box.x1, text) for box, text in parts if box.y1 <= top and box.width > 0),
+        key=lambda part: part[0],
+    )
+    blocks: list[tuple[float, float, list[str]]] = []
+    for x0, x1, text in inside:
+        name = [text.get_text()] if text is not None and text in titles else []
+        if blocks and _mm(fig, x0 - blocks[-1][1]) < 3.0:
+            blocks[-1] = (blocks[-1][0], max(blocks[-1][1], x1), blocks[-1][2] + name)
+        else:
+            blocks.append((x0, x1, name))
+    return [(_mm(fig, a), _mm(fig, b), names) for a, b, names in blocks]
+
+
+def _legend_bodies(fig) -> tuple[set[float], float]:
+    """The top (mm, rounded) of each colour bar of the legend band, and of its highest swatch.
+
+    In one legend row, every bar and the first swatch row of every block start at
+    one height.
+    """
+    renderer = fig.canvas.get_renderer()
+    bars = {round(_mm(fig, ax.get_window_extent(renderer).y1), 1) for ax in _legend_bars(fig)}
+    heat = fig.axes[0].get_window_extent(renderer)
+    swatches = [
+        _mm(fig, patch.get_window_extent(renderer).y1)
+        for patch in fig.patches
+        if patch.get_window_extent(renderer).y1 < heat.y0
+    ]
+    return bars, round(max(swatches), 1) if swatches else min(bars, default=0.0)
+
+
+@pytest.mark.parametrize(
+    ("n", "n_modules", "n_vars", "n_groups", "n_bars", "rows", "long", "page"),
+    [
+        (30, 1, 0, 1, 0, (), False, "full"),
+        (30, 6, 6, 2, 1, (1,), False, "one-and-half"),
+        (150, 6, 13, 3, 1, (2, 1), False, "full"),
+        (300, 30, 40, 6, 3, (8, 3, 1), False, "full"),
+        (540, 6, 13, 3, 1, (2, 1), True, "full"),
+        (2000, 6, 0, 1, 1, (3,), False, "a4-text"),
+        (300, 0, 6, 1, 2, (), False, "a5-landscape"),
+        (150, 6, 13, 3, 0, (8,), True, "one-and-half"),
+        (150, 6, 40, 6, 0, (8,), True, "a4-text"),
+        (300, 6, 13, 3, 3, (1, 1, 1), False, "a4-text"),
+        (1000, 30, 6, 2, 1, (2,), True, "a5-landscape"),
+    ],
+)
+def test_heatmap_legend_band_takes_one_row_with_even_gaps(
+    n, n_modules, n_vars, n_groups, n_bars, rows, long, page
+) -> None:
+    from eigenradiomics._heatmap_layout import BLOCK_GAP, page_size
+
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        fig, _, _ = _heatmap_case(n, n_modules, n_vars, n_groups, n_bars, rows, long, page)
+    width, limit, _ = page_size(page)
+    _clean(fig, (width, limit))
+    assert _heatmap_gap(fig) == pytest.approx(GAP, abs=0.12)
+    two_rows = any("legend band needs" in str(w.message) for w in seen)
+    if not two_rows:  # one row: the same gap between neighbours, 4 mm in a group of scales
+        bars, swatch = _legend_bodies(fig)
+        assert len(bars) <= 1 and (not bars or bars == {swatch}), (bars, swatch)
+        blocks = _legend_extents(fig)
+        scales = [any("ffect" in t for t in names) for *_, names in blocks]
+        gaps = [b[0] - a[1] for a, b in zip(blocks, blocks[1:], strict=False)]
+        grouped = [bool(x) and bool(y) for x, y in zip(scales, scales[1:], strict=False)]
+        shared = [gap for gap, inner in zip(gaps, grouped, strict=True) if not inner]
+        assert all(
+            gap == pytest.approx(BLOCK_GAP, abs=0.6)
+            for gap, inner in zip(gaps, grouped, strict=True)
+            if inner
+        )
+        if shared:
+            assert max(shared) - min(shared) <= 0.8, gaps
+    plt.close(fig)
+
+
+def test_module_edges_stand_out_from_their_neighbouring_pixels() -> None:
+    from scipy.cluster.hierarchy import leaves_list
+
+    from eigenradiomics.plotting import _runs
+
+    fig, labels, z = _heatmap_case(300, 6, 6, 2, 1, (2, 1), unassigned=0.0, edges="parts")
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    image = np.asarray(fig.canvas.buffer_rgba())[..., :3] / 255.0
+    lightness = image @ np.array([0.2126, 0.7152, 0.0722])
+    heat = fig.axes[0].get_window_extent(renderer)
+    order = [labels.index[i] for i in leaves_list(z)]
+    stops = [stop for _, _, stop in _runs(list(labels.reindex(order)))[:-1]]
+    height = image.shape[0]
+    parts = [
+        ax.get_window_extent(renderer)
+        for ax in fig.axes[1:]
+        if abs(ax.get_window_extent(renderer).x0 - heat.x0) < 1
+        and abs(ax.get_window_extent(renderer).width - heat.width) < 1
+    ]
+    assert len(parts) == 4  # the family strip, the bar track and two tracks of colour rows
+    for box in parts:
+        rows = np.arange(int(height - box.y1) + 3, int(height - box.y0) - 3)
+        for stop in stops:
+            c = int(round(heat.x0 + stop / 300 * heat.width))
+            line = lightness[np.ix_(rows, [c - 2, c, c + 2])]
+            around = lightness[np.ix_(rows, [c - 8, c + 8])]
+            contrast = np.abs(line[:, :, None] - around[:, None, :]).max(axis=(1, 2))
+            assert np.mean(contrast >= 0.3) >= 0.95  # on white, bars, pale and dark cells
+    plt.close(fig)
+
+
+def test_through_edges_run_from_the_top_strip_to_the_last_track() -> None:
+    fig, labels, _ = _heatmap_case(300, 6, 6, 2, 1, (2, 1), unassigned=0.0, edges="through")
+    renderer = fig.canvas.get_renderer()
+    lines = [line for line in fig.artists if line.get_linewidth() == pytest.approx(0.8)]
+    assert len(lines) == 5  # one for each edge of six modules
+    heat = fig.axes[0].get_window_extent(renderer)
+    parts = [ax for ax in fig.axes[1:] if abs(ax.get_window_extent(renderer).x0 - heat.x0) < 1]
+    top = max(ax.get_window_extent(renderer).y1 for ax in parts) / fig.bbox.height
+    bottom = min(ax.get_window_extent(renderer).y0 for ax in parts) / fig.bbox.height
+    for line in lines:
+        assert max(line.get_ydata()) == pytest.approx(top, abs=1e-3)
+        assert min(line.get_ydata()) == pytest.approx(bottom, abs=1e-3)
+    _clean(fig)
+    plt.close(fig)
+    with pytest.raises(ValueError, match="show_module_edges must be"):
+        _heatmap_case(30, 3, 0, 1, 0, (), edges="always")
 
 
 @pytest.mark.parametrize(

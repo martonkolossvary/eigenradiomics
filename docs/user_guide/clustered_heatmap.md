@@ -249,9 +249,20 @@ fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels, right=panel)
 Every part has a fixed place in millimetres, and all text is 7 pt (the title 8 pt)
 on every page. The heatmap is square; the tree takes 14% of its side, a bottom
 track 11% (10 to 16 mm) and a colour row 2.5 mm. All row titles end on one
-vertical line. Feature names
-(up to 40 features, when the rows are at least 7 pt high) stand right of the
-heatmap and under the last track.
+vertical line. Feature names (up to 40 features, when the rows are at least 7 pt
+high) stand right of the heatmap and under the last track.
+
+Two gaps hold the parts apart:
+
+- 0.8 mm between the heatmap and the parts that annotate its rows or columns:
+  the tree, the module strip and the top strips.
+- 2 mm between two plots: the heatmap and the panel, the heatmap and the first
+  bottom track, two bottom tracks (bars or colour rows), and under the title.
+
+Three gaps differ on purpose: an empty panel column (one cell) parts two panel
+groups, so that the panel keeps one grid; the feature names stand 1 mm from the
+heatmap, as tick labels; and the legend band stands 3 mm (0.12 inch) under the
+lowest text of the plots, as in every figure of the package.
 
 `page=` sets the page:
 
@@ -272,12 +283,17 @@ print. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
 All legends sit in one band at the bottom, from the left edge of the tree (or of
 the row titles, when they reach further) to the right edge of the plots: the
 heatmap scale, the heatmap halves, the modules, each top strip, the pale bars,
-the scale of each set of colour rows and the panel scale. The blocks of a row
-spread over the full width and wrap to a new row on a narrow page; the scales of
-the colour rows stay together, and a lone panel scale stands under the panel.
-Each colour bar title stands centred over its bar: a longer title widens its
-block, and a title wider than 1.5 bars wraps into lines of about equal length.
-The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
+the scale of each set of colour rows and the panel scale. The band takes one
+row: when the blocks do not fit, the colour bars get shorter (from 32 mm down to
+18 mm, with fewer ticks on a short bar), and then the swatch blocks take fewer
+columns. Only when one row cannot hold them at the smallest size, a second row
+follows, and a warning says so. The blocks share the free room of the row
+evenly; the scales of the colour rows stay together, 4 mm apart.
+
+Each colour bar title stands centred over its bar. A title wider than its bar
+takes two lines: a unit in brackets takes the second line, and a term between
+bars, such as `|Spearman r|`, stays whole. All the titles of a row end on one
+line, so that the bars and the swatches start at one height. The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
 in R order) with the unassigned label last, and more than 12 entries end with
 "+ k more".
 
@@ -318,9 +334,15 @@ fig = plot_clustered_heatmap(sim, linkage=artifacts.linkage, cluster_labels=labe
 
 ## Module edges and names
 
-`show_module_edges=True` draws thin lines at the module edges across the heatmap,
-the strips, the tracks and the panel (up to 12 modules), so that a reader can
-follow a module from one part to the next. On dark cells the lines are white.
+`show_module_edges=True` draws lines at the module edges across the heatmap, the
+strips, the tracks and the panel (up to 12 modules), so that a reader can follow
+a module from one part to the next. The heatmap and the panel keep thin white
+lines on their dark cells. The top strips and the bottom tracks get strong lines:
+0.8 pt, near black, with a thin white halo, so that they show on white, on pale
+and dark bars, and on dark and light cells. `show_module_edges="through"` draws
+each edge as one unbroken strong line instead, from the top strip, through the
+heatmap and the gaps, down to the last bottom track; the panel and the module
+strip keep their own lines.
 `show_module_names=True` writes each module name at the centre of its longest run
 on the module strip, when the name fits there.
 
@@ -339,7 +361,7 @@ on the module strip, when the name fits there.
 | `cmap`, `vmin`, `vmax`, `below_cutoff_color` | the heatmap scale (by default from the sign of the matrix) |
 | `page` | the page size (default `"full"`, 180 mm wide) |
 | `show_dendrogram`, `show_cluster_strip`, `show_legend` | draw the tree, the module strip and the legend band |
-| `show_module_edges`, `show_module_names` | module edge lines and names on the strip |
+| `show_module_edges`, `show_module_names` | module edge lines (`True` or `"parts"`, or `"through"`) and names on the strip |
 | `labels` | `"auto"`, a list of names, or `None` |
 
 See the [API reference](../api/plotting.md) for the full signature.

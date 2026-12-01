@@ -343,3 +343,22 @@ def test_extreme_pages_and_inputs_warn_or_raise() -> None:
             top=[Strip(labels.rename("A")), Strip(labels.rename("B"))],
         )  # fmt: skip
     plt.close(fig)
+
+
+def test_a_short_colour_bar_keeps_its_ticks_and_its_title_apart() -> None:
+    from matplotlib import colormaps
+
+    from eigenradiomics import _heatmap_layout as hl
+
+    cmap = colormaps["viridis"]
+    full = hl.colorbar_block("Title", cmap, 0.0, 1.0)
+    short = hl.colorbar_block("Title", cmap, 0.0, 1.0, length=hl.CBAR_MIN)
+    assert len(full.ticks) == 5 and 2 <= len(short.ticks) < 5  # fewer ticks on a short bar
+    one = hl.colorbar_block("Title", cmap, 0.5, 0.5)  # a scale of one value: no division by 0
+    assert one.ticks and {round(t, 6) for t in one.ticks} == {0.5}
+    title = "Aligned effect (SD per 1 unit A)"
+    wrapped = hl.colorbar_block(title, cmap, -1.0, 1.0, length=hl.CBAR_MIN)
+    assert wrapped.lines == ["Aligned effect", "(SD per 1 unit A)"]  # the unit on its own line
+    both = hl.colorbar_block("|Spearman r| between features", cmap, 0.0, 1.0, length=hl.CBAR_MIN)
+    assert both.lines == ["|Spearman r|", "between features"]  # two lines, the term kept whole
+    assert hl.balanced_wrap("|Spearman r| between features", 20, bold=True)[0] == "|Spearman r|"

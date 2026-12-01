@@ -696,7 +696,7 @@ def test_module_edges_cross_every_panel_and_names_sit_on_the_strip():
     )  # fmt: skip
 
     def levels(ax, horizontal):
-        lines = [line for line in ax.get_lines() if line.get_linewidth() == 0.4]
+        lines = [line for line in ax.get_lines() if line.get_linewidth() in (0.4, 0.8)]
         data = [line.get_ydata() if horizontal else line.get_xdata() for line in lines]
         return sorted(float(d[0]) for d in data if d[0] == d[-1])
 

@@ -6,6 +6,7 @@ import re
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -17,6 +18,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.colors import Colormap, Normalize, to_hex, to_rgba, to_rgba_array
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import ScaledTranslation
@@ -389,6 +391,18 @@ def _runs(labels: Sequence[Any]) -> list[tuple[Any, int, int]]:
     return runs
 
 
+_EDGE = "#1A1A1A"  # a strong module edge: 0.8 pt, with a white halo for dark cells and bars
+_EDGE_WIDTH = 0.8
+_HALO_WIDTH = 1.6
+
+
+def _halo() -> list[Any]:
+    """The white halo of a strong edge line: it shows the line on dark cells."""
+    from matplotlib import patheffects
+
+    return [patheffects.withStroke(linewidth=_HALO_WIDTH, foreground="white")]
+
+
 def _draw_edges(
     axes: Sequence[Axes],
     positions: Sequence[float],
@@ -396,14 +410,19 @@ def _draw_edges(
     rows: bool,
     cols: bool,
     color: str = "0.15",
+    width: float = 0.4,
+    halo: bool = False,
 ) -> None:
-    """Draw thin lines at the module edges (between rows and/or between columns)."""
+    """Draw lines at the module edges (between rows and/or between columns)."""
+    style: dict[str, Any] = {"color": color, "linewidth": width, "zorder": 3}
+    if halo:
+        style["path_effects"] = _halo()
     for ax in axes:
         for position in positions:
             if cols:
-                ax.axvline(position, color=color, linewidth=0.4, zorder=3)
+                ax.axvline(position, **style)
             if rows:
-                ax.axhline(position, color=color, linewidth=0.4, zorder=3)
+                ax.axhline(position, **style)
 
 
 def _align_rows(obj: Any, index: pd.Index | None, what: str) -> Any:
@@ -753,7 +772,7 @@ def plot_clustered_heatmap(
     show_dendrogram: bool = True,
     show_cluster_strip: bool = True,
     show_legend: bool = True,
-    show_module_edges: bool = False,
+    show_module_edges: bool | str = False,
     show_module_names: bool = False,
     labels: Any = "auto",
     colorbar_label: str = "Similarity",
@@ -832,9 +851,15 @@ def plot_clustered_heatmap(
         with ``lower``).
     show_dendrogram, show_cluster_strip, show_legend : bool
         Draw the tree, the module strip and the legend band.
-    show_module_edges : bool, default=False
-        Draw thin lines at the module edges across the heatmap, the strips, the
-        tracks and the panel (up to 12 modules). On dark cells they are white.
+    show_module_edges : bool, "parts" or "through", default=False
+        Draw lines at the module edges (up to 12 modules). ``"parts"`` (or
+        True) draws them in each part: thin white lines on the dark heatmap
+        and the panel, and strong lines (0.8 pt, near black, with a thin white
+        halo) on the top strips and the bottom tracks, so that they show on
+        white, on pale and dark bars, and on dark and light cells. ``"through"``
+        draws each edge as one unbroken strong line from the top strip,
+        through the heatmap and the gaps, down to the last bottom track; the
+        panel and the module strip keep their own lines.
     show_module_names : bool, default=False
         Write each module name at the centre of its longest run on the module
         strip, when it fits there (not for ``unassigned_label``).
@@ -869,6 +894,12 @@ def plot_clustered_heatmap(
     from eigenradiomics._plotting import apply_fonts
 
     apply_fonts()  # the font family of every figure, before any text is measured
+    if show_module_edges not in (False, True, "parts", "through"):
+        raise ValueError(
+            "show_module_edges must be True, False, 'parts' or 'through', "
+            f"got {show_module_edges!r}."
+        )
+    edge_style = "parts" if show_module_edges is True else show_module_edges
     # 1. Resolve the inputs (a ReductionArtifacts fills any unset argument).
     if isinstance(similarity, ReductionArtifacts):
         artifacts = similarity
@@ -1342,9 +1373,29 @@ def plot_clustered_heatmap(
     if show_module_edges and ordered_labels is not None and n_modules <= hl.EDGE_LIMIT:
         edge_runs = _runs(list(ordered_labels))
         edge_lines = [stop - 0.5 for _, _, stop in edge_runs[:-1]]
-        _draw_edges([ax_heat], edge_lines, rows=True, cols=True, color=line_on(cmap_obj, 0.3))
-        _draw_edges(top_axes + bar_axes, edge_lines, rows=False, cols=True)
-        _draw_edges(row_axes, edge_lines, rows=False, cols=True, color="0.5")  # dark and pale
+        strong = partial(_draw_edges, color=_EDGE, width=_EDGE_WIDTH)
+        if edge_style == "through":  # one line for each edge, from the top strip down
+            strong([ax_heat], edge_lines, rows=True, cols=False, halo=True)
+            parts = [boxes[key] for key in boxes if key.startswith(("top", "heat", "track"))]
+            y_top = min(box[1] for box in parts)
+            y_bottom = max(box[1] + box[3] for box in parts)
+            x_heat = boxes["heat"][0]
+            for edge in edge_lines:
+                x_line = (x_heat + (edge + 0.5) * row_mm) / W
+                fig.add_artist(
+                    Line2D(
+                        [x_line, x_line],
+                        [1 - y_top / H, 1 - y_bottom / H],
+                        transform=fig.transFigure,
+                        color=_EDGE,
+                        linewidth=_EDGE_WIDTH,
+                        path_effects=_halo(),
+                        zorder=5,
+                    )
+                )
+        else:
+            _draw_edges([ax_heat], edge_lines, rows=True, cols=True, color=line_on(cmap_obj, 0.3))
+            strong(top_axes + bar_axes + row_axes, edge_lines, rows=False, cols=True, halo=True)
         if ax_strip is not None:
             _draw_edges([ax_strip], edge_lines, rows=True, cols=False)
         if ax_corr is not None and panel_cmap is not None:
@@ -1352,9 +1403,9 @@ def plot_clustered_heatmap(
                 [ax_corr], edge_lines, rows=True, cols=False, color=line_on(panel_cmap, 0.5)
             )
 
-    # 11. The legend band.
-    for index, block in enumerate(blocks):
-        _draw_block(fig, block, boxes[f"legend{index}"], W, H, cmap_obj)
+    # 11. The legend band, with the blocks at the size that the layout chose.
+    for index, block in enumerate(grid.blocks):
+        _draw_block(fig, block, boxes[f"legend{index}"], W, H, cmap_obj, grid.heads[index])
 
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
@@ -1371,24 +1422,31 @@ def _draw_block(
     W: float,
     H: float,
     heat_cmap: Colormap,
+    head: int = 1,
 ) -> None:
-    """Draw one legend block: a bold title, then a colour bar or swatches."""
+    """Draw one legend block: a bold title, then a colour bar or swatches.
+
+    The titles of one legend row end on one line, *head* lines under the top of
+    the row, so that the bars and the swatches of the row start at one height.
+    """
     from matplotlib.patches import Polygon, Rectangle
 
     x, y, _, _ = box
     lines = block.lines or [block.title]
+    head = max(head, len(lines))
     centred = block.kind == "colorbar"  # a colour bar title stands centred over its bar
-    fig.text(
-        (x + block.bar_x + hl.CBAR_LENGTH / 2 if centred else x) / W,
-        1 - y / H,
-        "\n".join(lines),
-        ha="center" if centred else "left",
-        va="top",
-        fontsize=hl.FONT,
-        weight="bold",
-        multialignment="center" if centred else "left",
-    )
-    body = y + len(lines) * hl.line_height() + 0.6
+    for k, line in enumerate(lines):  # each line on the grid of the row: one baseline
+        baseline = y + (head - len(lines) + k) * hl.line_height() + hl.ascent(bold=True)
+        fig.text(
+            (x + block.bar_x + block.length / 2 if centred else x) / W,
+            1 - baseline / H,
+            line,
+            ha="center" if centred else "left",
+            va="baseline",
+            fontsize=hl.FONT,
+            weight="bold",
+        )
+    body = y + head * hl.line_height() + 0.6
     q = hl.SWATCH
 
     def square(sx: float, sy: float, color: Any) -> None:
@@ -1413,7 +1471,7 @@ def _draw_block(
             (
                 bar_x / W,
                 1 - (body + hl.CBAR_THICKNESS) / H,
-                hl.CBAR_LENGTH / W,
+                block.length / W,
                 hl.CBAR_THICKNESS / H,
             )
         )
@@ -1451,7 +1509,7 @@ def _draw_block(
         return
     for k, (name, color) in enumerate(block.items):
         column, row = divmod(k, block.rows)
-        sx, sy = x + column * block.col_w, body + row * hl.ROW_PITCH
+        sx, sy = x + block.col_x[column], body + row * hl.ROW_PITCH
         if color in (_UPPER, _LOWER):
             corners = (
                 [(sx, sy), (sx + q, sy), (sx + q, sy + q)]

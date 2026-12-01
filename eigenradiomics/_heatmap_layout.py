@@ -12,11 +12,17 @@ Rules:
   the same band.
 - All row titles (top strips and bottom tracks) end on one vertical line.
 - All legends sit in one band at the bottom, from the left edge of the tree (or
-  of the row titles, when they reach further) to the right edge of the plots.
-  The blocks of a row spread over the full width, and they wrap to a new row
-  when the width is too small. The scales of the colour rows stay together.
-- A colour bar title stands centred over its bar; a title wider than the bar
-  widens its block, and a very long one wraps.
+  of the row titles, when they reach further) to the right edge of the plots,
+  in one row: the colour bars get shorter (32 mm down to 18 mm, with fewer
+  ticks) and the swatch blocks take fewer columns until the row fits. Only
+  then a second row follows, with a warning. The blocks share the free room
+  of the row evenly; the scales of the colour rows stay together, 4 mm apart.
+- A colour bar title stands centred over its bar. A title wider than the bar
+  takes two lines (a unit in brackets on the second); a longer line widens
+  its block.
+- Two gaps: 0.8 mm between the heatmap and the parts that annotate its rows or
+  columns (tree, module strip, top strips), and 2 mm between two plots (the
+  panel, the bottom tracks) and under the title.
 - The page width is fixed. Above the height limit of the page, the heatmap
   shrinks and the parts are centred across the width. A fixed page also
   centres them down the height. The text stays 7 pt on every page.
@@ -25,9 +31,11 @@ Rules:
 from __future__ import annotations
 
 import math
+import re
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property, lru_cache
 from typing import Any
 
 import numpy as np
@@ -46,26 +54,28 @@ FONT = 7.0  # every text except the title (pt)
 TITLE_FONT = 8.0
 STRIP = 2.5  # module strip width = top strip height
 GAP = 0.8  # tree to strip, strip to heatmap, strip to strip
+PLOT_GAP = 2.0  # between two plots: heatmap and panel, heatmap and tracks, two tracks
 TREE = 0.14  # tree width, share of the heatmap side
-PANEL_GAP = 2.5  # heatmap (or feature names) to the panel
+PANEL_GAP = PLOT_GAP  # heatmap (or feature names) to the panel
 PANEL_CELL = 3.0  # one panel column
 PANEL_CELL_MIN = 2.4
 PANEL_SHARE = 0.35  # the panel may take this share of the page width
 TRACK = 0.11  # bottom track height, share of the heatmap side
 TRACK_MIN = 10.0
 TRACK_MAX = 16.0
-TRACK_GAP = 1.5
+TRACK_GAP = PLOT_GAP
 COLOR_ROW = 2.5  # one colour row of a bottom track
 LEGEND_GAP = 0.12 * 25.4  # from the lowest text of the plots to the legend band (3 mm)
 TICK_OVER = 0.58 * 7.0 * 25.4 / 72  # the half of a 7 pt tick label under its tick
 SWATCH = 2.2
 ROW_PITCH = 3.0  # one legend row
 CBAR_LENGTH = 32.0
+CBAR_MIN = 18.0  # the shortest colour bar, for a legend band in one row
+CBAR_STEP = 2.0
 CBAR_THICKNESS = 2.2
-CBAR_TITLE = 1.5 * CBAR_LENGTH  # a longer colour bar title wraps
 BLOCK_GAP = 4.0
 COLUMN_GAP = 2.0  # between the columns of a swatch block
-ROW_GAP = 3.0  # between legend rows
+ROW_GAP = LEGEND_GAP  # between legend rows
 LEGEND_ROWS = 4  # rows of a swatch block before a new column starts
 LEGEND_ITEMS = 12  # more entries: "+ k more"
 EDGE_LIMIT = 12  # module edges only up to this many modules
@@ -81,25 +91,59 @@ def line_height(points: float = FONT) -> float:
     return points * 1.25 * MM_PER_PT
 
 
+def _font() -> tuple[Any, ...]:
+    """The active font settings (they key the caches of the text measures)."""
+    from matplotlib import rcParams
+
+    return (tuple(rcParams["font.family"]), tuple(rcParams["font.sans-serif"]))
+
+
 def text_width(labels: Sequence[Any], points: float = FONT, bold: bool = False) -> float:
     """Return the width in mm of the widest line of *labels*."""
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.textpath import TextToPath
-
     lines = [line for label in labels for line in str(label).split("\n") if line]
     if not lines:
         return 0.0
-    measure = TextToPath()
-    font = FontProperties(size=points, weight="bold" if bold else "normal")
-    widths = [measure.get_text_width_height_descent(line, font, ismath=False)[0] for line in lines]
-    return max(widths) * MM_PER_PT
+    return max(_line_width(line, points, bold, _font()) for line in lines)
+
+
+def ascent(points: float = FONT, bold: bool = False) -> float:
+    """Return the height in mm of the tallest common glyphs above their baseline.
+
+    A line of text on the grid of the layout has its baseline this far under the
+    top of the line, so that a bar or a bracket ends at the top.
+    """
+    return _lp_ascent(points, bold, _font())
+
+
+@lru_cache(maxsize=64)
+def _lp_ascent(points: float, bold: bool, font: tuple[Any, ...]) -> float:
+    """The height in mm of the tallest common glyphs above their baseline in the active font."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    properties = FontProperties(size=points, weight="bold" if bold else "normal")
+    sample = "lp|()"  # the tallest common glyphs: a bar and the brackets
+    measure = TextToPath().get_text_width_height_descent
+    _, height, descent = measure(sample, properties, ismath=False)
+    return float(height - descent) * MM_PER_PT
+
+
+@lru_cache(maxsize=8192)
+def _line_width(line: str, points: float, bold: bool, font: tuple[Any, ...]) -> float:
+    """The width in mm of one line in the active font (*font* keys the cache)."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    properties = FontProperties(size=points, weight="bold" if bold else "normal")
+    width = TextToPath().get_text_width_height_descent(line, properties, ismath=False)[0]
+    return float(width) * MM_PER_PT
 
 
 def balanced_wrap(text: str, room: float, points: float = FONT, bold: bool = False) -> list[str]:
     """Wrap *text* into lines of at most *room* mm and of about equal length."""
     lines = wrap(text, room, points, bold)
     if len(lines) > 1:  # the narrowest width with the same number of lines
-        low = text_width(str(text).split(), points, bold)
+        low = text_width(_words(str(text)), points, bold)
         for _ in range(12):
             middle = (low + room) / 2
             fits = len(wrap(text, middle, points, bold)) <= len(lines)
@@ -108,12 +152,17 @@ def balanced_wrap(text: str, room: float, points: float = FONT, bold: bool = Fal
     return lines
 
 
+def _words(text: str) -> list[str]:
+    """The words of *text*; a term between two bars, such as "|Spearman r|", is one word."""
+    return re.findall(r"\|[^|\n]*\||\S+", text)
+
+
 def wrap(text: str, width: float, points: float = FONT, bold: bool = False) -> list[str]:
     """Wrap *text* at spaces into lines of at most *width* mm (a long word keeps its line)."""
     lines: list[str] = []
     for part in str(text).split("\n"):
         current = ""
-        for word in part.split():
+        for word in _words(part):
             trial = f"{current} {word}".strip()
             if current and text_width([trial], points, bold) > width:
                 lines.append(current)
@@ -182,11 +231,61 @@ class Block:
     fade: str | None = None  # a colour bar: add a swatch of the pale scale with this label
     fade_white: float = 0.0  # the share of white in the pale scale
     anchor: str | None = None  # "panel": a lone block in its row stands under the panel
+    open_ends: tuple[bool, bool] = (False, False)
+    length: float = CBAR_LENGTH  # a colour bar: the length of the bar
+    per_column: int = LEGEND_ROWS  # swatches: the rows of one column
+    max_width: float = math.inf  # swatches: the widest block
     rows: int = 1
-    col_w: float = 0.0  # swatches: one column with its gap
+    col_x: list[float] = field(default_factory=list)  # swatches: the left edge of each column
     bar_x: float = 0.0  # colour bar: the left end of the bar, from the block edge
     w: float = 0.0
     h: float = 0.0
+
+    @property
+    def title_lines(self) -> int:
+        return len(self.lines) if self.lines else 1
+
+    def resized(self, length: float, per_column: int) -> Block:
+        """Return this block with a colour bar of *length* mm, or *per_column* swatch rows."""
+        if self.kind == "colorbar":
+            return colorbar_block(
+                self.title,
+                self.cmap,
+                self.vmin,
+                self.vmax,
+                no_value=self.no_value,
+                anchor=self.anchor,
+                fade=self.fade,
+                fade_white=self.fade_white,
+                open_ends=self.open_ends,
+                group=self.group,
+                length=length,
+            )
+        return swatch_block(self.title, self.items, self.max_width, per_column=per_column)
+
+
+def _bar_ticks(
+    vmin: float, vmax: float, length: float, open_ends: tuple[bool, bool]
+) -> tuple[list[float], list[str]]:
+    """Return up to five ticks of a colour bar: as many as fit it without touching."""
+    for nbins in (4, 3, 2, 1):
+        ticks = [
+            float(t)
+            for t in MaxNLocator(nbins=nbins).tick_values(vmin, vmax)
+            if vmin - 1e-9 <= t <= vmax + 1e-9
+        ]
+        labels = format_ticks(ticks, fixed=False)
+        if ticks and open_ends[0] and abs(ticks[0] - vmin) < 1e-9:
+            labels[0] = "≤" + labels[0]
+        if ticks and open_ends[1] and abs(ticks[-1] - vmax) < 1e-9:
+            labels[-1] = "≥" + labels[-1]
+        if len(ticks) < 2 or vmax <= vmin:
+            break
+        pitch = length * (ticks[1] - ticks[0]) / (vmax - vmin)
+        widths = [text_width([label]) for label in labels]
+        if all(pitch >= (a + b) / 2 + 1.0 for a, b in zip(widths, widths[1:], strict=False)):
+            break
+    return ticks, labels
 
 
 def colorbar_block(
@@ -201,32 +300,30 @@ def colorbar_block(
     fade_white: float = 0.0,
     open_ends: tuple[bool, bool] = (False, False),
     group: str | None = None,
+    length: float = CBAR_LENGTH,
 ) -> Block:
-    """Return a colour bar block with five ticks; the tick text may reach past the bar ends.
+    """Return a colour bar block of *length* mm, with up to five ticks.
 
-    The title stands centred over the bar: a title wider than the bar widens the
-    block, and a title wider than 1.5 bars wraps into lines of about equal
-    length. *fade* adds a swatch of the scale mixed with a share *fade_white* of
-    white, with this label. An open end (values past it get the end colour)
-    writes "≤" or "≥" before its end tick.
+    The tick text may reach past the bar ends; a short bar gets fewer ticks, so
+    that they never touch. The title stands centred over the bar: a title wider
+    than the bar and its end ticks takes two lines (see :func:`_title_lines`),
+    and a longer line widens the block. *fade* adds a swatch of the scale mixed with a
+    share *fade_white* of white, with this label. An open end (values past it
+    get the end colour) writes "≤" or "≥" before its end tick.
     """
-    ticks = [
-        float(t)
-        for t in MaxNLocator(nbins=4).tick_values(vmin, vmax)
-        if vmin - 1e-9 <= t <= vmax + 1e-9
-    ]
-    labels = format_ticks(ticks, fixed=False)
-    if ticks and open_ends[0] and abs(ticks[0] - vmin) < 1e-9:
-        labels[0] = "≤" + labels[0]
-    if ticks and open_ends[1] and abs(ticks[-1] - vmax) < 1e-9:
-        labels[-1] = "≥" + labels[-1]
-    left = text_width(labels[:1]) / 2
-    right = text_width(labels[-1:]) / 2
-    lines = balanced_wrap(title, CBAR_TITLE, bold=True)
+    ticks, labels = _bar_ticks(vmin, vmax, length, open_ends)
+
+    def overhang(label: str, tick: float, end: float) -> float:  # how far a label passes the end
+        inside = abs(tick - end) / (vmax - vmin) * length if vmax > vmin else 0.0
+        return max(0.0, text_width([label]) / 2 - inside)
+
+    left = overhang(labels[0], ticks[0], vmin) if ticks else 0.0
+    right = overhang(labels[-1], ticks[-1], vmax) if ticks else 0.0
+    lines = _title_lines(title, left + length + right)
     title_w = text_width(lines, bold=True)
-    centre = max(title_w / 2, left + CBAR_LENGTH / 2)  # the bar centre, from the block edge
-    bar_x = centre - CBAR_LENGTH / 2
-    width = max(centre + title_w / 2, bar_x + CBAR_LENGTH + right)
+    centre = max(title_w / 2, left + length / 2)  # the bar centre, from the block edge
+    bar_x = centre - length / 2
+    width = max(centre + title_w / 2, bar_x + length + right)
     height = len(lines) * line_height() + 0.6 + CBAR_THICKNESS + 0.6 + line_height()
     for entry in [fade, "No value" if no_value else None]:  # swatch rows under the bar
         if entry:
@@ -246,19 +343,43 @@ def colorbar_block(
         fade=fade,
         fade_white=fade_white,
         anchor=anchor,
+        open_ends=open_ends,
+        length=length,
         bar_x=bar_x,
         w=width,
         h=height,
     )
 
 
+def _title_lines(title: str, room: float) -> list[str]:
+    """Return the lines of a colour bar title: one line when it fits *room*, else two.
+
+    Of two lines, a unit in brackets takes the second; else the split is the one
+    with the shortest longest line. A line longer than *room* widens the block.
+    """
+    title = str(title)
+    if "\n" in title or text_width([title], bold=True) <= room:
+        return title.split("\n")
+    head, bracket, unit = title.rpartition(" (")
+    if bracket and head:
+        return [head, "(" + unit]
+    words = _words(title)
+    splits = [[" ".join(words[:k]), " ".join(words[k:])] for k in range(1, len(words))]
+    return min(splits, key=lambda pair: text_width(pair, bold=True)) if splits else [title]
+
+
 def swatch_block(
-    title: str, items: list[tuple[str, Any]], max_width: float, keep_last: bool = False
+    title: str,
+    items: list[tuple[str, Any]],
+    max_width: float,
+    keep_last: bool = False,
+    per_column: int = LEGEND_ROWS,
 ) -> Block:
     """Return a block of swatches in balanced columns (6 items: 2 columns of 3).
 
-    More than ``LEGEND_ITEMS`` entries end with "+ k more"; with *keep_last*, the
-    last entry (the unassigned label) stays after it.
+    A column holds up to *per_column* rows. More than ``LEGEND_ITEMS`` entries
+    end with "+ k more"; with *keep_last*, the last entry (the unassigned label)
+    stays after it.
     """
     if len(items) > LEGEND_ITEMS:
         tail = items[-1:] if keep_last else []
@@ -266,13 +387,30 @@ def swatch_block(
         items = [*head, (f"+ {len(items) - len(head) - len(tail)} more", None), *tail]
     label_w = text_width([label for label, _ in items])
     col_w = SWATCH + 1.0 + label_w
-    cols = math.ceil(len(items) / LEGEND_ROWS)
+    cols = math.ceil(len(items) / per_column)
     cols = max(1, min(cols, int((max_width + COLUMN_GAP) // (col_w + COLUMN_GAP))))
     rows = math.ceil(len(items) / cols)
-    width = max(cols * col_w + (cols - 1) * COLUMN_GAP, text_width([title], bold=True))
+    col_x, x = [], 0.0  # each column as wide as its own widest entry
+    for start in range(0, len(items), rows):
+        col_x.append(x)
+        entries = items[start : start + rows]  # "+ k more" has no swatch
+        x += max(
+            text_width([label]) + (SWATCH + 1.0 if color is not None else 0.0)
+            for label, color in entries
+        )
+        x += COLUMN_GAP
+    width = max(x - COLUMN_GAP, text_width([title], bold=True))
     height = line_height() + 0.6 + rows * ROW_PITCH
     return Block(
-        "swatches", title, items=items, rows=rows, col_w=col_w + COLUMN_GAP, w=width, h=height
+        "swatches",
+        title,
+        items=items,
+        rows=rows,
+        col_x=col_x,
+        per_column=per_column,
+        max_width=max_width,
+        w=width,
+        h=height,
     )
 
 
@@ -387,6 +525,18 @@ class Parts:
     def bar_titles(self) -> list[str]:
         return [t for t, rows in zip(self.track_titles, self.rows_of, strict=True) if not rows]
 
+    @cached_property
+    def legend_levels(self) -> list[list[Block]]:
+        """The legend blocks at each size, from the full size down to the smallest.
+
+        The colour bars get shorter first (32 to 18 mm), then the swatch blocks
+        take 5 and then 6 rows in a column (fewer columns).
+        """
+        lengths = np.arange(CBAR_LENGTH, CBAR_MIN - 1e-9, -CBAR_STEP)
+        levels = [[b.resized(float(n), LEGEND_ROWS) for b in self.blocks] for n in lengths]
+        levels += [[b.resized(CBAR_MIN, k) for b in self.blocks] for k in (5, 6)]
+        return levels
+
     @property
     def panel_w(self) -> float:
         return self.panel_cols * self.panel_cell
@@ -413,6 +563,9 @@ class Layout:
     title_right: float  # the row titles end here
     group_y: float  # the centre line of the last line of the group titles
     content_right: float
+    blocks: list[Block] = field(default_factory=list)  # the legend blocks at their size
+    legend_rows: int = 0
+    heads: dict[int, int] = field(default_factory=dict)  # the title lines of each block's row
 
 
 def compute_layout(
@@ -445,7 +598,7 @@ def compute_layout(
     y = m + y_shift
     if parts.title:
         boxes["title"] = (m + x_shift, y, width - 2 * (m + x_shift), line_height(TITLE_FONT))
-        y += line_height(TITLE_FONT) + 1.5
+        y += line_height(TITLE_FONT) + PLOT_GAP
     groups = bool(parts.group_titles)
     n_lines = parts.title_lines if groups else 0
     if parts.strip_titles:
@@ -504,9 +657,48 @@ def compute_layout(
     if titles:
         x0 = min(x0, x_heat - title_col)
     x_max = (x_panel + panel_w + parts.overhang) if parts.panel_cols else x_heat + side + gutter
-    # Consecutive blocks of one group form one unit, BLOCK_GAP apart; a unit wider
-    # than the band falls apart into single blocks.
-    blocks = parts.blocks
+    # One row at the largest size that fits; else the full size in more rows.
+    for blocks in parts.legend_levels:
+        rows = _legend_rows(blocks, x_max - x0)
+        if len(rows) <= 1:
+            break
+    else:
+        blocks = parts.legend_levels[0]
+        rows = _legend_rows(blocks, x_max - x0)
+
+    def unit_width(unit: list[int]) -> float:
+        return sum(blocks[i].w for i in unit) + BLOCK_GAP * (len(unit) - 1)
+
+    heads: dict[int, int] = {}  # the title lines of each legend row: all titles end on one line
+    for row in rows:
+        spread = (x_max - x0 - sum(map(unit_width, row))) / (len(row) - 1) if len(row) > 1 else 0.0
+        x = x0
+        if len(row) == 1 and len(row[0]) == 1 and blocks[row[0][0]].anchor == "panel":
+            x = max(x0, x_max - blocks[row[0][0]].w)  # a lone panel scale under the panel
+        members = [i for unit in row for i in unit]
+        head = max(blocks[i].title_lines for i in members)
+        row_h = 0.0
+        for unit in row:
+            for i in unit:
+                h = blocks[i].h + (head - blocks[i].title_lines) * line
+                boxes[f"legend{i}"] = (x, y, blocks[i].w, h)
+                heads[i] = head
+                x += blocks[i].w + BLOCK_GAP
+                row_h = max(row_h, h)
+            x += max(BLOCK_GAP, spread) - BLOCK_GAP
+        y += row_h + ROW_GAP
+    y += m - (ROW_GAP if rows else 0.0)
+    return Layout(
+        boxes, width, y, side, x_heat - title_pad, group_y, x_max, blocks, len(rows), heads
+    )
+
+
+def _legend_rows(blocks: Sequence[Block], band: float) -> list[list[list[int]]]:
+    """Pack the blocks into rows of units (lists of block indices) of the *band* width.
+
+    Consecutive blocks of one group form one unit, BLOCK_GAP apart; a unit wider
+    than the band falls apart into single blocks.
+    """
     units: list[list[int]] = []
     for index, block in enumerate(blocks):
         if units and block.group is not None and blocks[units[-1][-1]].group == block.group:
@@ -520,35 +712,21 @@ def compute_layout(
     units = [
         part
         for unit in units
-        for part in ([unit] if x0 + unit_width(unit) <= x_max else [[i] for i in unit])
+        for part in ([unit] if unit_width(unit) <= band else [[i] for i in unit])
     ]
     rows: list[list[list[int]]] = []
     current: list[list[int]] = []
     used = 0.0
     for unit in units:
         need = unit_width(unit) if not current else used + BLOCK_GAP + unit_width(unit)
-        if current and x0 + need > x_max:
+        if current and need > band:
             rows.append(current)
             current, need = [], unit_width(unit)
         current.append(unit)
         used = need
     if current:
         rows.append(current)
-    for row in rows:
-        spread = (x_max - x0 - sum(map(unit_width, row))) / (len(row) - 1) if len(row) > 1 else 0.0
-        x = x0
-        if len(row) == 1 and len(row[0]) == 1 and blocks[row[0][0]].anchor == "panel":
-            x = max(x0, x_max - blocks[row[0][0]].w)  # a lone panel scale under the panel
-        row_h = 0.0
-        for unit in row:
-            for i in unit:
-                boxes[f"legend{i}"] = (x, y, blocks[i].w, blocks[i].h)
-                x += blocks[i].w + BLOCK_GAP
-                row_h = max(row_h, blocks[i].h)
-            x += max(BLOCK_GAP, spread) - BLOCK_GAP
-        y += row_h + ROW_GAP
-    y += m - (ROW_GAP if rows else 0.0)
-    return Layout(boxes, width, y, side, x_heat - title_pad, group_y, x_max)
+    return rows
 
 
 def fit_layout(parts: Parts, page: Any) -> Layout:
@@ -592,6 +770,14 @@ def fit_layout(parts: Parts, page: Any) -> Layout:
         offset = (limit - layout.height) / 2
         layout = compute_layout(parts, width, side=side, x_shift=shift, y_shift=offset)
         layout.height = limit
+    if layout.legend_rows > 1:
+        warnings.warn(
+            f"The legend band needs {layout.legend_rows} rows: its blocks do not fit one "
+            f"row, even with colour bars of {CBAR_MIN:g} mm. Use a wider page, or fewer "
+            "legend blocks.",
+            UserWarning,
+            stacklevel=3,
+        )
     if layout.side < 30.0:
         warnings.warn(
             f"The heatmap is only {layout.side:.0f} mm wide on this page. Use a wider page, "

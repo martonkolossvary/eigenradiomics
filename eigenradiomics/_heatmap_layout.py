@@ -7,12 +7,14 @@ Rules:
   The top strips have the thickness of the module strip.
 - Right of the heatmap: the feature names (up to 40 features), then the panel,
   one column per variable and an empty column between groups.
-- Below the heatmap: the bottom tracks (11% of the heatmap side, 10 to 16 mm).
-  The rotated variable names of the panel use the same band.
+- Below the heatmap: the bottom tracks (11% of the heatmap side, 10 to 16 mm),
+  or colour rows of 2.5 mm each. The rotated variable names of the panel use
+  the same band.
 - All row titles (top strips and bottom tracks) end on one vertical line.
-- All legends sit in one band at the bottom, from the left edge of the tree to
-  the right edge of the plots. The blocks of a row spread over the full width,
-  and they wrap to a new row when the width is too small.
+- All legends sit in one band at the bottom, from the left edge of the tree (or
+  of the row titles, when they reach further) to the right edge of the plots.
+  The blocks of a row spread over the full width, and they wrap to a new row
+  when the width is too small.
 - The page width is fixed. Above the height limit of the page, the heatmap
   shrinks and the parts are centred across the width. A fixed page also
   centres them down the height. The text stays 7 pt on every page.
@@ -51,6 +53,7 @@ TRACK = 0.11  # bottom track height, share of the heatmap side
 TRACK_MIN = 10.0
 TRACK_MAX = 16.0
 TRACK_GAP = 1.5
+COLOR_ROW = 2.5  # one colour row of a bottom track
 LEGEND_GAP = 0.12 * 25.4  # from the lowest text of the plots to the legend band (3 mm)
 TICK_OVER = 0.58 * 7.0 * 25.4 / 72  # the half of a 7 pt tick label under its tick
 SWATCH = 2.2
@@ -158,6 +161,8 @@ class Block:
     vmin: float = 0.0
     vmax: float = 1.0
     no_value: bool = False  # a colour bar: add a "No value" swatch
+    fade: str | None = None  # a colour bar: add a swatch of the pale scale with this label
+    fade_white: float = 0.0  # the share of white in the pale scale
     anchor: str | None = None  # "panel": a lone block in its row stands under the panel
     rows: int = 1
     col_w: float = 0.0  # swatches: one column with its gap
@@ -174,18 +179,33 @@ def colorbar_block(
     *,
     no_value: bool = False,
     anchor: str | None = None,
+    fade: str | None = None,
+    fade_white: float = 0.0,
+    open_ends: tuple[bool, bool] = (False, False),
 ) -> Block:
-    """Return a colour bar block with five ticks; the tick text may reach past the bar ends."""
+    """Return a colour bar block with five ticks; the tick text may reach past the bar ends.
+
+    *fade* adds a swatch of the scale mixed with a share *fade_white* of white,
+    with this label. An open end (values past it get the end colour) writes
+    "≤" or "≥" before its end tick.
+    """
     ticks = [
         float(t)
         for t in MaxNLocator(nbins=4).tick_values(vmin, vmax)
         if vmin - 1e-9 <= t <= vmax + 1e-9
     ]
     labels = format_ticks(ticks, fixed=False)
+    if ticks and open_ends[0] and abs(ticks[0] - vmin) < 1e-9:
+        labels[0] = "≤" + labels[0]
+    if ticks and open_ends[1] and abs(ticks[-1] - vmax) < 1e-9:
+        labels[-1] = "≥" + labels[-1]
     left = text_width(labels[:1]) / 2
     right = text_width(labels[-1:]) / 2
     width = max(left + CBAR_LENGTH + right, text_width([title], bold=True))
     height = line_height() + 0.6 + CBAR_THICKNESS + 0.6 + line_height()
+    if fade:
+        width = max(width, SWATCH + 1.0 + text_width([fade]))
+        height += ROW_PITCH
     if no_value:
         width = max(width, SWATCH + 1.0 + text_width(["No value"]))
         height += ROW_PITCH
@@ -198,6 +218,8 @@ def colorbar_block(
         vmin=vmin,
         vmax=vmax,
         no_value=no_value,
+        fade=fade,
+        fade_white=fade_white,
         anchor=anchor,
         bar_x=left,
         w=width,
@@ -247,6 +269,12 @@ def page_size(page: Any) -> tuple[float, float | None, bool]:
     if width < 60 or (height is not None and height < 40):
         raise ValueError("A page must be at least 60 mm wide and 40 mm high.")
     return width, height, fixed
+
+
+def row_height(names: Sequence[Any]) -> float:
+    """Return the height of one colour row: 2.5 mm, and a line more for each line of a name."""
+    tallest = max([1, *(len(str(name).split("\n")) for name in names)])
+    return COLOR_ROW + (tallest - 1) * 1.2 * FONT * MM_PER_PT
 
 
 def place_titles(
@@ -323,7 +351,7 @@ class Parts:
     has_tree: bool
     has_strip: bool
     strip_titles: list[str]
-    track_titles: list[str]
+    track_titles: list[str]  # one per bottom track ("" for a track of colour rows)
     track_tick_w: float
     panel_cols: int  # 0: no panel
     panel_cell: float
@@ -332,6 +360,16 @@ class Parts:
     name_w: float  # the widest feature name (0: no names)
     blocks: list[Block]
     low_tick: float = 0.0  # the lowest tick of the last track, as a share of its height
+    track_rows: list[list[str]] = field(default_factory=list)  # each track: its row names
+
+    @property
+    def rows_of(self) -> list[list[str]]:
+        """The row names of each bottom track ([] for a bar track)."""
+        return self.track_rows or [[] for _ in self.track_titles]
+
+    @property
+    def bar_titles(self) -> list[str]:
+        return [t for t, rows in zip(self.track_titles, self.rows_of, strict=True) if not rows]
 
     @property
     def panel_w(self) -> float:
@@ -370,8 +408,9 @@ def compute_layout(
 ) -> Layout:
     """Return the boxes of every part; *side* fixes the heatmap side."""
     m, line = MARGIN, line_height()
-    titles = parts.strip_titles + parts.track_titles
-    title_pad = parts.track_tick_w + 2.0 if parts.track_titles else 1.0
+    row_names = [name for rows in parts.rows_of for name in rows]
+    titles = parts.strip_titles + parts.bar_titles + row_names
+    title_pad = parts.track_tick_w + 2.0 if parts.bar_titles else 1.0
     title_col = text_width(titles) + title_pad if titles else 0.0
     gutter = parts.name_w + 1.0 if parts.name_w else 0.0
     panel_w = parts.panel_w
@@ -426,23 +465,28 @@ def compute_layout(
 
     y = y_heat + side
     track_h = float(np.clip(TRACK * side, TRACK_MIN, TRACK_MAX))
-    tallest = max([0, *(len(str(t).split("\n")) for t in parts.track_titles)])
+    tallest = max([0, *(len(str(t).split("\n")) for t in parts.bar_titles)])
     track_h = max(track_h, tallest * line + 0.5)
     # The drawn extent under the heatmap: the tracks (with the half of the
     # lowest tick label), then the feature names (1 pt from their axes).
-    under_heat = 0.0
-    for index, _ in enumerate(parts.track_titles):
-        top = y + TRACK_GAP + index * (track_h + TRACK_GAP)
-        boxes[f"track{index}"] = (x_heat, top, side, track_h)
-        under_heat = top + track_h - y
+    under_heat, track_y = 0.0, y + TRACK_GAP
+    for index, track_names in enumerate(parts.rows_of):
+        h = len(track_names) * row_height(track_names) if track_names else track_h
+        boxes[f"track{index}"] = (x_heat, track_y, side, h)
+        under_heat = track_y + h - y
+        track_y += h + TRACK_GAP
     names_h = parts.name_w + MM_PER_PT if parts.name_w else 0.0
-    tick_h = max(TICK_OVER - parts.low_tick * track_h, 0.0) if parts.track_titles else 0.0
+    last_bar = bool(parts.rows_of) and not parts.rows_of[-1]
+    tick_h = max(TICK_OVER - parts.low_tick * track_h, 0.0) if last_bar else 0.0
     under_heat += max(names_h, tick_h)
     under_panel = parts.panel_name_w + 1.5 * MM_PER_PT if parts.panel_cols else 0.0
     y += max(under_heat, under_panel) + LEGEND_GAP
 
-    # The legend band: from the left edge of the tree to the right edge of the plots.
+    # The legend band: from the left edge of the tree (or of the row titles) to
+    # the right edge of the plots.
     x0 = min(box[0] for key, box in boxes.items() if key in ("tree", "strip", "heat"))
+    if titles:
+        x0 = min(x0, x_heat - title_col)
     x_max = (x_panel + panel_w + parts.overhang) if parts.panel_cols else x_heat + side + gutter
     rows: list[list[int]] = []
     current: list[int] = []

@@ -39,6 +39,7 @@ from eigenradiomics.comparison import (
 from eigenradiomics.dataset import RadiomicsDataset, StudyDesign
 from eigenradiomics.feature_models import (
     FeatureAssociationResult,
+    association_rows,
     compute_exposure_effects,
     compute_feature_associations,
     plot_forest,
@@ -76,6 +77,7 @@ from eigenradiomics.novelty import check_new_samples
 from eigenradiomics.pictologics import split_observer_tables
 from eigenradiomics.plotting import (
     Bar,
+    ColorRows,
     CorrPanel,
     Strip,
     module_color_map,
@@ -205,6 +207,7 @@ __all__ = [
     "plot_clustered_heatmap",
     "Strip",
     "Bar",
+    "ColorRows",
     "CorrPanel",
     "plot_module_composition",
     "plot_module_trait_heatmap",
@@ -226,6 +229,7 @@ __all__ = [
     "compute_feature_associations",
     "compute_exposure_effects",
     "FeatureAssociationResult",
+    "association_rows",
     "plot_volcano",
     "plot_forest",
     "plot_volcano_grid",

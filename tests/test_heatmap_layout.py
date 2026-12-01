@@ -20,7 +20,7 @@ from matplotlib.text import Text  # noqa: E402
 from scipy.cluster.hierarchy import leaves_list, linkage  # noqa: E402
 from scipy.spatial.distance import squareform  # noqa: E402
 
-from eigenradiomics import Bar, CorrPanel, Strip, plot_clustered_heatmap  # noqa: E402
+from eigenradiomics import Bar, ColorRows, CorrPanel, Strip, plot_clustered_heatmap  # noqa: E402
 from eigenradiomics._heatmap_layout import page_size, place_titles  # noqa: E402
 
 TOUCH = 0.6  # px at 100 dpi: two boxes may touch
@@ -111,6 +111,10 @@ def _figure(
     signed: bool = False,
     strips: bool = True,
     long_titles: bool = False,
+    n_rows: int = 0,
+    significant: str = "some",
+    missing: bool = False,
+    long_rows: bool = False,
     seed: int = 0,
     **kwargs: object,
 ) -> plt.Figure:
@@ -138,10 +142,30 @@ def _figure(
         right = CorrPanel(corr, groups=groups, label="Spearman r with the variable")
     p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
     effect = pd.Series(rng.normal(0, 0.2, n), index=names)
-    tracks = [
-        Bar(p, title="−log10 p", reference=1.3),
+    tracks: list[Bar | ColorRows] = [
+        Bar(p, title="−log10 p", reference=1.3, significant=p > 1.3, fade_label="FDR ≥ 0.05"),
         Bar(effect, title="Aligned\neffect (SD)", symmetric=True),
     ][:n_tracks]
+    if n_rows:  # colour rows of signed -log10 p: some, all or no cells significant
+        row_names = [
+            f"Comparison {k + 1} of the second group with the first" if long_rows else f"C{k + 1}"
+            for k in range(n_rows)
+        ]
+        values = pd.DataFrame(rng.normal(0, 4, (n, n_rows)), index=names, columns=row_names)
+        if missing:
+            values.iloc[: max(1, n // 10), 0] = np.nan
+        mask = values.abs() > 3
+        if significant != "some":
+            mask = pd.DataFrame(significant == "all", index=names, columns=row_names)
+        tracks.append(
+            ColorRows(
+                values,
+                significant=mask,
+                label="Signed −log10 p",
+                fade_label="FDR ≥ 0.05",
+                cap=10,
+            )
+        )
     top = [Strip(pd.Series(rng.choice(families, n), index=names), title="Family group")]
     top = top if strips else []
     low = sim * 0.8 if lower else None
@@ -199,6 +223,26 @@ CASES = {
         "long_titles": True,
         "strips": False,
     },
+    "5 colour rows under two tracks": {"n_rows": 5},
+    "1 colour row, no bar track": {"n_tracks": 0, "n_rows": 1},
+    "8 colour rows, 1,000 features, 40 modules": {
+        "n": 1000,
+        "n_modules": 40,
+        "n_groups": 0,
+        "n_rows": 8,
+    },
+    "3 colour rows, no modules, no panel": {"n": 120, "n_modules": 0, "n_vars": 0, "n_rows": 3},
+    "30 features with names under 2 colour rows": {"n": 30, "n_modules": 3, "n_rows": 2},
+    "colour rows, every cell significant": {"n_rows": 5, "significant": "all"},
+    "colour rows, no cell significant, missing values": {
+        "n_rows": 5,
+        "significant": "none",
+        "missing": True,
+    },
+    "long row names": {"n_rows": 5, "long_rows": True},
+    "long row names on a narrow page": {"page": "one-and-half", "n_rows": 4, "long_rows": True},
+    "8 colour rows on an a4-text page": {"page": "a4-text", "n_rows": 8},
+    "6 colour rows on an a5-landscape page": {"page": "a5-landscape", "n_rows": 6},
 }
 
 

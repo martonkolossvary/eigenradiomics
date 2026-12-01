@@ -11,12 +11,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
-from matplotlib.colors import to_hex, to_rgba  # noqa: E402
+from matplotlib.colors import Normalize, to_hex, to_rgba  # noqa: E402
 from scipy.cluster.hierarchy import leaves_list, linkage  # noqa: E402
 from scipy.spatial.distance import squareform  # noqa: E402
 
 from eigenradiomics import (  # noqa: E402
     Bar,
+    ColorRows,
     CorrPanel,
     ReductionArtifacts,
     Strip,
@@ -30,7 +31,14 @@ from eigenradiomics import (  # noqa: E402
     plot_module_trait_heatmap,
     rename_modules,
 )
-from eigenradiomics._colors import DIVERGING_CMAP, line_color  # noqa: E402
+from eigenradiomics._colors import (  # noqa: E402
+    BAR_FADE,
+    DIVERGING_CMAP,
+    NO_VALUE_COLOR,
+    ROW_FADE,
+    line_color,
+    pale,
+)
 from eigenradiomics._r_colors import STANDARD_COLORS  # noqa: E402
 from eigenradiomics.plotting import _module_color_map, _module_keys  # noqa: E402
 
@@ -616,8 +624,10 @@ def test_lower_matrix_fills_the_part_below_the_diagonal():
     np.testing.assert_array_equal(np.asarray(fig.axes[0].images[0].get_array())[below], low[below])
     assert _legend_entries(fig, "Heatmap halves") == ["Upper", "Lower"]
     plt.close(fig)
-    fig = plot_clustered_heatmap(upper, order=order, upper_label="Baseline")
-    assert "Heatmap halves" not in _legend_titles(fig)  # one matrix: no halves block
+    fig = plot_clustered_heatmap(
+        upper, order=order, upper_label="Baseline", colorbar_label="|Spearman r| at baseline"
+    )
+    assert _legend_titles(fig) == ["|Spearman r| at baseline"]  # one matrix: no halves block
     plt.close(fig)
 
 
@@ -1114,6 +1124,81 @@ def test_invalid_bottom_type_raises():
     df, _, _ = _blocks()
     with pytest.raises(TypeError, match="Series or Bar"):
         plot_clustered_heatmap(df, bottom=[123])
+    with pytest.raises(ValueError, match="no column"):
+        plot_clustered_heatmap(df, bottom=[ColorRows(pd.DataFrame(index=df.index))])
+
+
+def test_pale_bars_fade_their_own_colour_with_one_legend_entry():
+    df, z, lab = _blocks()
+    lab = lab.replace({"block2": "grey"})
+    names = list(df.index)
+    order = [names[i] for i in leaves_list(z)]
+    values = pd.Series(_values(30) + 0.5, index=names)
+    significant = pd.Series(np.arange(30) % 3 == 0, index=names)
+
+    def faces(**options):
+        bar = Bar(values, title="p", **options)
+        fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=[bar])
+        colours = np.array([p.get_facecolor() for p in _track_axes(fig)[0].patches])
+        return fig, colours
+
+    plain, full = faces()
+    assert "Bars" not in _legend_titles(plain)
+    fig, shown = faces(significant=significant, fade_label="FDR ≥ 0.05")
+    off = ~significant.reindex(order).to_numpy()
+    np.testing.assert_allclose(shown[off], pale(full[off], BAR_FADE))
+    np.testing.assert_allclose(shown[~off], full[~off])
+    assert (off & (lab.reindex(order) == "grey").to_numpy()).any()  # grey bars fade too
+    assert _legend_entries(fig, "Bars") == ["FDR ≥ 0.05"]
+    for other in (plain, fig):
+        plt.close(other)
+    fig, _ = faces(significant=pd.Series(True, index=names))  # no pale bar: no entry
+    assert "Bars" not in _legend_titles(fig)
+    plt.close(fig)
+    rule = Bar(values, title="q", color="#336699", significant=significant, fade_label="q ≥ 0.1")
+    fig = plot_clustered_heatmap(df, bottom=[Bar(values, significant=significant), rule])
+    assert _legend_entries(fig, "Bars") == ["Not significant", "q ≥ 0.1"]
+    swatch = to_hex(pale(to_rgba("#336699"), BAR_FADE))
+    assert swatch in {to_hex(p.get_facecolor()) for p in fig.patches}
+    plt.close(fig)
+
+
+def test_color_rows_draw_one_thin_row_per_column():
+    df, z, lab = _blocks()
+    names = list(df.index)
+    order = [names[i] for i in leaves_list(z)]
+    data = pd.DataFrame(
+        {"First": np.linspace(-14, 14, 30), "Second": np.linspace(3, -3, 30), "Third": 1.0},
+        index=names,
+    )
+    data.iloc[0, 2] = np.nan
+    significant = data.abs() > 2
+    rows = ColorRows(data, significant=significant, label="Score", fade_label="FDR ≥ 0.05", cap=10)
+    fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=[rows])
+    ax = _image_axes(fig, (3, 30))[0]
+    values = data.reindex(order).to_numpy().T
+    expected = DIVERGING_CMAP(Normalize(-10, 10)(values))
+    off = ~significant.reindex(order).to_numpy().T & np.isfinite(values)
+    expected[off] = pale(expected[off], ROW_FADE)
+    expected[~np.isfinite(values)] = to_rgba(NO_VALUE_COLOR)
+    np.testing.assert_allclose(np.asarray(ax.images[0].get_array()), expected)
+    assert (expected[off][:, :3] < 1 - 1e-6).any(axis=1).all()  # a pale cell is never white
+    height = ax.get_position().height * fig.get_size_inches()[1] * 25.4
+    assert height == pytest.approx(3 * 2.5)
+    assert len([line for line in ax.get_lines() if line.get_color() == "white"]) == 2
+    assert {"First", "Second", "Third"} <= {t.get_text() for t in fig.texts}
+    assert len(ax.get_xticklabels()) == 30  # the feature names under the last track
+    assert _legend_entries(fig, "Score") == ["FDR ≥ 0.05", "No value"]
+    ticks = {t.get_text() for a in fig.axes for t in a.get_xticklabels()}
+    assert {"≤−10", "≥10"} <= ticks  # values past the cap get the end colours
+    plt.close(fig)
+    turned = ColorRows(data, align=pd.Series(-1.0, index=names))  # all cells full colour
+    fig = plot_clustered_heatmap(df, linkage=z, bottom=[turned, data[["First"]]])
+    shown = np.asarray(_image_axes(fig, (3, 30))[0].images[0].get_array())
+    np.testing.assert_allclose(shown[0], DIVERGING_CMAP(Normalize(-14, 14)(-values[0])))
+    assert {"Aligned value", "Value"} <= set(_legend_titles(fig))
+    assert _legend_entries(fig, "Aligned value") == ["No value"]
+    plt.close(fig)
 
 
 # ---- right correlation panel ---------------------------------------------

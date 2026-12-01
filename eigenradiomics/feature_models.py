@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
     import matplotlib.pyplot as plt
 
-    from eigenradiomics.plotting import Bar, CorrPanel, Strip
+    from eigenradiomics.plotting import Bar, ColorRows, CorrPanel, Strip
 
 _Frame = TypeVar("_Frame", pd.Series, pd.DataFrame)
 
@@ -131,6 +131,11 @@ class FeatureAssociationResult:
         sub = self.table[self.table["model"] == tier].set_index("feature")
         return _value_column(sub, value).where(sub["status"].eq("ok"))
 
+    def _tier_significant(self, tier: str | None, alpha: float) -> pd.Series:
+        """Return True for each feature of *tier* with a fit and an FDR below *alpha*."""
+        sub = self.table[self.table["model"] == (tier or self.tiers[0])].set_index("feature")
+        return sub["p_fdr"].lt(alpha) & sub["status"].eq("ok")
+
     def bar(
         self,
         tier: str | None = None,
@@ -142,6 +147,7 @@ class FeatureAssociationResult:
         symmetric: bool = False,
         alpha: float = 0.05,
         align: pd.DataFrame | pd.Series | None = None,
+        fade: bool = False,
     ) -> Bar:
         """Return a heatmap :class:`~eigenradiomics.Bar` of a per-feature statistic.
 
@@ -159,6 +165,8 @@ class FeatureAssociationResult:
         :class:`~eigenradiomics.Bar`): ``value="coef"`` with the module
         membership gives the aligned effect, which shows the direction, so the
         unsigned ``-log10 p`` track next to it does not need a sign.
+        ``fade=True`` makes the bars with an FDR of *alpha* or more pale, and the
+        legend band says "FDR ≥ alpha" (see :class:`~eigenradiomics.Bar`).
         A row whose status is not ``"ok"`` (e.g. ``"not_converged"``) gives NaN.
         ``"log2_effect"`` is log2 of the odds or hazard ratio; it is NaN for a
         linear (continuous-outcome) beta. A p-value of 0 is clipped to the smallest
@@ -189,6 +197,8 @@ class FeatureAssociationResult:
             color=color,
             symmetric=symmetric,
             align=align,
+            significant=self._tier_significant(tier, alpha) if fade else None,
+            fade_label=f"FDR ≥ {alpha:g}",
         )
 
     def matrix(self, *, value: str = "coef", tiers: Sequence[str] | None = None) -> pd.DataFrame:
@@ -1350,6 +1360,66 @@ def _without_influential(
         "effect_without": fit.get("effect", np.nan),
         "p_without": fit.get("p_value", np.nan),
     }
+
+
+def association_rows(
+    results: Mapping[str, FeatureAssociationResult],
+    tier: str | None = None,
+    *,
+    value: str = "signed_neg_log10_p",
+    alpha: float = 0.05,
+    cap: float | None = None,
+    label: str | None = None,
+    align: pd.DataFrame | pd.Series | None = None,
+) -> ColorRows:
+    """Return heatmap :class:`~eigenradiomics.ColorRows` of several results, one row each.
+
+    Each row is the *value* of one result in *tier* (by default the signed
+    ``-log10 p``, ``sign(coef) * -log10 p``), and a cell is pale where the FDR
+    of the tier is *alpha* or more. The rows drop into
+    ``plot_clustered_heatmap(..., bottom=[rows])``; ``rows.data`` is the
+    features x results frame and ``rows.significant`` the FDR < *alpha* mask.
+
+    Parameters
+    ----------
+    results : mapping of str to FeatureAssociationResult
+        ``{row name: result}``, in the order of the rows, for example one
+        result for each comparison.
+    tier : str, optional
+        The model tier of every result (default: the first tier of each).
+    value : str, default="signed_neg_log10_p"
+        A value of :meth:`FeatureAssociationResult.bar`.
+    alpha : float, default=0.05
+        The FDR threshold of a full colour.
+    cap : float, optional
+        The largest absolute value of the scale (for example 10). A larger
+        value gets the end colour, and the end tick reads "≥ cap".
+    label : str, optional
+        The title of the colour bar (default: "Signed −log10 p", or "Aligned
+        signed −log10 p" with *align*; the value name for another value).
+    align : DataFrame or Series, optional
+        The module membership (or the own kME) of the features: each cell turns
+        to its module's direction, as with :class:`~eigenradiomics.Bar`.
+    """
+    from eigenradiomics.plotting import ColorRows
+
+    if not results:
+        raise ValueError("results is empty; give one association result for each row.")
+    data = pd.DataFrame({name: res._tier_value(tier, value) for name, res in results.items()})
+    significant = pd.DataFrame(
+        {name: res._tier_significant(tier, alpha) for name, res in results.items()}
+    ).reindex(index=data.index, columns=data.columns)
+    if label is None:
+        label = "Signed −log10 p" if value == "signed_neg_log10_p" else value
+        label = f"Aligned {label[0].lower()}{label[1:]}" if align is not None else label
+    return ColorRows(
+        data,
+        significant=significant,
+        label=label,
+        fade_label=f"FDR ≥ {alpha:g}",
+        cap=cap,
+        align=align,
+    )
 
 
 def _value_column(table: pd.DataFrame, value: str) -> pd.Series:

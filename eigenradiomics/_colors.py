@@ -51,6 +51,8 @@ NOT_ASSIGNED_COLOR = "#DDDDDD"  # the features in no module
 UNASSIGNED_BRANCH = "#B0B0B0"  # a tree branch of features in no module
 MIXED_BRANCH = "#8C8C8C"  # a tree branch that joins modules
 NO_VALUE_COLOR = "#FFFFFF"  # a cell without a value
+BAR_FADE = 0.72  # the share of white in a pale bar
+ROW_FADE = 0.80  # the share of white in a pale cell of a colour row
 _BRAND = ("#7B2CBF", "#D6339F")  # brand purple and magenta: the first two modules
 _GREYS = (NOT_ASSIGNED_COLOR, UNASSIGNED_BRANCH, MIXED_BRANCH)
 
@@ -392,6 +394,13 @@ def line_color(color: Any, contrast: float = 3.0) -> str:
     ):
         light -= 0.01
     return to_hex(colorsys.hls_to_rgb(hue, light, saturation))
+
+
+def pale(rgba: Any, white: float) -> NDArray:
+    """Return RGBA colours (any shape that ends in 4) mixed with a share *white* of white."""
+    out = np.array(rgba, dtype=float)
+    out[..., :3] = white + (1.0 - white) * out[..., :3]
+    return out
 
 
 def line_on(cmap: Colormap, value: float) -> str:

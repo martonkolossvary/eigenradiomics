@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.colors import Colormap, to_rgba
+from matplotlib.colors import Colormap, Normalize, to_hex, to_rgba, to_rgba_array
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import ScaledTranslation
@@ -25,12 +25,14 @@ from scipy.cluster.hierarchy import dendrogram, leaves_list
 
 from eigenradiomics import _heatmap_layout as hl
 from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
+    BAR_FADE,
     DIVERGING_CMAP,
     DIVERGING_COLORS,
     FAMILY_GROUP_COLORS,
     MIXED_BRANCH,
     NO_VALUE_COLOR,
     NOT_ASSIGNED_COLOR,
+    ROW_FADE,
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
     UNASSIGNED_BRANCH,
@@ -42,6 +44,7 @@ from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     luminance,
     module_palette,
     outline_color,
+    pale,
     strip_palette,
 )
 from eigenradiomics._plotting import OKABE_ITO
@@ -120,6 +123,13 @@ class Bar:
         of :func:`~eigenradiomics.compute_module_membership`, one column per
         module) or the own kME of each feature. Features in no module keep their
         own direction. With ``value="coef"`` this gives the aligned effect.
+    significant : Series of bool, optional
+        Per-feature flag. A bar where it is False is pale: its own colour (the
+        module colour, the grey of no module, or *color*) mixed with 72% white.
+        When a bar is pale, the legend band gets a "Bars" entry, *fade_label*.
+        ``FeatureAssociationResult.bar(fade=True)`` fills it with FDR < alpha.
+    fade_label : str
+        The legend entry of the pale bars, for example ``"FDR ≥ 0.05"``.
     """
 
     data: pd.Series
@@ -128,6 +138,64 @@ class Bar:
     reference: float | None = None
     symmetric: bool = False
     align: pd.DataFrame | pd.Series | None = None
+    significant: pd.Series | None = None
+    fade_label: str = "Not significant"
+
+
+@dataclass
+class ColorRows:
+    """Thin colour rows drawn below the heatmap (a bottom track), one row per column.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame
+        Features x rows, indexed by feature name: one column per row, in order
+        (for example the signed -log10 p of five comparisons, from
+        :func:`~eigenradiomics.association_rows`). Each row is 2.5 mm high, with
+        its cells in the heatmap order and its name (the column name) left of it,
+        as a track title. A missing value is white ("No value").
+    significant : DataFrame of bool, optional
+        The shape of *data*. A cell where it is False is pale: its colour mixed
+        with 80% white. A pale cell keeps a fifth of its colour, so it is never
+        pure white: on the black middle of :data:`DIVERGING_CMAP` it is light
+        grey, and a missing value stays the only white cell.
+    label : str
+        The title of the colour bar of the rows in the legend band.
+    fade_label : str
+        The legend entry of the pale cells, for example ``"FDR ≥ 0.05"``.
+    cmap : str or Colormap
+        :data:`DIVERGING_CMAP` by default.
+    vmin, vmax : float, optional
+        The limits of the scale. By default it is symmetric about zero, up to
+        the largest absolute value.
+    cap : float, optional
+        The largest absolute value of the default scale. A larger value gets the
+        end colour, and the end tick of the colour bar reads "≥ cap".
+    align : DataFrame or Series, optional
+        Turn each cell to its module's direction: the value times the sign of
+        the feature's kME with its own module, as :class:`Bar` does. With the
+        default label, the scale is "Aligned value".
+    """
+
+    data: pd.DataFrame
+    significant: pd.DataFrame | None = None
+    label: str = "Value"
+    fade_label: str = "Not significant"
+    cmap: str | Colormap = field(default_factory=lambda: DIVERGING_CMAP)
+    vmin: float | None = None
+    vmax: float | None = None
+    cap: float | None = None
+    align: pd.DataFrame | pd.Series | None = None
+
+    def limits(self, values: NDArray) -> tuple[float, float]:
+        """Return the limits of the scale for the drawn *values*."""
+        finite = np.abs(values[np.isfinite(values)])
+        top = float(finite.max()) if finite.size else 0.0
+        if self.cap is not None:
+            top = min(top, float(self.cap))
+        top = top or 1.0
+        low = -top if self.vmin is None else float(self.vmin)
+        return low, top if self.vmax is None else float(self.vmax)
 
 
 @dataclass
@@ -368,13 +436,18 @@ def _as_strip(item: pd.Series | Strip) -> Strip:
     raise TypeError(f"top tracks must be a pandas Series or Strip, got {type(item).__name__}.")
 
 
-def _as_bar(item: pd.Series | Bar) -> Bar:
-    """Normalize a bottom-track input to a :class:`Bar`."""
-    if isinstance(item, Bar):
+def _as_track(item: pd.Series | pd.DataFrame | Bar | ColorRows) -> Bar | ColorRows:
+    """Normalize a bottom-track input to a :class:`Bar` or :class:`ColorRows`."""
+    if isinstance(item, (Bar, ColorRows)):
         return item
     if isinstance(item, pd.Series):
         return Bar(data=item, title=item.name)
-    raise TypeError(f"bottom tracks must be a pandas Series or Bar, got {type(item).__name__}.")
+    if isinstance(item, pd.DataFrame):
+        return ColorRows(data=item)
+    raise TypeError(
+        "bottom tracks must be a pandas Series or Bar, or a DataFrame or ColorRows, "
+        f"got {type(item).__name__}."
+    )
 
 
 def _as_corr_panel(item: pd.DataFrame | CorrPanel) -> CorrPanel:
@@ -665,7 +738,7 @@ def plot_clustered_heatmap(
     cluster_colors: Mapping[Any, Any] | str | None = None,
     unassigned_label: Any = "grey",
     top: Sequence[pd.Series | Strip] | None = None,
-    bottom: Sequence[pd.Series | Bar] | None = None,
+    bottom: Sequence[pd.Series | pd.DataFrame | Bar | ColorRows] | None = None,
     right: pd.DataFrame | CorrPanel | None = None,
     cmap: str | Colormap | None = None,
     vmin: float | None = None,
@@ -731,8 +804,10 @@ def plot_clustered_heatmap(
         natural order (M1, M2, ..., M10; R colours in R order), and this label last.
     top : sequence of Series or Strip, optional
         Categorical strips above the heatmap.
-    bottom : sequence of Series or Bar, optional
-        Numeric tracks below the heatmap.
+    bottom : sequence of Series, Bar, DataFrame or ColorRows, optional
+        Tracks below the heatmap, in order: a Series or :class:`Bar` gives a bar
+        track, a DataFrame or :class:`ColorRows` gives thin colour rows (one row
+        per column, 2.5 mm each), each with its colour bar in the legend band.
     right : DataFrame or CorrPanel, optional
         Feature-by-variable correlations (for example with clinical variables)
         right of the heatmap.
@@ -816,7 +891,7 @@ def plot_clustered_heatmap(
         else:
             labels_series = pd.Series(list(cluster_labels), index=feature_names)
     strips = [_as_strip(item) for item in top] if top is not None else []
-    bars = [_as_bar(item) for item in bottom] if bottom is not None else []
+    tracks = [_as_track(item) for item in bottom] if bottom is not None else []
     corr_panel = _as_corr_panel(right) if right is not None else None
 
     # 2. The display order (feature names).
@@ -931,21 +1006,49 @@ def plot_clustered_heatmap(
         panel_cmap.set_bad(NO_VALUE_COLOR)
     group_titles = hl.place_titles(group_spans, cell, -(hl.PANEL_GAP - 1.0))
     panel_names = [str(name) for name in columns if name is not None]
-    heights = []
-    for bar in bars:
-        track = bar.data.reindex(order_names).to_numpy(dtype=float)
-        if bar.align is not None:
-            track = track * _align_signs(bar.align, labels_series, order_names, unassigned_label)
-        heights.append(track)
-    scales = [
-        hl.track_scale(track, bar.symmetric, bar.reference)
-        for bar, track in zip(bars, heights, strict=True)
+    # Each bottom track: its values in the display order (rows x features for
+    # colour rows), its pale cells, and its scale.
+    track_values: list[NDArray] = []
+    faded: list[NDArray] = []
+    scales: dict[int, tuple[tuple[float, float], list[float], list[str]]] = {}
+    row_scales: dict[int, tuple[float, float, Colormap]] = {}
+    for index, track in enumerate(tracks):
+        flags: pd.Series | pd.DataFrame | None
+        if isinstance(track, Bar):
+            shown = track.data.reindex(order_names).to_numpy(dtype=float)
+            flags = None if track.significant is None else track.significant.reindex(order_names)
+        else:
+            if not len(track.data.columns):
+                raise ValueError("ColorRows data has no column; give one column per row.")
+            shown = track.data.reindex(index=order_names).to_numpy(dtype=float).T
+            flags = (
+                None
+                if track.significant is None
+                else track.significant.reindex(index=order_names, columns=track.data.columns).T
+            )
+        if track.align is not None:
+            shown = shown * _align_signs(track.align, labels_series, order_names, unassigned_label)
+        track_values.append(shown)
+        off = flags.eq(False).to_numpy() if flags is not None else np.zeros(shown.shape, bool)
+        faded.append(np.isfinite(shown) & off)
+        if isinstance(track, Bar):
+            scales[index] = hl.track_scale(shown, track.symmetric, track.reference)
+        else:
+            row_cmap = plt.get_cmap(track.cmap).copy()
+            row_cmap.set_bad(NO_VALUE_COLOR)
+            row_scales[index] = (*track.limits(shown), row_cmap)
+    track_titles = [
+        (track.title or f"bar {index + 1}") if isinstance(track, Bar) else ""
+        for index, track in enumerate(tracks)
     ]
-    track_titles = [bar.title or f"bar {index + 1}" for index, bar in enumerate(bars)]
+    track_rows = [
+        [str(name) for name in track.data.columns] if isinstance(track, ColorRows) else []
+        for track in tracks
+    ]
     strip_titles = [strip.title or f"strip {index + 1}" for index, strip in enumerate(strips)]
     low_tick = 0.0  # where the lowest tick of the last track stands, as a share of its height
-    if scales:
-        (bottom_limit, top_limit), last_ticks, _ = scales[-1]
+    if len(tracks) - 1 in scales:
+        (bottom_limit, top_limit), last_ticks, _ = scales[len(tracks) - 1]
         span = top_limit - bottom_limit
         low_tick = (min(last_ticks) - bottom_limit) / span if span and len(last_ticks) else 1.0
 
@@ -968,6 +1071,36 @@ def plot_clustered_heatmap(
                 (str(c), color_map[c]) for c in _strip_legend_order(color_map, strip.colors)
             ]
             blocks.append(hl.swatch_block(title_text, entries, band))
+        # One "Bars" entry for each rule of pale bars, in the pale colour of the
+        # first module (or of the fixed colour of the track).
+        modules = _legend_order(list(module_map or {}), unassigned_label)
+        first = next(((module_map or {})[m] for m in modules if m != unassigned_label), None)
+        fades: dict[str, str] = {}
+        for track, pale_cells in zip(tracks, faded, strict=True):
+            if isinstance(track, Bar) and pale_cells.any():
+                base = track.color if track.color != "by_module" else first or _DEFAULT_BAR_COLOR
+                fades.setdefault(
+                    track.fade_label, to_hex(cast(Any, pale(to_rgba(base), BAR_FADE)))
+                )
+        if fades:
+            blocks.append(hl.swatch_block("Bars", list(fades.items()), band))
+        for index, (low, high, row_cmap) in row_scales.items():
+            color_rows = cast(ColorRows, tracks[index])
+            shown = track_values[index]
+            finite = shown[np.isfinite(shown)]
+            aligned = color_rows.align is not None and color_rows.label == "Value"
+            blocks.append(
+                hl.colorbar_block(
+                    "Aligned value" if aligned else color_rows.label,
+                    row_cmap,
+                    low,
+                    high,
+                    no_value=bool(np.isnan(shown).any()),
+                    fade=color_rows.fade_label if faded[index].any() else None,
+                    fade_white=ROW_FADE,
+                    open_ends=(bool((finite < low).any()), bool((finite > high).any())),
+                )
+            )
         if corr_panel is not None and panel_values is not None:
             blank = bool(
                 np.isnan(
@@ -993,7 +1126,7 @@ def plot_clustered_heatmap(
             has_strip=draw_strip,
             strip_titles=strip_titles,
             track_titles=track_titles,
-            track_tick_w=max([0.0, *(hl.text_width(scale[2]) for scale in scales)]),
+            track_tick_w=max([0.0, *(hl.text_width(scale[2]) for scale in scales.values())]),
             panel_cols=len(columns),
             panel_cell=cell,
             panel_name_w=hl.text_width(panel_names),
@@ -1001,6 +1134,7 @@ def plot_clustered_heatmap(
             name_w=hl.text_width(names) if (with_names and names) else 0.0,
             blocks=blocks,
             low_tick=low_tick,
+            track_rows=track_rows,
         )
 
     grid = hl.fit_layout(measured(names is not None), page)
@@ -1037,7 +1171,7 @@ def plot_clustered_heatmap(
         ax_heat.yaxis.tick_right()
         ax_heat.set_yticks(range(n), names, fontsize=hl.FONT)
         ax_heat.tick_params(axis="y", length=0, pad=1)
-        if not bars:
+        if not tracks:
             ax_heat.set_xticks(range(n), names, rotation=90, fontsize=hl.FONT)
             ax_heat.tick_params(axis="x", length=0, pad=1)
     for spine in ax_heat.spines.values():
@@ -1116,38 +1250,57 @@ def plot_clustered_heatmap(
         text(grid.title_right, y + h / 2, strip_titles[index], ha="right", va="center")
         top_axes.append(ax)
 
-    # 8. The bottom tracks: tick text left of the track, titles on the title line.
+    # 8. The bottom tracks: tick text left of a bar track; the titles and the
+    # row names end on the title line. A pale bar or cell: FDR >= alpha.
     bar_axes: list[Axes] = []
-    for index, (bar, track, (limits, ticks, tick_text)) in enumerate(
-        zip(bars, heights, scales, strict=True)
-    ):
+    row_axes: list[Axes] = []
+    for index, (track, shown) in enumerate(zip(tracks, track_values, strict=True)):
         ax = axes(f"track{index}")
-        if bar.color == "by_module" and module_map is not None and ordered_labels is not None:
-            bar_color: Any = [module_map.get(label, "lightgrey") for label in ordered_labels]
+        x, y, w, h = boxes[f"track{index}"]
+        if isinstance(track, ColorRows):
+            low, high, row_cmap = row_scales[index]
+            cells = row_cmap(Normalize(low, high)(np.ma.masked_invalid(shown)))
+            cells[faded[index]] = pale(cells[faded[index]], ROW_FADE)
+            ax.imshow(cells, aspect="auto", interpolation="nearest")
+            for k in range(1, len(shown)):  # thin white lines between the rows
+                ax.axhline(k - 0.5, color="white", linewidth=0.6, zorder=2)
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_linewidth(0.5)
+            for k, name in enumerate(track_rows[index]):
+                row_y = y + (k + 0.5) * h / len(shown)
+                text(grid.title_right, row_y, name, ha="right", va="center")
+            row_axes.append(ax)
         else:
-            bar_color = bar.color if bar.color != "by_module" else _DEFAULT_BAR_COLOR
-        ax.bar(np.arange(n), track, width=1.0, color=bar_color, linewidth=0)
-        ax.set_xlim(-0.5, n - 0.5)
-        ax.set_ylim(*limits)
-        references = [] if bar.reference is None else [bar.reference]
-        if bar.symmetric:
-            ax.axhline(0.0, lw=0.5, color="0.3")
-            references += [-reference for reference in references]
-        for reference in references:
-            ax.axhline(reference, ls="--", lw=0.6, color="0.4")
-        ax.set_yticks(ticks, tick_text, fontsize=hl.FONT)
-        ax.tick_params(axis="y", length=2, width=0.5, pad=1)
+            limits, ticks, tick_text = scales[index]
+            by_module = track.color == "by_module"
+            if by_module and module_map is not None and ordered_labels is not None:
+                bar_color: Any = [module_map.get(label, "lightgrey") for label in ordered_labels]
+            else:
+                bar_color = [_DEFAULT_BAR_COLOR if by_module else track.color] * n
+            bar_rgba = to_rgba_array(bar_color)
+            bar_rgba[faded[index]] = pale(bar_rgba[faded[index]], BAR_FADE)
+            ax.bar(np.arange(n), shown, width=1.0, color=bar_rgba, linewidth=0)
+            ax.set_xlim(-0.5, n - 0.5)
+            ax.set_ylim(*limits)
+            references = [] if track.reference is None else [track.reference]
+            if track.symmetric:
+                ax.axhline(0.0, lw=0.5, color="0.3")
+                references += [-reference for reference in references]
+            for reference in references:
+                ax.axhline(reference, ls="--", lw=0.6, color="0.4")
+            ax.set_yticks(ticks, tick_text, fontsize=hl.FONT)
+            ax.tick_params(axis="y", length=2, width=0.5, pad=1)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+            for side in ("left", "bottom"):
+                ax.spines[side].set_linewidth(0.5)
+            text(grid.title_right, y + h / 2, track_titles[index], ha="right", va="center")
+            bar_axes.append(ax)
         ax.set_xticks([])
-        if index == len(bars) - 1 and names is not None:
+        if index == len(tracks) - 1 and names is not None:
             ax.set_xticks(range(n), names, rotation=90, fontsize=hl.FONT)
             ax.tick_params(axis="x", length=0, pad=1)
-        for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
-        for side in ("left", "bottom"):
-            ax.spines[side].set_linewidth(0.5)
-        x, y, w, h = boxes[f"track{index}"]
-        text(grid.title_right, y + h / 2, track_titles[index], ha="right", va="center")
-        bar_axes.append(ax)
 
     # 9. The correlation panel: the group titles stand on the line of the last top strip.
     ax_corr: Axes | None = None
@@ -1182,6 +1335,7 @@ def plot_clustered_heatmap(
         edge_lines = [stop - 0.5 for _, _, stop in edge_runs[:-1]]
         _draw_edges([ax_heat], edge_lines, rows=True, cols=True, color=line_on(cmap_obj, 0.3))
         _draw_edges(top_axes + bar_axes, edge_lines, rows=False, cols=True)
+        _draw_edges(row_axes, edge_lines, rows=False, cols=True, color="0.5")  # dark and pale
         if ax_strip is not None:
             _draw_edges([ax_strip], edge_lines, rows=True, cols=False)
         if ax_corr is not None and panel_cmap is not None:
@@ -1258,8 +1412,20 @@ def _draw_block(
         cax.tick_params(axis="x", length=1.5, width=0.4, pad=1)
         for spine in cax.spines.values():
             spine.set_linewidth(0.4)
+        sy = body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
+        if block.fade:  # a swatch of the pale scale
+            sax = fig.add_axes((x / W, 1 - (sy + q) / H, q / W, q / H))
+            scale = pale(block.cmap(np.linspace(0.0, 1.0, 64))[None, :, :], block.fade_white)
+            sax.imshow(scale, aspect="auto", interpolation="nearest")
+            sax.set_xticks([])
+            sax.set_yticks([])
+            sax.grid(False)
+            for spine in sax.spines.values():
+                spine.set_linewidth(0.3)
+                spine.set_edgecolor("0.3")
+            label(x + q + 1.0, sy + q / 2, block.fade)
+            sy += hl.ROW_PITCH
         if block.no_value:
-            sy = body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
             square(x, sy, NO_VALUE_COLOR)
             label(x + q + 1.0, sy + q / 2, "No value")
         return

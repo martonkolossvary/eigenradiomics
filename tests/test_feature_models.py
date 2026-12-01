@@ -1208,6 +1208,49 @@ def test_bar_draws_the_fdr_cut_by_default_and_passes_align():
     assert res.bar(value="coef", align=kme).align is kme
 
 
+def test_bar_fade_marks_the_features_with_an_fdr_of_alpha_or_more():
+    X, meta = _data()
+    res = compute_feature_associations(X, meta["y"], adjust_for=["age"], covariate_data=meta)
+    rows = res.table[res.table["model"] == "Adjusted"].set_index("feature")
+    bar = res.bar("Adjusted", fade=True)
+    expected = rows["p_fdr"].lt(0.05) & rows["status"].eq("ok")
+    pd.testing.assert_series_equal(bar.significant, expected, check_names=False)
+    assert bar.significant.any() and not bar.significant.all()
+    assert bar.fade_label == "FDR ≥ 0.05"
+    assert res.bar("Adjusted", fade=True, alpha=0.01).fade_label == "FDR ≥ 0.01"
+    assert res.bar("Adjusted").significant is None
+
+
+def test_association_rows_give_the_signed_p_and_the_fdr_mask():
+    from eigenradiomics import association_rows
+
+    X, meta = _data()
+    options = {"adjust_for": ["age"], "covariate_data": meta}
+    results = {
+        "First": compute_feature_associations(X, meta["y"], **options),
+        "Second": compute_feature_associations(X, -meta["y"], **options),
+    }
+    rows = association_rows(results, "Adjusted", cap=10)
+    assert list(rows.data.columns) == ["First", "Second"]
+    for name, res in results.items():
+        signed = res.bar("Adjusted", value="signed_neg_log10_p").data.reindex(rows.data.index)
+        np.testing.assert_allclose(rows.data[name], signed)
+        mask = res.bar("Adjusted", fade=True).significant.reindex(rows.data.index)
+        np.testing.assert_array_equal(rows.significant[name], mask)
+    fitted = rows.data["First"].notna()
+    np.testing.assert_allclose(rows.data.loc[fitted, "First"], -rows.data.loc[fitted, "Second"])
+    assert rows.significant.any().all() and not rows.significant.all().any()
+    assert (rows.label, rows.fade_label, rows.cap) == ("Signed −log10 p", "FDR ≥ 0.05", 10)
+    kme = pd.Series(1.0, index=X.columns)
+    aligned = association_rows(results, "Adjusted", align=kme)
+    assert aligned.label == "Aligned signed −log10 p" and aligned.align is kme
+    assert association_rows(results, value="coef").label == "coef"
+    with pytest.raises(ValueError, match="empty"):
+        association_rows({})
+    with pytest.raises(ValueError, match="unknown tier"):
+        association_rows(results, "ghost")
+
+
 def _module_result():
     from eigenradiomics.feature_models import FeatureAssociationResult
 

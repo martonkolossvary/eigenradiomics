@@ -34,7 +34,7 @@ from tests.layout_checks import measure
 from tests.test_feature_models import _volcano_result
 from tests.test_mediation_figures import _modules, _trial
 from tests.test_module_hubs import _case
-from tests.test_plotting import _blocks
+from tests.test_plotting import _blocks, _legend_entries, _legend_titles
 
 GAP = 0.12 * 25.4  # the gap of every legend to its content, in mm
 
@@ -257,6 +257,44 @@ def test_clustered_heatmap_legend_gap_and_side_margins(page) -> None:
         renderer = fig.canvas.get_renderer()
         left = min(ax.get_tightbbox(renderer).x0 for ax in fig.axes)
         assert _mm(fig, left) == pytest.approx(2.0, abs=0.6)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    ("n", "n_modules", "n_rows", "significant", "long_rows", "page"),
+    [
+        (30, 3, 1, "some", False, "full"),
+        (150, 6, 5, "some", False, "full"),
+        (150, 0, 5, "none", False, "one-and-half"),
+        (300, 12, 8, "all", False, "a4-text"),
+        (1000, 40, 8, "some", False, "full"),
+        (150, 6, 3, "some", True, (180, 120)),
+        (150, 6, 6, "none", True, "a5-landscape"),
+    ],
+)
+def test_clustered_heatmap_with_colour_rows_keeps_the_gap_and_the_page(
+    n, n_modules, n_rows, significant, long_rows, page
+) -> None:
+    from eigenradiomics._heatmap_layout import page_size
+    from tests.test_heatmap_layout import _figure
+
+    fig = _quiet(
+        lambda: _figure(
+            n=n,
+            n_modules=n_modules,
+            n_rows=n_rows,
+            significant=significant,
+            missing=True,
+            long_rows=long_rows,
+            page=page,
+        )
+    )
+    width, limit, _ = page_size(page)
+    _clean(fig, (width, limit))
+    assert _heatmap_gap(fig) == pytest.approx(GAP, abs=0.12)
+    titles = _legend_titles(fig)
+    assert ("Bars" in titles) and ("Signed −log10 p" in titles)
+    assert ("FDR ≥ 0.05" in _legend_entries(fig, "Signed −log10 p")) == (significant != "all")
     plt.close(fig)
 
 

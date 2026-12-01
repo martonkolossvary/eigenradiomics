@@ -16,6 +16,8 @@ Public plotting utilities.
 
 ::: eigenradiomics.plotting.Bar
 
+::: eigenradiomics.plotting.ColorRows
+
 ::: eigenradiomics.plotting.CorrPanel
 
 ::: eigenradiomics.plotting.module_palette

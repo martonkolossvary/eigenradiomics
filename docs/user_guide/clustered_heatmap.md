@@ -74,7 +74,12 @@ fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels)
 Without `linkage`, the rows follow `cluster_labels` (or the given order); without
 `cluster_labels`, there is no module strip, and the tree is grey.
 
-## Two matrices in one heatmap
+## One matrix, or two in one heatmap
+
+A dense heatmap, with hundreds of features, reads best with one matrix: draw
+one figure for each matrix, and name the matrix in `colorbar_label`, for example
+`"|Spearman r| at baseline"` in one figure and `"|Spearman r| of the changes"`
+in the next. One matrix gives no "Heatmap halves" block.
 
 `lower=` draws a second matrix of the same features below the diagonal, for
 example the correlations at follow-up; the first matrix fills the diagonal and the
@@ -162,6 +167,46 @@ fig = plot_clustered_heatmap(
 `Bar(..., symmetric=True)` draws a signed track: a y axis symmetric about a zero
 line, and the reference line on both sides.
 
+`Bar(..., significant=...)` (True or False for each feature) makes a bar pale
+where it is False: its own colour mixed with 72% white, also the grey bar of a
+feature in no module. `result.bar(..., fade=True)` fills it with FDR < `alpha`,
+and the legend band then gets one "Bars" entry, "FDR ≥ 0.05".
+
+## Colour rows
+
+`ColorRows` draws thin colour rows below the heatmap: one row of 2.5 mm for each
+column of a features x rows frame, for example the signed −log10 p of several
+comparisons, with the name of each row on the title line. A row takes far less
+height than a bar track. `association_rows` builds the rows from several
+association results: `sign(coef) * -log10 p` of one tier for each result, and a
+pale cell where the FDR is `alpha` or more.
+
+```python
+from eigenradiomics import association_rows
+
+rows = association_rows(
+    {"Comparison A": res_a, "Comparison B": res_b, "Comparison C": res_c,
+     "Comparison D": res_d, "Comparison E": res_e},
+    "Adjusted", cap=10, align=kme,      # the aligned signed -log10 p, at most 10
+)
+fig = plot_clustered_heatmap(
+    X[names].corr(method="spearman").abs(),
+    linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
+    colorbar_label="|Spearman r| at baseline",
+    bottom=[res_a.bar("Adjusted", title="−log10 p", fade=True), rows],
+)
+```
+
+- A pale cell is its colour mixed with 80% white. It keeps a fifth of its
+  colour, so it is never white: on the black middle of the scale it is light
+  grey. White is a missing value ("No value").
+- The rows get their own colour bar in the legend band, with the pale scale and
+  "No value" when the rows have them. The scale is symmetric about zero; `cap`
+  ends it, so that a larger value gets the end colour and the end tick reads
+  "≥10". `vmin` and `vmax` set the limits yourself.
+- `align` turns each cell to its module's direction, as `Bar` does. A row name
+  follows the rules of a track title.
+
 ## Right correlation panel
 
 Pass a features x variables matrix with `right`, typically the correlations of the
@@ -196,7 +241,8 @@ fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels, right=panel)
 
 Every part has a fixed place in millimetres, and all text is 7 pt (the title 8 pt)
 on every page. The heatmap is square; the tree takes 14% of its side, a bottom
-track 11% (10 to 16 mm). All row titles end on one vertical line. Feature names
+track 11% (10 to 16 mm) and a colour row 2.5 mm. All row titles end on one
+vertical line. Feature names
 (up to 40 features, when the rows are at least 7 pt high) stand right of the
 heatmap and under the last track.
 
@@ -216,9 +262,10 @@ the width. A saved file has exactly the page size, so the text sizes stay true i
 print. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
 190 mm, Radiology 178 mm).
 
-All legends sit in one band at the bottom, from the left edge of the tree to the
-right edge of the plots: the heatmap scale, the heatmap halves, the modules, each
-top strip and the panel scale. The blocks of a row spread over the full width and
+All legends sit in one band at the bottom, from the left edge of the tree (or of
+the row titles, when they reach further) to the right edge of the plots: the
+heatmap scale, the heatmap halves, the modules, each top strip, the pale bars,
+the scale of each set of colour rows and the panel scale. The blocks of a row spread over the full width and
 wrap to a new row on a narrow page; a lone panel scale stands under the panel. The
 Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
 in R order) with the unassigned label last, and more than 12 entries end with
@@ -277,7 +324,7 @@ on the module strip, when the name fits there.
 | `order` | an explicit feature order (instead of the linkage leaves) |
 | `cluster_colors` | `{module: colour}`, or `"r"` for the R colours of R names (otherwise `module_palette` colours in name order) |
 | `unassigned_label` | the label of the features in no module (default `"grey"`) |
-| `top`, `bottom`, `right` | categorical strips, numeric tracks, correlation panel |
+| `top`, `bottom`, `right` | categorical strips, numeric tracks (bars or colour rows), correlation panel |
 | `lower`, `upper_label`, `lower_label` | a second matrix below the diagonal, and the names of the halves |
 | `cmap`, `vmin`, `vmax`, `below_cutoff_color` | the heatmap scale (by default from the sign of the matrix) |
 | `page` | the page size (default `"full"`, 180 mm wide) |

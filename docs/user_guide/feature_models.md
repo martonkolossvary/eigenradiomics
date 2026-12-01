@@ -269,7 +269,7 @@ The per-feature statistics that drive the volcano also annotate the
 [cornerstone heatmap](clustered_heatmap.md) and export to Excel:
 
 ```python
-from eigenradiomics import compute_module_membership, plot_clustered_heatmap
+from eigenradiomics import association_rows, compute_module_membership, plot_clustered_heatmap
 
 # -log10 p with the FDR cut (reference="auto", the default), and the aligned effect:
 # coef * sign(kME), the effect in the direction of the feature's module
@@ -283,6 +283,10 @@ plot_clustered_heatmap(X[names].corr(method="spearman").abs(), linkage=artifacts
 
 # a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides
 signed = result.bar("Adjusted", value="signed_neg_log10_p", symmetric=True)
+
+# pale bars where the FDR is 0.05 or more, and thin colour rows, one for each result
+faded = result.bar("Adjusted", title="−log10 p", fade=True)
+rows = association_rows({"Model A": result, "Model B": other_result}, "Adjusted", cap=10)
 
 # a feature × tier effect matrix for the right correlation panel
 panel = result.matrix(value="log2_effect")

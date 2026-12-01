@@ -30,8 +30,18 @@ DIVERGING_COLORS: tuple[str, ...] = (
     "#3E152B", "#682549", "#943869", "#C24D8B", "#E670AC",
 )  # fmt: skip
 
+#: The scale of the colour rows below the heatmap (for example a signed -log10 p or
+#: an aligned effect), symmetric about 0: lilac to gold with a black middle, so
+#: that a row value does not look like a correlation of the panel. Both arms have
+#: the same lightness at each step.
+ROWS_COLORS: tuple[str, ...] = (
+    "#C191F6", "#9972C4", "#735594", "#4F3A67", "#2E203D", "#0D0D0D",
+    "#352401", "#5A4003", "#825E06", "#AD7E0B", "#D9A011",
+)  # fmt: skip
+
 SEQUENTIAL_CMAP = LinearSegmentedColormap.from_list("eigen_sequential", SEQUENTIAL_COLORS)
 DIVERGING_CMAP = LinearSegmentedColormap.from_list("eigen_diverging", DIVERGING_COLORS)
+ROWS_CMAP = LinearSegmentedColormap.from_list("eigen_rows", ROWS_COLORS)
 
 #: The colours of the IBSI family groups (catalog column ``family_group``) in every
 #: figure: orchid, chartreuse and mint, one set for every background. A filled point

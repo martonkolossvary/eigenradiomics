@@ -407,7 +407,7 @@ def plot_score_correlations(
         fig.colorbar(
             ScalarMappable(norm=norm, cmap=DIVERGING_CMAP), cax=bar, orientation="horizontal"
         )
-        bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="left", pad=2)
+        bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="center", pad=2)
         bar.tick_params(labelsize=small, length=2)
         return bar
 

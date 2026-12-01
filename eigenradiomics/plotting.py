@@ -33,6 +33,8 @@ from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     NO_VALUE_COLOR,
     NOT_ASSIGNED_COLOR,
     ROW_FADE,
+    ROWS_CMAP,
+    ROWS_COLORS,
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
     UNASSIGNED_BRANCH,
@@ -157,14 +159,15 @@ class ColorRows:
     significant : DataFrame of bool, optional
         The shape of *data*. A cell where it is False is pale: its colour mixed
         with 80% white. A pale cell keeps a fifth of its colour, so it is never
-        pure white: on the black middle of :data:`DIVERGING_CMAP` it is light
-        grey, and a missing value stays the only white cell.
+        pure white: on the black middle of the scale it is light grey, and a
+        missing value stays the only white cell.
     label : str
         The title of the colour bar of the rows in the legend band.
     fade_label : str
         The legend entry of the pale cells, for example ``"FDR ≥ 0.05"``.
     cmap : str or Colormap
-        :data:`DIVERGING_CMAP` by default.
+        :data:`ROWS_CMAP` by default: lilac to gold with a black middle, apart
+        from the scale of the correlation panel and of the heatmap.
     vmin, vmax : float, optional
         The limits of the scale. By default it is symmetric about zero, up to
         the largest absolute value.
@@ -181,7 +184,7 @@ class ColorRows:
     significant: pd.DataFrame | None = None
     label: str = "Value"
     fade_label: str = "Not significant"
-    cmap: str | Colormap = field(default_factory=lambda: DIVERGING_CMAP)
+    cmap: str | Colormap = field(default_factory=lambda: ROWS_CMAP)
     vmin: float | None = None
     vmax: float | None = None
     cap: float | None = None
@@ -1084,8 +1087,13 @@ def plot_clustered_heatmap(
                 )
         if fades:
             blocks.append(hl.swatch_block("Bars", list(fades.items()), band))
+        shown_fades: set[str] = set()  # one pale entry for each rule of the colour rows
         for index, (low, high, row_cmap) in row_scales.items():
             color_rows = cast(ColorRows, tracks[index])
+            fade = color_rows.fade_label if faded[index].any() else None
+            if fade in shown_fades:
+                fade = None
+            shown_fades.add(fade or "")
             shown = track_values[index]
             finite = shown[np.isfinite(shown)]
             aligned = color_rows.align is not None and color_rows.label == "Value"
@@ -1096,9 +1104,10 @@ def plot_clustered_heatmap(
                     low,
                     high,
                     no_value=bool(np.isnan(shown).any()),
-                    fade=color_rows.fade_label if faded[index].any() else None,
+                    fade=fade,
                     fade_white=ROW_FADE,
                     open_ends=(bool((finite < low).any()), bool((finite > high).any())),
+                    group="rows",
                 )
             )
         if corr_panel is not None and panel_values is not None:
@@ -1367,8 +1376,19 @@ def _draw_block(
     from matplotlib.patches import Polygon, Rectangle
 
     x, y, _, _ = box
-    fig.text(x / W, 1 - y / H, block.title, ha="left", va="top", fontsize=hl.FONT, weight="bold")
-    body = y + hl.line_height() + 0.6
+    lines = block.lines or [block.title]
+    centred = block.kind == "colorbar"  # a colour bar title stands centred over its bar
+    fig.text(
+        (x + block.bar_x + hl.CBAR_LENGTH / 2 if centred else x) / W,
+        1 - y / H,
+        "\n".join(lines),
+        ha="center" if centred else "left",
+        va="top",
+        fontsize=hl.FONT,
+        weight="bold",
+        multialignment="center" if centred else "left",
+    )
+    body = y + len(lines) * hl.line_height() + 0.6
     q = hl.SWATCH
 
     def square(sx: float, sy: float, color: Any) -> None:
@@ -1412,9 +1432,9 @@ def _draw_block(
         cax.tick_params(axis="x", length=1.5, width=0.4, pad=1)
         for spine in cax.spines.values():
             spine.set_linewidth(0.4)
-        sy = body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
+        sx, sy = bar_x, body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
         if block.fade:  # a swatch of the pale scale
-            sax = fig.add_axes((x / W, 1 - (sy + q) / H, q / W, q / H))
+            sax = fig.add_axes((sx / W, 1 - (sy + q) / H, q / W, q / H))
             scale = pale(block.cmap(np.linspace(0.0, 1.0, 64))[None, :, :], block.fade_white)
             sax.imshow(scale, aspect="auto", interpolation="nearest")
             sax.set_xticks([])
@@ -1423,11 +1443,11 @@ def _draw_block(
             for spine in sax.spines.values():
                 spine.set_linewidth(0.3)
                 spine.set_edgecolor("0.3")
-            label(x + q + 1.0, sy + q / 2, block.fade)
+            label(sx + q + 1.0, sy + q / 2, block.fade)
             sy += hl.ROW_PITCH
         if block.no_value:
-            square(x, sy, NO_VALUE_COLOR)
-            label(x + q + 1.0, sy + q / 2, "No value")
+            square(sx, sy, NO_VALUE_COLOR)
+            label(sx + q + 1.0, sy + q / 2, "No value")
         return
     for k, (name, color) in enumerate(block.items):
         column, row = divmod(k, block.rows)

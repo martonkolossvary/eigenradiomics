@@ -19,6 +19,9 @@ import pandas as pd
 import pytest
 
 from eigenradiomics import (
+    Bar,
+    ColorRows,
+    CorrPanel,
     compute_mediation_effects,
     compute_score_correlations,
     plot_clustered_heatmap,
@@ -27,6 +30,7 @@ from eigenradiomics import (
     plot_module_composition,
     plot_module_hubs,
     plot_module_trait_heatmap,
+    plot_rwas_manhattan,
     plot_score_correlations,
     plot_volcano,
 )
@@ -295,6 +299,113 @@ def test_clustered_heatmap_with_colour_rows_keeps_the_gap_and_the_page(
     titles = _legend_titles(fig)
     assert ("Bars" in titles) and ("Signed −log10 p" in titles)
     assert ("FDR ≥ 0.05" in _legend_entries(fig, "Signed −log10 p")) == (significant != "all")
+    plt.close(fig)
+
+
+def _legend_bars(fig) -> list:
+    """The colour bars of the heatmap legend band (a gradient of 1 x 256), in block order."""
+    return [ax for ax in fig.axes if ax.images and ax.images[0].get_array().shape[:2] == (1, 256)]
+
+
+def _title_offsets(fig) -> list[float]:
+    """The offset (mm) of each colour bar title from the centre of its bar, along the bar."""
+    fig.set_dpi(300)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    offsets = []
+    for ax in _legend_bars(fig):  # the heatmap: the bold text right above the bar
+        bar = ax.get_window_extent(renderer)
+        above = []
+        for text in fig.texts:
+            box = text.get_window_extent(renderer)
+            overlaps = box.x0 < bar.x1 and box.x1 > bar.x0
+            if text.get_fontweight() == "bold" and box.y0 >= bar.y1 - 1 and overlaps:
+                above.append(box)
+        title = min(above, key=lambda box: box.y0 - bar.y1)
+        offsets.append(_mm(fig, (title.x0 + title.x1 - bar.x0 - bar.x1) / 2))
+    for ax in [ax for ax in fig.axes if hasattr(ax, "_colorbar")]:  # a Matplotlib colour bar
+        bar = ax.get_window_extent(renderer)
+        if ax.title.get_text():  # its title over the bar
+            title = ax.title.get_window_extent(renderer)
+            offsets.append(_mm(fig, (title.x0 + title.x1 - bar.x0 - bar.x1) / 2))
+        elif bar.height > bar.width:  # its label along a standing bar
+            label = ax.yaxis.label.get_window_extent(renderer)
+            offsets.append(_mm(fig, (label.y0 + label.y1 - bar.y0 - bar.y1) / 2))
+        else:  # its label under a lying bar
+            label = ax.xaxis.label.get_window_extent(renderer)
+            offsets.append(_mm(fig, (label.x0 + label.x1 - bar.x0 - bar.x1) / 2))
+    return offsets
+
+
+def test_every_colour_bar_title_is_centred_on_its_bar() -> None:
+    from tests.test_heatmap_layout import _figure
+
+    rng = np.random.default_rng(4)
+    heatmap = _quiet(lambda: _figure(n=150, n_rows=3))  # the |r|, rows and panel scales
+    assert len(_legend_bars(heatmap)) == 3
+    df, z, labels = _blocks(n_per=20)
+    long_title = "A long title of the colour rows that has to wrap into two lines"
+    rows = ColorRows(pd.DataFrame(rng.normal(size=(60, 2)), index=df.index), label=long_title)
+    wrapped = _quiet(lambda: plot_clustered_heatmap(df, linkage=z, bottom=[rows]))
+    titles = [t.get_text() for t in wrapped.texts if t.get_fontweight() == "bold"]
+    assert long_title not in titles and any("\n" in t for t in titles)  # balanced lines
+    r = pd.DataFrame(rng.uniform(-0.6, 0.6, (4, 3)), index=[f"M{i}" for i in range(4)])
+    trait = _quiet(lambda: plot_module_trait_heatmap({"r": r, "p": r.abs(), "p_fdr": r.abs()}))
+    result = _volcano_result(n_tiers=1)
+    names = result.table["feature"].unique()
+    corr = CorrPanel(pd.DataFrame(rng.uniform(-1, 1, (len(names), 2)), index=names))
+    rwas = _quiet(lambda: plot_rwas_manhattan(result, corr_panel=corr))
+    scores = _quiet(lambda: plot_score_correlations(_scores(6, 4)))
+    for fig, count in ((heatmap, 3), (wrapped, 2), (trait, 1), (rwas, 1), (scores, 1)):
+        offsets = _title_offsets(fig)
+        assert len(offsets) == count and max(map(abs, offsets)) <= 0.05, offsets
+        _clean(fig)
+        plt.close(fig)
+
+
+def test_two_row_tracks_keep_their_scales_together_with_one_pale_entry() -> None:
+    from tests.test_heatmap_layout import _network
+
+    rng = np.random.default_rng(11)
+    n, rule = 540, "FDR ≥ 0.05"
+    sim, z, labels = _network(rng, n, 6, 0.1, False)
+    names = list(sim.index)
+    p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
+    two = pd.DataFrame(rng.normal(0, 0.3, (n, 2)), index=names, columns=["Comparison 1", "Second"])
+    one = pd.DataFrame(rng.normal(0, 0.2, (n, 1)), index=names, columns=["Comparison 3 (subset)"])
+    columns = [f"Measure {chr(65 + k)}{' at baseline' if k % 3 == 0 else ''}" for k in range(13)]
+    corr = pd.DataFrame(rng.uniform(-0.6, 0.6, (n, 13)), index=names, columns=columns)
+    groups = {"First group": columns[:5], "Second group": columns[5:9], "Third group": columns[9:]}
+    fig = _quiet(
+        lambda: plot_clustered_heatmap(
+            sim.abs(),
+            linkage=z,
+            cluster_labels=labels,
+            bottom=[
+                Bar(p, title="−log10 p", reference=1.3, significant=p > 1.3, fade_label=rule),
+                ColorRows(
+                    two, significant=two.abs() > 0.3, label="Aligned effect (SD)", fade_label=rule
+                ),
+                ColorRows(
+                    one,
+                    significant=one.abs() > 0.2,
+                    label="Aligned effect (SD per 1 unit A)",
+                    fade_label=rule,
+                ),
+            ],  # fmt: skip
+            right=CorrPanel(corr, groups=groups, label="Aligned Spearman r"),
+            colorbar_label="|Spearman r| at baseline",
+            show_module_edges=True,
+        )
+    )
+    _clean(fig, (180.0, 170.0))
+    assert _heatmap_gap(fig) == pytest.approx(GAP, abs=0.12)
+    renderer = fig.canvas.get_renderer()
+    heat, first, second, panel = (ax.get_window_extent(renderer) for ax in _legend_bars(fig))
+    assert first.y0 == pytest.approx(second.y0)  # the scales of the rows: one band row
+    assert _mm(fig, second.x0 - first.x1) <= 12  # side by side, no block between them
+    assert panel.y1 < second.y0 or panel.x0 > second.x1  # the panel scale after them
+    assert [t.get_text() for t in fig.texts].count(rule) == 2  # one for bars, one for cells
     plt.close(fig)
 
 

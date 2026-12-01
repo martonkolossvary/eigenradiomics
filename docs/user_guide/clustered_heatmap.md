@@ -197,13 +197,20 @@ fig = plot_clustered_heatmap(
 )
 ```
 
+- The rows have a scale of their own, `ROWS_CMAP`: lilac to gold with a black
+  middle. The panel keeps azure to pink and the heatmap the lime glow, so that a
+  reader does not take a row value for a correlation. Both arms have the same
+  lightness at each step, and the two ends stay apart for normal vision and the
+  three colour-vision deficiencies. `cmap` sets another scale.
 - A pale cell is its colour mixed with 80% white. It keeps a fifth of its
   colour, so it is never white: on the black middle of the scale it is light
   grey. White is a missing value ("No value").
 - The rows get their own colour bar in the legend band, with the pale scale and
   "No value" when the rows have them. The scale is symmetric about zero; `cap`
   ends it, so that a larger value gets the end colour and the end tick reads
-  "≥10". `vmin` and `vmax` set the limits yourself.
+  "≥10". `vmin` and `vmax` set the limits yourself. The scales of all colour
+  rows stand side by side, in the order of the tracks, and the pale entry shows
+  once for each rule.
 - `align` turns each cell to its module's direction, as `Bar` does. A row name
   follows the rules of a track title.
 
@@ -265,9 +272,12 @@ print. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
 All legends sit in one band at the bottom, from the left edge of the tree (or of
 the row titles, when they reach further) to the right edge of the plots: the
 heatmap scale, the heatmap halves, the modules, each top strip, the pale bars,
-the scale of each set of colour rows and the panel scale. The blocks of a row spread over the full width and
-wrap to a new row on a narrow page; a lone panel scale stands under the panel. The
-Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
+the scale of each set of colour rows and the panel scale. The blocks of a row
+spread over the full width and wrap to a new row on a narrow page; the scales of
+the colour rows stay together, and a lone panel scale stands under the panel.
+Each colour bar title stands centred over its bar: a longer title widens its
+block, and a title wider than 1.5 bars wraps into lines of about equal length.
+The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
 in R order) with the unassigned label last, and more than 12 entries end with
 "+ k more".
 
@@ -295,9 +305,9 @@ in R order) with the unassigned label last, and more than 12 entries end with
 - **Tree**: a branch whose features are all in one module takes a darker line
   version of the module colour; branches that join modules are grey, and branches
   of unassigned features light grey.
-- **Scales**: `SEQUENTIAL_CMAP` and `DIVERGING_CMAP` (also as colour lists,
-  `SEQUENTIAL_COLORS` and `DIVERGING_COLORS`) are public in
-  `eigenradiomics.plotting`, for other figures in the same style.
+- **Scales**: `SEQUENTIAL_CMAP`, `DIVERGING_CMAP` and `ROWS_CMAP` (also as
+  colour lists, `SEQUENTIAL_COLORS`, `DIVERGING_COLORS` and `ROWS_COLORS`) are
+  public in `eigenradiomics.plotting`, for other figures in the same style.
 
 ```python
 from eigenradiomics import rename_modules

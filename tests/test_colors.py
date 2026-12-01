@@ -6,11 +6,13 @@ import warnings
 
 import numpy as np
 import pytest
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgba
 
 from eigenradiomics._colors import (
     DIVERGING_CMAP,
     DIVERGING_COLORS,
+    ROWS_CMAP,
+    ROWS_COLORS,
     SEQUENTIAL_CMAP,
     SEQUENTIAL_COLORS,
     _distance,
@@ -23,6 +25,7 @@ from eigenradiomics._colors import (
     line_on,
     luminance,
     module_palette,
+    pale,
     strip_palette,
 )
 
@@ -117,3 +120,21 @@ def test_line_colours_show_on_white_and_on_dark_cells() -> None:
     assert line_on(DIVERGING_CMAP, 0.5) == "white"  # the black middle
     assert line_on(LinearSegmentedColormap.from_list("w", ["white", "white"]), 0.5) == "0.15"
     assert len(SEQUENTIAL_COLORS) == len(DIVERGING_COLORS) == 11
+
+
+def test_the_rows_scale_stays_apart_from_the_panel_and_the_heatmap() -> None:
+    lab = _oklab(_rgb(list(ROWS_COLORS)))
+    assert len(ROWS_COLORS) == 11 and ROWS_COLORS[5] == "#0D0D0D"  # the black middle
+    np.testing.assert_allclose(lab[:5, 0][::-1], lab[6:, 0], atol=0.002)  # one lightness per step
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+    assert np.ptp(hue[:5]) < 1 and np.ptp(hue[6:]) < 1.5  # lilac and gold
+    views = _views(list(ROWS_COLORS))
+    assert _distance(views[:, [0]], views[:, [10]])[0, 0] >= 9.9  # the ends, for any reader
+    assert min(_distance(views[:, [k]], views[:, [k + 1]])[0, 0] for k in range(10)) >= 11.2
+    strong = views[:1, [0, 1, 2, 8, 9, 10]]
+    for scale, far in ((DIVERGING_CMAP, 9.8), (SEQUENTIAL_CMAP, 14.5)):
+        other = _views([to_hex(scale(t)) for t in np.linspace(0, 1, 64)])
+        assert _distance(strong, other[:1]).min() >= far
+    paled = _views([to_hex(pale(to_rgba(c), 0.8)) for c in ROWS_COLORS])
+    assert _distance(paled, _views(["#FFFFFF"])).min() >= 5.4  # a pale cell is never white
+    assert to_hex(ROWS_CMAP(0.0)) == "#c191f6" and to_hex(ROWS_CMAP(1.0)) == "#d9a011"

@@ -14,7 +14,9 @@ Rules:
 - All legends sit in one band at the bottom, from the left edge of the tree (or
   of the row titles, when they reach further) to the right edge of the plots.
   The blocks of a row spread over the full width, and they wrap to a new row
-  when the width is too small.
+  when the width is too small. The scales of the colour rows stay together.
+- A colour bar title stands centred over its bar; a title wider than the bar
+  widens its block, and a very long one wraps.
 - The page width is fixed. Above the height limit of the page, the heatmap
   shrinks and the parts are centred across the width. A fixed page also
   centres them down the height. The text stays 7 pt on every page.
@@ -60,6 +62,7 @@ SWATCH = 2.2
 ROW_PITCH = 3.0  # one legend row
 CBAR_LENGTH = 32.0
 CBAR_THICKNESS = 2.2
+CBAR_TITLE = 1.5 * CBAR_LENGTH  # a longer colour bar title wraps
 BLOCK_GAP = 4.0
 COLUMN_GAP = 2.0  # between the columns of a swatch block
 ROW_GAP = 3.0  # between legend rows
@@ -90,6 +93,19 @@ def text_width(labels: Sequence[Any], points: float = FONT, bold: bool = False) 
     font = FontProperties(size=points, weight="bold" if bold else "normal")
     widths = [measure.get_text_width_height_descent(line, font, ismath=False)[0] for line in lines]
     return max(widths) * MM_PER_PT
+
+
+def balanced_wrap(text: str, room: float, points: float = FONT, bold: bool = False) -> list[str]:
+    """Wrap *text* into lines of at most *room* mm and of about equal length."""
+    lines = wrap(text, room, points, bold)
+    if len(lines) > 1:  # the narrowest width with the same number of lines
+        low = text_width(str(text).split(), points, bold)
+        for _ in range(12):
+            middle = (low + room) / 2
+            fits = len(wrap(text, middle, points, bold)) <= len(lines)
+            low, room = (low, middle) if fits else (middle, room)
+        lines = wrap(text, room, points, bold)
+    return lines
 
 
 def wrap(text: str, width: float, points: float = FONT, bold: bool = False) -> list[str]:
@@ -160,6 +176,8 @@ class Block:
     tick_labels: list[str] = field(default_factory=list)
     vmin: float = 0.0
     vmax: float = 1.0
+    lines: list[str] = field(default_factory=list)  # a colour bar: the lines of the title
+    group: str | None = None  # the blocks of one group stay together in one row
     no_value: bool = False  # a colour bar: add a "No value" swatch
     fade: str | None = None  # a colour bar: add a swatch of the pale scale with this label
     fade_white: float = 0.0  # the share of white in the pale scale
@@ -182,12 +200,15 @@ def colorbar_block(
     fade: str | None = None,
     fade_white: float = 0.0,
     open_ends: tuple[bool, bool] = (False, False),
+    group: str | None = None,
 ) -> Block:
     """Return a colour bar block with five ticks; the tick text may reach past the bar ends.
 
-    *fade* adds a swatch of the scale mixed with a share *fade_white* of white,
-    with this label. An open end (values past it get the end colour) writes
-    "≤" or "≥" before its end tick.
+    The title stands centred over the bar: a title wider than the bar widens the
+    block, and a title wider than 1.5 bars wraps into lines of about equal
+    length. *fade* adds a swatch of the scale mixed with a share *fade_white* of
+    white, with this label. An open end (values past it get the end colour)
+    writes "≤" or "≥" before its end tick.
     """
     ticks = [
         float(t)
@@ -201,14 +222,16 @@ def colorbar_block(
         labels[-1] = "≥" + labels[-1]
     left = text_width(labels[:1]) / 2
     right = text_width(labels[-1:]) / 2
-    width = max(left + CBAR_LENGTH + right, text_width([title], bold=True))
-    height = line_height() + 0.6 + CBAR_THICKNESS + 0.6 + line_height()
-    if fade:
-        width = max(width, SWATCH + 1.0 + text_width([fade]))
-        height += ROW_PITCH
-    if no_value:
-        width = max(width, SWATCH + 1.0 + text_width(["No value"]))
-        height += ROW_PITCH
+    lines = balanced_wrap(title, CBAR_TITLE, bold=True)
+    title_w = text_width(lines, bold=True)
+    centre = max(title_w / 2, left + CBAR_LENGTH / 2)  # the bar centre, from the block edge
+    bar_x = centre - CBAR_LENGTH / 2
+    width = max(centre + title_w / 2, bar_x + CBAR_LENGTH + right)
+    height = len(lines) * line_height() + 0.6 + CBAR_THICKNESS + 0.6 + line_height()
+    for entry in [fade, "No value" if no_value else None]:  # swatch rows under the bar
+        if entry:
+            width = max(width, bar_x + SWATCH + 1.0 + text_width([entry]))
+            height += ROW_PITCH
     return Block(
         "colorbar",
         title,
@@ -218,10 +241,12 @@ def colorbar_block(
         vmin=vmin,
         vmax=vmax,
         no_value=no_value,
+        lines=lines,
+        group=group,
         fade=fade,
         fade_white=fade_white,
         anchor=anchor,
-        bar_x=left,
+        bar_x=bar_x,
         w=width,
         h=height,
     )
@@ -295,16 +320,7 @@ def place_titles(
     """
     placed: list[tuple[list[str], float, float]] = []
     for text, first, last in titles:
-        room = max((last - first + 3) * cell - TITLE_GAP, 20.0)
-        lines = wrap(text, room)
-        if len(lines) > 1:  # balance: the narrowest width with the same number of lines
-            low = text_width(str(text).split())
-            for _ in range(12):
-                middle = (low + room) / 2
-                low, room = (
-                    (low, middle) if len(wrap(text, middle)) <= len(lines) else (middle, room)
-                )
-            lines = wrap(text, room)
+        lines = balanced_wrap(text, max((last - first + 3) * cell - TITLE_GAP, 20.0))
         placed.append((lines, text_width(lines), (first + last + 1) / 2 * cell))
     widths = [width for _, width, _ in placed]
     wanted = [centre for _, _, centre in placed]
@@ -488,29 +504,48 @@ def compute_layout(
     if titles:
         x0 = min(x0, x_heat - title_col)
     x_max = (x_panel + panel_w + parts.overhang) if parts.panel_cols else x_heat + side + gutter
-    rows: list[list[int]] = []
-    current: list[int] = []
+    # Consecutive blocks of one group form one unit, BLOCK_GAP apart; a unit wider
+    # than the band falls apart into single blocks.
+    blocks = parts.blocks
+    units: list[list[int]] = []
+    for index, block in enumerate(blocks):
+        if units and block.group is not None and blocks[units[-1][-1]].group == block.group:
+            units[-1].append(index)
+        else:
+            units.append([index])
+
+    def unit_width(unit: list[int]) -> float:
+        return sum(blocks[i].w for i in unit) + BLOCK_GAP * (len(unit) - 1)
+
+    units = [
+        part
+        for unit in units
+        for part in ([unit] if x0 + unit_width(unit) <= x_max else [[i] for i in unit])
+    ]
+    rows: list[list[list[int]]] = []
+    current: list[list[int]] = []
     used = 0.0
-    for index, block in enumerate(parts.blocks):
-        need = block.w if not current else used + BLOCK_GAP + block.w
+    for unit in units:
+        need = unit_width(unit) if not current else used + BLOCK_GAP + unit_width(unit)
         if current and x0 + need > x_max:
             rows.append(current)
-            current, need = [], block.w
-        current.append(index)
+            current, need = [], unit_width(unit)
+        current.append(unit)
         used = need
     if current:
         rows.append(current)
     for row in rows:
-        widths = [parts.blocks[i].w for i in row]
-        spread = (x_max - x0 - sum(widths)) / (len(row) - 1) if len(row) > 1 else 0.0
+        spread = (x_max - x0 - sum(map(unit_width, row))) / (len(row) - 1) if len(row) > 1 else 0.0
         x = x0
-        if len(row) == 1 and parts.blocks[row[0]].anchor == "panel":
-            x = max(x0, x_max - parts.blocks[row[0]].w)  # a lone panel scale under the panel
+        if len(row) == 1 and len(row[0]) == 1 and blocks[row[0][0]].anchor == "panel":
+            x = max(x0, x_max - blocks[row[0][0]].w)  # a lone panel scale under the panel
         row_h = 0.0
-        for i in row:
-            boxes[f"legend{i}"] = (x, y, parts.blocks[i].w, parts.blocks[i].h)
-            x += parts.blocks[i].w + max(BLOCK_GAP, spread)
-            row_h = max(row_h, parts.blocks[i].h)
+        for unit in row:
+            for i in unit:
+                boxes[f"legend{i}"] = (x, y, blocks[i].w, blocks[i].h)
+                x += blocks[i].w + BLOCK_GAP
+                row_h = max(row_h, blocks[i].h)
+            x += max(BLOCK_GAP, spread) - BLOCK_GAP
         y += row_h + ROW_GAP
     y += m - (ROW_GAP if rows else 0.0)
     return Layout(boxes, width, y, side, x_heat - title_pad, group_y, x_max)

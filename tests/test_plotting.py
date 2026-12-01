@@ -36,6 +36,7 @@ from eigenradiomics._colors import (  # noqa: E402
     DIVERGING_CMAP,
     NO_VALUE_COLOR,
     ROW_FADE,
+    ROWS_CMAP,
     line_color,
     pale,
 )
@@ -1177,7 +1178,7 @@ def test_color_rows_draw_one_thin_row_per_column():
     fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=[rows])
     ax = _image_axes(fig, (3, 30))[0]
     values = data.reindex(order).to_numpy().T
-    expected = DIVERGING_CMAP(Normalize(-10, 10)(values))
+    expected = ROWS_CMAP(Normalize(-10, 10)(values))  # a scale of its own, not the panel's
     off = ~significant.reindex(order).to_numpy().T & np.isfinite(values)
     expected[off] = pale(expected[off], ROW_FADE)
     expected[~np.isfinite(values)] = to_rgba(NO_VALUE_COLOR)
@@ -1195,7 +1196,7 @@ def test_color_rows_draw_one_thin_row_per_column():
     turned = ColorRows(data, align=pd.Series(-1.0, index=names))  # all cells full colour
     fig = plot_clustered_heatmap(df, linkage=z, bottom=[turned, data[["First"]]])
     shown = np.asarray(_image_axes(fig, (3, 30))[0].images[0].get_array())
-    np.testing.assert_allclose(shown[0], DIVERGING_CMAP(Normalize(-14, 14)(-values[0])))
+    np.testing.assert_allclose(shown[0], ROWS_CMAP(Normalize(-14, 14)(-values[0])))
     assert {"Aligned value", "Value"} <= set(_legend_titles(fig))
     assert _legend_entries(fig, "Aligned value") == ["No value"]
     plt.close(fig)

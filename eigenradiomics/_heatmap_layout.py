@@ -8,8 +8,9 @@ Rules:
 - Right of the heatmap: the feature names (up to 40 features), then the panel,
   one column per variable and an empty column between groups.
 - Below the heatmap: the bottom tracks (11% of the heatmap side, 10 to 16 mm),
-  or colour rows of 2.5 mm each. The rotated variable names of the panel use
-  the same band.
+  or colour rows of 2.5 mm each. Consecutive tracks of colour rows join into
+  one block, with no gap and one row pitch. The rotated variable names of the
+  panel use the same band.
 - All row titles (top strips and bottom tracks) end on one vertical line.
 - All legends sit in one band at the bottom, from the left edge of the tree (or
   of the row titles, when they reach further) to the right edge of the plots,
@@ -434,6 +435,20 @@ def page_size(page: Any) -> tuple[float, float | None, bool]:
     return width, height, fixed
 
 
+def row_blocks(rows_of: Sequence[Sequence[str]], joins: Sequence[bool]) -> dict[int, int]:
+    """Return the first track of the block of each track of colour rows.
+
+    A track of colour rows that joins (``joins``) a track of colour rows right
+    above it belongs to the block of that track.
+    """
+    first: dict[int, int] = {}
+    for index, names in enumerate(rows_of):
+        if names:
+            joined = index > 0 and joins[index] and bool(rows_of[index - 1])
+            first[index] = first[index - 1] if joined else index
+    return first
+
+
 def row_height(names: Sequence[Any]) -> float:
     """Return the height of one colour row: 2.5 mm, and a line more for each line of a name."""
     tallest = max([1, *(len(str(name).split("\n")) for name in names)])
@@ -515,6 +530,12 @@ class Parts:
     blocks: list[Block]
     low_tick: float = 0.0  # the lowest tick of the last track, as a share of its height
     track_rows: list[list[str]] = field(default_factory=list)  # each track: its row names
+    track_joins: list[bool] = field(default_factory=list)  # each track: joins the rows above
+
+    @property
+    def row_blocks(self) -> dict[int, int]:
+        """The first track of the block of each track of colour rows."""
+        return row_blocks(self.rows_of, self.track_joins or [False] * len(self.rows_of))
 
     @property
     def rows_of(self) -> list[list[str]]:
@@ -638,9 +659,17 @@ def compute_layout(
     track_h = max(track_h, tallest * line + 0.5)
     # The drawn extent under the heatmap: the tracks (with the half of the
     # lowest tick label), then the feature names (1 pt from their axes).
+    # A block of joined colour rows: no gap, and one row pitch for all its rows.
+    block_of = parts.row_blocks
+    pitch = {
+        start: row_height([n for i, f in block_of.items() if f == start for n in parts.rows_of[i]])
+        for start in set(block_of.values())
+    }
     under_heat, track_y = 0.0, y + TRACK_GAP
     for index, track_names in enumerate(parts.rows_of):
-        h = len(track_names) * row_height(track_names) if track_names else track_h
+        if index in block_of and block_of[index] != index:
+            track_y -= TRACK_GAP  # this track joins the colour rows above it
+        h = len(track_names) * pitch[block_of[index]] if track_names else track_h
         boxes[f"track{index}"] = (x_heat, track_y, side, h)
         under_heat = track_y + h - y
         track_y += h + TRACK_GAP

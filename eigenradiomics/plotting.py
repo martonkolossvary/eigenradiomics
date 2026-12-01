@@ -180,6 +180,11 @@ class ColorRows:
         Turn each cell to its module's direction: the value times the sign of
         the feature's kME with its own module, as :class:`Bar` does. With the
         default label, the scale is "Aligned value".
+    join : bool, default=True
+        Join the track of colour rows right above this one into one block: no
+        gap, one frame, one row pitch and the thin white line between all rows.
+        Each track keeps its own scale, colour bar and pale rule. False keeps
+        the 2 mm gap, for rows that show another kind of value.
     """
 
     data: pd.DataFrame
@@ -191,6 +196,7 @@ class ColorRows:
     vmax: float | None = None
     cap: float | None = None
     align: pd.DataFrame | pd.Series | None = None
+    join: bool = True
 
     def limits(self, values: NDArray) -> tuple[float, float]:
         """Return the limits of the scale for the drawn *values*."""
@@ -1079,6 +1085,8 @@ def plot_clustered_heatmap(
         [str(name) for name in track.data.columns] if isinstance(track, ColorRows) else []
         for track in tracks
     ]
+    track_joins = [isinstance(track, ColorRows) and track.join for track in tracks]
+    block_of = hl.row_blocks(track_rows, track_joins)  # consecutive colour rows join
     strip_titles = [strip.title or f"strip {index + 1}" for index, strip in enumerate(strips)]
     low_tick = 0.0  # where the lowest tick of the last track stands, as a share of its height
     if len(tracks) - 1 in scales:
@@ -1175,6 +1183,7 @@ def plot_clustered_heatmap(
             blocks=blocks,
             low_tick=low_tick,
             track_rows=track_rows,
+            track_joins=track_joins,
         )
 
     grid = hl.fit_layout(measured(names is not None), page)
@@ -1186,8 +1195,8 @@ def plot_clustered_heatmap(
 
     fig = plt.figure(figsize=(W / 25.4, H / 25.4))
 
-    def axes(key: str) -> Axes:
-        x, y, w, h = boxes[key]
+    def axes(key: str, box: tuple[float, float, float, float] | None = None) -> Axes:
+        x, y, w, h = box or boxes[key]
         ax = fig.add_axes((x / W, 1 - (y + h) / H, w / W, h / H))
         ax.grid(False)  # a global style may switch grids on
         return ax
@@ -1294,24 +1303,35 @@ def plot_clustered_heatmap(
     # row names end on the title line. A pale bar or cell: FDR >= alpha.
     bar_axes: list[Axes] = []
     row_axes: list[Axes] = []
+
+    def row_cells(i: int) -> NDArray:  # the cells of track i on its own scale
+        low, high, row_cmap = row_scales[i]
+        cells: NDArray = row_cmap(Normalize(low, high)(np.ma.masked_invalid(track_values[i])))
+        cells[faded[i]] = pale(cells[faded[i]], ROW_FADE)
+        return cells
+
     for index, (track, shown) in enumerate(zip(tracks, track_values, strict=True)):
-        ax = axes(f"track{index}")
+        if block_of.get(index, index) != index:
+            continue  # drawn in the block of the colour rows above it
         x, y, w, h = boxes[f"track{index}"]
-        if isinstance(track, ColorRows):
-            low, high, row_cmap = row_scales[index]
-            cells = row_cmap(Normalize(low, high)(np.ma.masked_invalid(shown)))
-            cells[faded[index]] = pale(cells[faded[index]], ROW_FADE)
+        members = [i for i, start in block_of.items() if start == index] or [index]
+        if isinstance(track, ColorRows):  # one block: one frame, one row pitch
+            h = sum(boxes[f"track{i}"][3] for i in members)
+            ax = axes("", (x, y, w, h))
+            cells = np.concatenate([row_cells(i) for i in members])
             ax.imshow(cells, aspect="auto", interpolation="nearest")
-            for k in range(1, len(shown)):  # thin white lines between the rows
+            for k in range(1, len(cells)):  # thin white lines between all the rows
                 ax.axhline(k - 0.5, color="white", linewidth=0.6, zorder=2)
             ax.set_yticks([])
             for spine in ax.spines.values():
                 spine.set_linewidth(0.5)
-            for k, name in enumerate(track_rows[index]):
-                row_y = y + (k + 0.5) * h / len(shown)
+            row_names = [name for i in members for name in track_rows[i]]
+            for k, name in enumerate(row_names):
+                row_y = y + (k + 0.5) * h / len(row_names)
                 text(grid.title_right, row_y, name, ha="right", va="center")
             row_axes.append(ax)
         else:
+            ax = axes(f"track{index}")
             limits, ticks, tick_text = scales[index]
             by_module = track.color == "by_module"
             if by_module and module_map is not None and ordered_labels is not None:
@@ -1338,7 +1358,7 @@ def plot_clustered_heatmap(
             text(grid.title_right, y + h / 2, track_titles[index], ha="right", va="center")
             bar_axes.append(ax)
         ax.set_xticks([])
-        if index == len(tracks) - 1 and names is not None:
+        if members[-1] == len(tracks) - 1 and names is not None:
             ax.set_xticks(range(n), names, rotation=90, fontsize=hl.FONT)
             ax.tick_params(axis="x", length=0, pad=1)
 

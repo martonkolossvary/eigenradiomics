@@ -213,6 +213,11 @@ fig = plot_clustered_heatmap(
   once for each rule.
 - `align` turns each cell to its module's direction, as `Bar` does. A row name
   follows the rules of a track title.
+- Consecutive tracks of colour rows join into one block: no gap, one frame, one
+  row pitch, and the same thin white line between all rows, with the row names
+  evenly spaced. Each track keeps its own scale, colour bar and pale rule.
+  `ColorRows(join=False)` keeps the 2 mm gap, for rows that show another kind of
+  value; a bar track between two tracks of rows also keeps them apart.
 
 ## Right correlation panel
 

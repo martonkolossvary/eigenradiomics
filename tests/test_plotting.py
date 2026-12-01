@@ -1195,8 +1195,9 @@ def test_color_rows_draw_one_thin_row_per_column():
     plt.close(fig)
     turned = ColorRows(data, align=pd.Series(-1.0, index=names))  # all cells full colour
     fig = plot_clustered_heatmap(df, linkage=z, bottom=[turned, data[["First"]]])
-    shown = np.asarray(_image_axes(fig, (3, 30))[0].images[0].get_array())
+    shown = np.asarray(_image_axes(fig, (4, 30))[0].images[0].get_array())  # one joined block
     np.testing.assert_allclose(shown[0], ROWS_CMAP(Normalize(-14, 14)(-values[0])))
+    np.testing.assert_allclose(shown[3], ROWS_CMAP(Normalize(-14, 14)(values[0])))  # own scale
     assert {"Aligned value", "Value"} <= set(_legend_titles(fig))
     assert _legend_entries(fig, "Aligned value") == ["No value"]
     plt.close(fig)

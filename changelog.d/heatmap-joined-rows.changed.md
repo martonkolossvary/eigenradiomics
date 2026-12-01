@@ -1,0 +1,1 @@
+Consecutive `ColorRows` tracks join into one block: no gap, one frame, one row pitch and the same thin white line between all rows, with the row names evenly spaced and the module edges through the whole block. Each track keeps its own scale, colour bar and pale rule; `ColorRows(join=False)` keeps the 2 mm gap, and a bar track between two tracks of rows keeps them apart.

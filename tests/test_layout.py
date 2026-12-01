@@ -595,7 +595,7 @@ def test_module_edges_stand_out_from_their_neighbouring_pixels() -> None:
         if abs(ax.get_window_extent(renderer).x0 - heat.x0) < 1
         and abs(ax.get_window_extent(renderer).width - heat.width) < 1
     ]
-    assert len(parts) == 4  # the family strip, the bar track and two tracks of colour rows
+    assert len(parts) == 3  # the family strip, the bar track and one block of colour rows
     for box in parts:
         rows = np.arange(int(height - box.y1) + 3, int(height - box.y0) - 3)
         for stop in stops:
@@ -623,6 +623,65 @@ def test_through_edges_run_from_the_top_strip_to_the_last_track() -> None:
     plt.close(fig)
     with pytest.raises(ValueError, match="show_module_edges must be"):
         _heatmap_case(30, 3, 0, 1, 0, (), edges="always")
+
+
+def _row_blocks(fig) -> list:
+    """The axes of the colour rows (an image of rows x features x RGBA), from the top."""
+    blocks = [ax for ax in fig.axes[1:] if ax.images and ax.images[0].get_array().ndim == 3]
+    blocks = [ax for ax in blocks if ax.images[0].get_array().shape[1] > 1]  # not the strips
+    return sorted(blocks, key=lambda ax: -ax.get_position().y1)
+
+
+@pytest.mark.parametrize(
+    ("layout", "blocks"),
+    [
+        (["bar", 2, 1], [3]),  # a bar track, then two tracks of colour rows: one block
+        ([1, 2, 3], [6]),  # three tracks of 1 to 3 rows
+        ([2, "bar", 1], [2, 1]),  # a bar track between them: no joining across it
+        (["bar", 2, "apart", 1], [2, 1]),  # join=False keeps the gap
+    ],
+)
+def test_consecutive_row_tracks_join_into_one_block(layout, blocks) -> None:
+    from eigenradiomics._heatmap_layout import COLOR_ROW, PLOT_GAP
+    from tests.test_heatmap_layout import _network
+
+    rng = np.random.default_rng(12)
+    sim, z, labels = _network(rng, 300, 6, 0.0, False)
+    names = list(sim.index)
+    p = pd.Series(np.abs(rng.normal(0, 2.5, 300)), index=names)
+    tracks: list = []
+    join = True
+    for k, item in enumerate(layout):
+        if item == "bar":
+            tracks.append(Bar(p, title="−log10 p", significant=p > 1.3, fade_label="FDR ≥ 0.05"))
+        elif item == "apart":
+            join = False
+        else:  # rows of their own scale: 0.3 x k, so that each track gets other limits
+            frame = pd.DataFrame(
+                rng.normal(0, 0.3 * (k + 1), (300, item)),
+                index=names,
+                columns=[f"Row {k}.{j}" for j in range(item)],
+            )
+            tracks.append(ColorRows(frame, label=f"Effect {k}", join=join))
+            join = True
+    fig = _quiet(
+        lambda: plot_clustered_heatmap(sim.abs(), linkage=z, cluster_labels=labels, bottom=tracks)
+    )
+    _clean(fig, (180.0, 170.0))
+    drawn = _row_blocks(fig)
+    assert [ax.images[0].get_array().shape[0] for ax in drawn] == blocks  # rows of each block
+    height = fig.get_size_inches()[1] * 25.4
+    for ax, count in zip(drawn, blocks, strict=True):
+        pitch = ax.get_position().height * height / count
+        assert pitch == pytest.approx(COLOR_ROW)  # one row pitch in a block
+        white = [line for line in ax.get_lines() if line.get_color() == "white"]
+        assert len(white) == count - 1  # the thin line between every two rows
+    if len(drawn) == 2 and "apart" in layout:  # the 2 mm plot gap between two blocks
+        gap = (drawn[0].get_position().y0 - drawn[1].get_position().y1) * height
+        assert gap == pytest.approx(PLOT_GAP)
+    scales = [t.get_text() for t in fig.texts if t.get_text().startswith("Effect")]
+    assert scales == [f"Effect {k}" for k, item in enumerate(layout) if isinstance(item, int)]
+    plt.close(fig)
 
 
 @pytest.mark.parametrize(

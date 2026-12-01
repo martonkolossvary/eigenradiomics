@@ -2257,7 +2257,7 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Visualization</td>
-<td><code>plot_clustered_heatmap</code>, <code>Strip</code>, <code>Bar</code>, <code>CorrPanel</code>, <code>plot_module_composition</code>, <code>plot_module_trait_heatmap</code>, <code>plot_module_hubs</code>, <code>module_palette</code>, <code>module_color_map</code>, <code>rename_modules</code></td>
+<td><code>plot_clustered_heatmap</code>, <code>Strip</code>, <code>Bar</code>, <code>ColorRows</code>, <code>CorrPanel</code>, <code>plot_module_composition</code>, <code>plot_module_trait_heatmap</code>, <code>plot_module_hubs</code>, <code>module_palette</code>, <code>module_color_map</code>, <code>rename_modules</code></td>
 <td><a href="../plotting/">Plotting</a></td>
 </tr>
 <tr>
@@ -2272,7 +2272,7 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Feature models</td>
-<td><code>compute_feature_associations</code>, <code>compute_exposure_effects</code>, <code>FeatureAssociationResult</code>, <code>plot_volcano</code>, <code>plot_forest</code></td>
+<td><code>compute_feature_associations</code>, <code>compute_exposure_effects</code>, <code>FeatureAssociationResult</code>, <code>association_rows</code>, <code>plot_volcano</code>, <code>plot_forest</code></td>
 <td><a href="../feature_models/">Feature Models</a></td>
 </tr>
 <tr>
@@ -2311,25 +2311,26 @@ docstrings live on the per-area API pages linked in each row.</p>
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">PPCAReducer</span><span class="p">,</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">MFAReducer</span><span class="p">,</span> <span class="n">make_groupwise_reducer</span><span class="p">,</span> <span class="n">ReductionArtifacts</span><span class="p">,</span> <span class="n">PairedReductionResult</span><span class="p">,</span>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="c1"># visualization</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span><span class="p">,</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span> <span class="n">plot_module_composition</span><span class="p">,</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n">plot_clustered_heatmap</span><span class="p">,</span> <span class="n">Strip</span><span class="p">,</span> <span class="n">Bar</span><span class="p">,</span> <span class="n">ColorRows</span><span class="p">,</span> <span class="n">CorrPanel</span><span class="p">,</span> <span class="n">plot_module_composition</span><span class="p">,</span>
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">plot_module_trait_heatmap</span><span class="p">,</span> <span class="n">plot_module_hubs</span><span class="p">,</span> <span class="n">module_palette</span><span class="p">,</span> <span class="n">module_color_map</span><span class="p">,</span> <span class="n">rename_modules</span><span class="p">,</span>
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="c1"># downstream statistical analysis</span>
 <a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="n">compute_clinical_correlations</span><span class="p">,</span> <span class="n">compute_module_trait_associations</span><span class="p">,</span>
 <a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="n">compute_score_correlations</span><span class="p">,</span> <span class="n">plot_score_correlations</span><span class="p">,</span> <span class="n">write_workbook</span><span class="p">,</span>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="n">compute_group_enrichment</span><span class="p">,</span> <span class="n">identify_hub_features</span><span class="p">,</span> <span class="n">effective_number_of_features</span><span class="p">,</span>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="c1"># feature-outcome models + volcano</span>
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="n">compute_feature_associations</span><span class="p">,</span> <span class="n">compute_exposure_effects</span><span class="p">,</span> <span class="n">plot_volcano</span><span class="p">,</span> <span class="n">plot_forest</span><span class="p">,</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="c1"># several exposures side by side</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="n">significance_overlap</span><span class="p">,</span> <span class="n">plot_volcano_grid</span><span class="p">,</span> <span class="n">plot_significance_upset</span><span class="p">,</span> <span class="n">plot_effect_agreement</span><span class="p">,</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">plot_agreement_overview</span><span class="p">,</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="c1"># cohort description</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span><span class="p">,</span>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="c1"># mediation and the shape of a continuous exposure</span>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">MediationResult</span><span class="p">,</span> <span class="n">describe_mediator_overlap</span><span class="p">,</span>
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="n">plot_mediation_example</span><span class="p">,</span> <span class="n">plot_mediation_geometry</span><span class="p">,</span> <span class="n">plot_miami</span><span class="p">,</span> <span class="n">plot_mediation_summary</span><span class="p">,</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="n">plot_mediation_groups</span><span class="p">,</span> <span class="n">plot_mediation_qq</span><span class="p">,</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span><span class="p">,</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="p">)</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="n">compute_feature_associations</span><span class="p">,</span> <span class="n">compute_exposure_effects</span><span class="p">,</span> <span class="n">association_rows</span><span class="p">,</span> <span class="n">plot_volcano</span><span class="p">,</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="n">plot_forest</span><span class="p">,</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="c1"># several exposures side by side</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">significance_overlap</span><span class="p">,</span> <span class="n">plot_volcano_grid</span><span class="p">,</span> <span class="n">plot_significance_upset</span><span class="p">,</span> <span class="n">plot_effect_agreement</span><span class="p">,</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="n">plot_agreement_overview</span><span class="p">,</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="c1"># cohort description</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span><span class="p">,</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="c1"># mediation and the shape of a continuous exposure</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">MediationResult</span><span class="p">,</span> <span class="n">describe_mediator_overlap</span><span class="p">,</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="n">plot_mediation_example</span><span class="p">,</span> <span class="n">plot_mediation_geometry</span><span class="p">,</span> <span class="n">plot_miami</span><span class="p">,</span> <span class="n">plot_mediation_summary</span><span class="p">,</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="n">plot_mediation_groups</span><span class="p">,</span> <span class="n">plot_mediation_qq</span><span class="p">,</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span><span class="p">,</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="p">)</span>
 </code></pre></div>
 <p><code>RadiomicsDataset.from_pictologics(...)</code> loads a Pictologics export directly — see
 <a href="../../user_guide/data_ingestion/#loading-a-pictologics-export">Load &amp; align data</a>.</p>

@@ -2647,7 +2647,11 @@ each correlation uses the pairwise complete cases:</p>
 </code></pre></div>
 <p>The default <code>mark="fade"</code> writes the values with an FDR of <code>alpha</code> or more in
 grey; <code>mark="box"</code> boxes the significant cells, as the module-trait heatmap
-does. <code>order="cluster"</code> orders the scores by the tree of their correlations.</p>
+does. <code>order="cluster"</code> orders the scores by the tree of their correlations.
+<code>score_block="baseline"</code> or <code>"change"</code> fills the score block with one full
+symmetric matrix, of the scores at baseline or of their changes, instead of the
+two halves; a dense block reads better this way. The note under the figure
+names the matrix, and the variable blocks stay the same.</p>
 <hr />
 <h2 id="feature-hubness-and-module-membership">Feature Hubness and Module Membership</h2>
 <p>To identify the central drivers representing each module's holistic co-expression score, use:

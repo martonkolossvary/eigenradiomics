@@ -2692,7 +2692,12 @@ with the lowest p) get numbers in the panel, and their names stand under it:</p>
 pass <code>module_colors=module_color_map(labels, heatmap=DIVERGING_CMAP)</code>, so that a
 module keeps its colour.</p>
 <p>The page is 180 mm wide and at most 170 mm high; more modules make the panels
-smaller, and below 30 mm the figure grows and warns. <code>signed=True</code> shows kME with
+smaller, down to 30 mm. When the figure still passes the page, the font gets
+smaller (10, then 9 and 8 pt), and then a row takes more panels (4 or 5). Of the
+font sizes that fit, the one with the largest panels wins (between panels within
+2 mm, the larger font), so the figure uses the page width before its panels
+shrink. A <code>fontsize</code> or <code>max_columns</code> that you give stays. Only when the figure
+still passes the page, it grows and warns. <code>signed=True</code> shows kME with
 its sign. The older single-module figure stays available:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_hub_significance</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>

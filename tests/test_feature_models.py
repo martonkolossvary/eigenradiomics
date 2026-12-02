@@ -14,6 +14,7 @@ from eigenradiomics import (  # noqa: E402
     FeatureCatalog,
     RadiomicsDataset,
     StudyDesign,
+    compute_exposure_effects,
     compute_feature_associations,
     plot_volcano,
 )
@@ -1249,6 +1250,59 @@ def test_association_rows_give_the_signed_p_and_the_fdr_mask():
         association_rows({})
     with pytest.raises(ValueError, match="unknown tier"):
         association_rows(results, "ghost")
+
+
+def test_residuals_of_the_models_match_a_direct_ols():
+    rng = np.random.default_rng(4)
+    n = 80
+    index = [f"u{i}" for i in range(n)]
+    base = pd.DataFrame(rng.normal(size=(n, 3)), index=index, columns=["a", "b", "c"])
+    exposure = pd.Series(rng.integers(0, 2, n), index=index, dtype=float)
+    covariates = pd.DataFrame({"age": rng.normal(60, 8, n)}, index=index)
+    followup = 0.6 * base + 0.5 * exposure.to_numpy()[:, None] + rng.normal(0, 0.5, (n, 3))
+    followup.iloc[:5, 0] = np.nan  # five units without a follow-up value of "a"
+    options = {"adjust_for": ["age"], "covariate_data": covariates, "keep_residuals": True}
+    res = compute_exposure_effects(followup, exposure, baseline=base, **options)
+    for tier, terms in (("Univariable", []), ("Adjusted", ["age"])):
+        frame = res.residuals(tier)
+        assert list(frame.columns) == ["a", "b", "c"] and frame.index.equals(followup.index)
+        for feature in frame.columns:
+            ok = followup[feature].notna()
+            columns = [
+                exposure[ok],
+                base.loc[ok, feature],
+                *(covariates.loc[ok, c] for c in terms),
+            ]
+            design = np.column_stack([np.ones(ok.sum()), *columns])
+            beta, *_ = np.linalg.lstsq(design, followup.loc[ok, feature], rcond=None)
+            fitted = followup.loc[ok, feature] - design @ beta
+            np.testing.assert_allclose(frame.loc[ok, feature], fitted)
+            assert frame.loc[~ok, feature].isna().all()  # the units that the fit left out
+    assert "_resid" not in res.table.columns  # the residuals never enter the table
+    pd.testing.assert_frame_equal(res.residuals(), res.residuals("Univariable"))
+    X, meta = _data()
+    assoc = compute_feature_associations(
+        X, meta["y"], adjust_for=["age"], covariate_data=meta, keep_residuals=True
+    )
+    frame = assoc.residuals("Adjusted")
+    design = np.column_stack([np.ones(len(X)), X["original__f0"], meta["age"]])
+    beta, *_ = np.linalg.lstsq(design, meta["y"], rcond=None)
+    np.testing.assert_allclose(frame["original__f0"], meta["y"] - design @ beta)
+    assert frame["original__const"].isna().all()  # no fit: a column of NaN
+    with pytest.raises(ValueError, match="unknown tier"):
+        res.residuals("ghost")
+    with pytest.raises(ValueError, match="keep_residuals=True"):
+        compute_exposure_effects(followup, exposure, baseline=base).residuals()
+    with pytest.raises(ValueError, match="not with groups"):
+        compute_exposure_effects(
+            followup,
+            exposure,
+            baseline=base,
+            groups=pd.Series(0, index=index),
+            keep_residuals=True,
+        )
+    with pytest.raises(ValueError, match="continuous outcome without groups"):
+        compute_feature_associations(X, meta["y"] > meta["y"].median(), keep_residuals=True)
 
 
 def _module_result():

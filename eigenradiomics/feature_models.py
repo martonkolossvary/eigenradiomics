@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
@@ -83,11 +83,34 @@ class FeatureAssociationResult:
         ``"continuous"``, ``"binary"``, or ``"survival"``.
     tiers : list of str
         Model-tier names in order (e.g. ``["Univariable", "Adjusted"]``).
+    residual_frames : dict of str to DataFrame, optional
+        The residuals of each tier (samples x features), kept with
+        ``keep_residuals=True``; see :meth:`residuals`.
     """
 
     table: pd.DataFrame
     outcome_type: str
     tiers: list[str]
+    residual_frames: dict[str, pd.DataFrame] | None = field(default=None, repr=False)
+
+    def residuals(self, tier: str | None = None) -> pd.DataFrame:
+        """Return the residuals of the model of each feature in *tier*: samples x features.
+
+        They are the residuals of the OLS fits of the table (the same design and
+        the same complete cases), in the units of the outcome; a sample that a
+        fit left out is NaN. The correlation of their columns is the
+        correlation of the test statistics of the features, for example for
+        the effective number of independent tests. Fit with
+        ``keep_residuals=True`` (:func:`compute_feature_associations` or
+        :func:`compute_exposure_effects`, a continuous outcome without
+        *groups*).
+        """
+        if self.residual_frames is None:
+            raise ValueError("this result kept no residuals; fit with keep_residuals=True.")
+        tier = tier if tier is not None else self.tiers[0]
+        if tier not in self.residual_frames:
+            raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
+        return self.residual_frames[tier].copy()
 
     def top_hits(
         self,
@@ -480,6 +503,32 @@ def _fit_ols_hc3(y: NDArray, design: NDArray, feature_idx: int) -> dict[str, Any
         "ci_low": float(conf[feature_idx, 0]),
         "ci_high": float(conf[feature_idx, 1]),
         "n": int(n),
+        "_resid": np.asarray(res.resid, dtype=float),
+    }
+
+
+def _keep_residuals(
+    fit: dict, keep: dict[str, dict[Any, pd.Series]] | None, tier: str, feature: Any
+) -> None:
+    """Take the residuals out of *fit* (never into the table); keep them when asked."""
+    resid = fit.pop("_resid", None)
+    if keep is not None and resid is not None:
+        keep.setdefault(tier, {})[feature] = resid
+
+
+def _residual_frames(
+    keep: dict[str, dict[Any, pd.Series]] | None,
+    tiers: Sequence[str],
+    index: pd.Index,
+    features: Sequence[Any],
+) -> dict[str, pd.DataFrame] | None:
+    """The kept residuals of each tier as samples x features: NaN where a fit left a sample,
+    and a NaN column for a feature without a fit."""
+    if keep is None:
+        return None
+    return {
+        tier: pd.DataFrame(keep.get(tier, {}), index=index).reindex(columns=list(features))
+        for tier in tiers
     }
 
 
@@ -797,7 +846,10 @@ def _fit_continuous(
     design, sd = _design(subset, feature, covariates)
     y = subset[spec.outcome_cols[0]].to_numpy(dtype=float)
     if not spec.groups_col:
-        return _to_raw_units(_fit_ols_hc3(y, design, feature_idx=1), sd)
+        fit = _to_raw_units(_fit_ols_hc3(y, design, feature_idx=1), sd)
+        if "_resid" in fit:  # the residuals of the complete cases, by sample
+            fit["_resid"] = pd.Series(fit["_resid"], index=subset.index)
+        return fit
     if len(y) <= design.shape[1]:
         return {"status": "not_enough_degrees_of_freedom"}
     try:
@@ -922,6 +974,7 @@ def compute_feature_associations(
     catalog: FeatureCatalog | pd.DataFrame | None = None,
     features: Any = None,
     min_unique: int = 2,
+    keep_residuals: bool = False,
 ) -> FeatureAssociationResult:
     """Model each feature against an outcome, with optional clinical adjustment.
 
@@ -978,6 +1031,10 @@ def compute_feature_associations(
         Pictologics-style selectors to restrict which columns are modelled.
     min_unique : int
         Minimum distinct feature values required to fit (else ``constant_feature``).
+    keep_residuals : bool, default=False
+        Keep the residuals of each OLS fit (a continuous outcome without
+        *groups*); :meth:`FeatureAssociationResult.residuals` returns them, as
+        samples x features for one tier.
 
     Returns
     -------
@@ -1091,10 +1148,16 @@ def compute_feature_associations(
         min_unique=min_unique,
     )
 
+    if keep_residuals and (resolved_type != "continuous" or spec.groups_col):
+        raise ValueError(
+            "keep_residuals works with OLS fits: a continuous outcome without groups."
+        )
+    kept: dict[str, dict[Any, pd.Series]] | None = {} if keep_residuals else None
     rows = []
     for tier_name, tier_covariates in tiers.items():
         for feature in feature_names:
             fit = _fit_feature(work, feature, list(tier_covariates), spec)
+            _keep_residuals(fit, kept, tier_name, feature)
             rows.append(
                 {
                     "model": tier_name,
@@ -1110,7 +1173,12 @@ def compute_feature_associations(
     table = pd.DataFrame(rows).reindex(columns=[*_RESULT_FIELDS, "p_fdr"])
     table = _apply_fdr(table)
     table = _annotate_catalog(table, catalog)
-    return FeatureAssociationResult(table=table, outcome_type=resolved_type, tiers=list(tiers))
+    return FeatureAssociationResult(
+        table=table,
+        outcome_type=resolved_type,
+        tiers=list(tiers),
+        residual_frames=_residual_frames(kept, list(tiers), work.index, feature_names),
+    )
 
 
 def compute_exposure_effects(
@@ -1125,6 +1193,7 @@ def compute_exposure_effects(
     groups: Any = None,
     catalog: FeatureCatalog | pd.DataFrame | None = None,
     leave_out_influential: int = 0,
+    keep_residuals: bool = False,
 ) -> FeatureAssociationResult:
     """Estimate the effect of an exposure on each feature, as in a trial analysis.
 
@@ -1176,6 +1245,12 @@ def compute_exposure_effects(
         ``left_out`` (their index labels), ``effect_without``, ``p_without`` and
         ``p_fdr_without`` (Benjamini-Hochberg within each tier). A result that
         rests on one or two units changes much without them.
+    keep_residuals : bool, default=False
+        Keep the residuals of each fit (OLS only, so not with *groups*): the
+        follow-up value (or the change) minus its fitted value, in the units of
+        the feature. :meth:`FeatureAssociationResult.residuals` returns them, as
+        units x features for one tier; their correlation is the correlation of
+        the test statistics, for the effective number of independent tests.
 
     Returns
     -------
@@ -1189,6 +1264,8 @@ def compute_exposure_effects(
         raise ValueError(f"model must be 'ancova', 'change' or 'followup', got {model!r}.")
     if leave_out_influential < 0:
         raise ValueError(f"leave_out_influential must be 0 or more, got {leave_out_influential}.")
+    if keep_residuals and groups is not None:
+        raise ValueError("keep_residuals works with OLS fits, not with groups.")
     if leave_out_influential and groups is not None:
         raise ValueError("leave_out_influential works with OLS only, not with groups.")
     if model != "followup" and baseline is None:
@@ -1225,6 +1302,7 @@ def compute_exposure_effects(
         min_unique=2,
     )
     baseline_term = [] if model == "followup" else ["baseline value"]
+    kept: dict[str, dict[Any, pd.Series]] | None = {} if keep_residuals else None
     rows = []
     for feature in followup.columns:
         outcome = followup[feature]
@@ -1240,6 +1318,7 @@ def compute_exposure_effects(
         for tier_name, tier_covariates in tiers.items():
             terms = (["__baseline__"] if model == "ancova" else []) + list(tier_covariates)
             fit = _fit_feature(work, "__exposure__", terms, spec)
+            _keep_residuals(fit, kept, tier_name, feature)
             if fit.get("status") == "constant_feature":
                 fit["status"] = "constant_exposure"
             if leave_out_influential and fit.get("status") == "ok":
@@ -1264,7 +1343,12 @@ def compute_exposure_effects(
     if leave_out_influential:
         table = _apply_fdr(table, "p_without", "p_fdr_without")
     table = _annotate_catalog(table, catalog)
-    return FeatureAssociationResult(table=table, outcome_type="continuous", tiers=list(tiers))
+    return FeatureAssociationResult(
+        table=table,
+        outcome_type="continuous",
+        tiers=list(tiers),
+        residual_frames=_residual_frames(kept, list(tiers), followup.index, followup.columns),
+    )
 
 
 def _binary_to_01(outcome_frame: pd.DataFrame) -> pd.DataFrame:

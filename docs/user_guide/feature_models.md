@@ -90,6 +90,23 @@ group, for example per `"family"` or per `"feature_name"` (one feature across it
 bin settings). `plot_forest` draws the effect and 95% CI of the top features, with
 filled markers for FDR-significant rows.
 
+`keep_residuals=True` keeps the residuals of each OLS fit (the follow-up value
+minus its fitted value, on the same complete cases), and `residuals(tier)` gives
+them as patients x features, NaN where a fit left a patient out. Their
+correlations are the correlations of the test statistics of the features, for
+example for the effective number of independent tests:
+
+```python
+result = compute_exposure_effects(followup[features], clinical["treated"],
+                                  baseline=baseline[features], adjust_for=["age"],
+                                  covariate_data=clinical, keep_residuals=True)
+residuals = result.residuals("Adjusted")   # patients x features
+correlation = residuals.corr()             # pairwise complete patients
+```
+
+`compute_feature_associations(..., keep_residuals=True)` does the same for a
+continuous outcome.
+
 `module_summary(cluster_labels, kme)` gives the same view per module of a
 network: the features, the number with an FDR below `alpha`, the share of
 aligned effects (`coef * sign(kME)`) with the main sign, the median aligned

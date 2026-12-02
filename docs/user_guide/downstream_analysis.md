@@ -168,9 +168,11 @@ module keeps its colour.
 
 The page is 180 mm wide and at most 170 mm high; more modules make the panels
 smaller, down to 30 mm. When the figure still passes the page, the font gets
-smaller (10, then 9 and 8 pt), and then a row takes more panels (4 or 5); a
-`fontsize` or `max_columns` that you give stays. Only when the figure still
-passes the page, it grows and warns. `signed=True` shows kME with
+smaller (10, then 9 and 8 pt), and then a row takes more panels (4 or 5). Of the
+font sizes that fit, the one with the largest panels wins (between panels within
+2 mm, the larger font), so the figure uses the page width before its panels
+shrink. A `fontsize` or `max_columns` that you give stays. Only when the figure
+still passes the page, it grows and warns. `signed=True` shows kME with
 its sign. The older single-module figure stays available:
 
 ```python

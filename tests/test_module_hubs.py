@@ -280,3 +280,22 @@ def test_more_panels_in_a_row_when_the_smallest_font_still_passes_the_page() -> 
     rows = {round(ax.get_position().y0, 3) for ax in _panels(fig)}
     assert len(rows) < 3  # nine modules in fewer than three rows of three
     plt.close(fig)
+
+
+def test_of_the_fonts_that_fit_the_largest_panels_win() -> None:
+    kme, labels, result = _case(n_modules=6, size=40)
+    names = {f: " ".join(["word"] * 6) + f" {k}" for k, f in enumerate(kme.index)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # every try fits: no warning
+        fixed = plot_module_hubs(kme, labels, result, labels=names, fontsize=10)
+        fig = plot_module_hubs(kme, labels, result, labels=names)
+
+    def side(figure) -> float:
+        return max(ax.get_window_extent().width * 25.4 / figure.dpi for ax in _panels(figure))
+
+    assert {ax.title.get_fontsize() for ax in _panels(fixed)} == {10.0}  # a given size stays
+    assert {ax.title.get_fontsize() for ax in _panels(fig)} == {9.0}  # 10 pt fits, but smaller
+    assert side(fig) >= side(fixed) + 10  # the page width before the panels shrink
+    assert fig.get_size_inches()[1] * 25.4 <= 170.05
+    plt.close(fixed)
+    plt.close(fig)

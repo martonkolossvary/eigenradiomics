@@ -255,3 +255,28 @@ def test_a_narrow_page_warns_about_small_panels_and_numbers_that_do_not_fit() ->
     messages = " ".join(str(w.message) for w in record)
     assert "less than 30 mm" in messages and "Not every number fits" in messages
     plt.close(fig)
+
+
+def test_the_figure_takes_a_smaller_font_to_fit_the_page() -> None:
+    kme, labels, result = _case(n_modules=6, size=40)
+    names = {f: f"A long feature name number {k} with more words" for k, f in enumerate(kme.index)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # 10 and 9 pt pass the page; 8 pt fits, with no warning
+        fig = plot_module_hubs(kme, labels, result, labels=names)
+    assert fig.get_size_inches()[1] * 25.4 <= 170.05
+    assert {ax.title.get_fontsize() for ax in _panels(fig)} == {8.0}
+    plt.close(fig)
+    with pytest.warns(UserWarning, match="more than the 170 mm"):  # a given size stays
+        fig = plot_module_hubs(kme, labels, result, labels=names, fontsize=10)
+    assert {ax.title.get_fontsize() for ax in _panels(fig)} == {10.0}
+    plt.close(fig)
+
+
+def test_more_panels_in_a_row_when_the_smallest_font_still_passes_the_page() -> None:
+    kme, labels, result = _case(n_modules=9, size=30)
+    with pytest.warns(UserWarning, match="less than 30 mm"):  # it fits, with smaller panels
+        fig = plot_module_hubs(kme, labels, result)
+    assert fig.get_size_inches()[1] * 25.4 <= 170.05
+    rows = {round(ax.get_position().y0, 3) for ax in _panels(fig)}
+    assert len(rows) < 3  # nine modules in fewer than three rows of three
+    plt.close(fig)

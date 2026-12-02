@@ -1028,7 +1028,84 @@ def test_every_figure_draws_one_font_family_math_text_included(mediation, name, 
     path = tmp_path / "figure.pdf"
     fig.savefig(path)
     assert _font_families(path) == {_font_settings()["mathtext.rm"].replace(" ", "")}
+    data = path.read_bytes()  # the figure set TrueType fonts (Type 42), not Type 3
+    assert b"/Type3" not in data and b"/FontFile2" in data
     plt.close(fig)
+
+
+@pytest.mark.parametrize("name", ["volcano", "hubs", "score correlations", "composition", "flow"])
+def test_a_saved_pdf_or_eps_embeds_truetype_fonts_whatever_the_caller_set(name, tmp_path):
+    from eigenradiomics import plot_flow_diagram
+
+    builds = {
+        "volcano": lambda **save: plot_volcano(_volcano_result(n_tiers=1), **save),
+        "hubs": lambda **save: plot_module_hubs(*_case(n_modules=2), **save),
+        "score correlations": lambda **save: plot_score_correlations(_scores(3, 2), **save),
+        "composition": lambda **save: plot_module_composition(
+            pd.Series(["M1", "M2", "M1", "grey"] * 5), pd.Series(["A", "B"] * 10), **save
+        ),
+        "flow": lambda **save: plot_flow_diagram(
+            [("100 patients", "10 left out"), "90 patients"], {"A": ["45"], "B": ["45"]}, **save
+        ),
+    }
+    with matplotlib.rc_context({"pdf.fonttype": 3, "ps.fonttype": 3}):
+        fig = _quiet(lambda: builds[name](path=tmp_path / "figure.pdf"))
+        plt.close(fig)
+        fig = _quiet(lambda: builds[name](path=tmp_path / "figure.eps"))
+        plt.close(fig)
+    data = (tmp_path / "figure.pdf").read_bytes()
+    assert b"/Type3" not in data and b"/FontFile2" in data  # TrueType (CIDFontType2)
+    assert b"/FontType 42" in (tmp_path / "figure.eps").read_bytes()
+
+
+def test_geometry_legend_takes_one_row_of_blocks(mediation) -> None:
+    many, exposure, mediator, covariates, result = mediation
+    fig = _quiet(
+        lambda: plot_mediation_geometry(
+            many,
+            exposure,
+            mediator,
+            adjust_for=["age"],
+            covariate_data=covariates,
+            result=result,
+            outcomes=list(many.columns[:2]),
+        )
+    )
+    _clean(fig)
+    assert _gaps(fig) == pytest.approx([GAP], abs=0.1)
+    renderer = fig.canvas.get_renderer()
+    legend = fig.legends[0]
+    pairs = zip(legend.legend_handles, legend.get_texts(), strict=True)
+    entries = [(h, t) for h, t in pairs if t.get_text()]
+    labels = [t.get_text() for _, t in entries]
+    assert {"Full mediation line", "Direct effect (solid)"} <= set(labels)
+    rows = {round(_mm(fig, t.get_window_extent(renderer).y0), 1) for _, t in entries}
+    assert len(rows) == 2  # one row of blocks, each with at most two entries stacked
+    handle, text = next((h, t) for h, t in entries if t.get_text().startswith("Middle half"))
+    assert handle.get_solid_capstyle() == "butt"  # the thick line ends at its handle
+    gap = text.get_window_extent(renderer).x0 - handle.get_window_extent(renderer).x1
+    assert _mm(fig, gap) >= 0.8  # the normal gap between a handle and its text
+    plt.close(fig)
+
+
+def test_miami_borders_take_the_heatmap_edge_style() -> None:
+    groups, kme, track = _modules()
+    fig = _quiet(
+        lambda: plot_miami({"First": track(4.0), "Second": track(3.0)}, groups, order=kme)
+    )
+    _clean(fig)
+    tracks = [ax for ax in fig.axes if ax.collections]
+    assert len(tracks) == 2
+    for ax in tracks:
+        strong = [line for line in ax.get_lines() if line.get_linewidth() == 0.8]
+        assert len(strong) == 3  # four groups: three borders, in every track
+        assert all(line.get_path_effects() for line in strong)  # the thin white halo
+    plt.close(fig)
+    plain = _quiet(lambda: plot_miami({"First": track(4.0)}, groups, show_module_edges=False))
+    assert not [
+        line for ax in plain.axes for line in ax.get_lines() if line.get_linewidth() == 0.8
+    ]
+    plt.close(plain)
 
 
 def test_geometry_rows_take_the_room_of_their_own_titles(mediation) -> None:

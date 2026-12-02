@@ -202,7 +202,10 @@ plot_mediation_geometry(
 a Manhattan plot, two a Miami plot (the second mirrored downward), more tracks
 stack. The features stand in module order with a tint of the module colour, and
 inside each module by `order` (for example |kME|, largest first); points have the
-module colour at FDR < 0.05 and are open grey otherwise:
+module colour at FDR < 0.05 and are open grey otherwise. A strong line (0.8 pt,
+near black, with a thin white halo) marks each border between two modules in
+every track, as the module edges of the heatmap; `show_module_edges=False` leaves
+only the tints:
 
 ```python
 from eigenradiomics import plot_miami

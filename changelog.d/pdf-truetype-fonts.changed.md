@@ -1,0 +1,1 @@
+Every saved PDF or EPS of the package embeds its fonts as TrueType (Type 42, `pdf.fonttype` and `ps.fonttype` 42), whatever the caller set: the font settings of each figure include it, and the save of a figure (`path=`) enforces it. Journals accept TrueType, and the text stays editable; before, the default was Type 3.

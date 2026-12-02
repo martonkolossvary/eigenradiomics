@@ -736,7 +736,7 @@ def plot_mediation_geometry(
 
     handles = [
         [
-            _group_handle(style, f"{name}: patients and line")
+            _group_handle(style, str(name))  # the handle shows the point and the line
             for style, name in zip(_GROUP_STYLE, group_labels, strict=True)
         ],
         [
@@ -754,7 +754,7 @@ def plot_mediation_geometry(
                 [],
                 color="0.35",
                 linestyle=(0, (4, 3)),
-                label="Full mediation would follow this line",
+                label="Full mediation line",
             ),
         ],
         [
@@ -762,9 +762,9 @@ def plot_mediation_geometry(
                 facecolor="white",
                 edgecolor="black",
                 hatch=hatch,
-                label="Through the mediator (a × b), hatched",
+                label="Through the mediator (hatched)",
             ),
-            Patch(facecolor="black", edgecolor="black", label="Direct effect, solid"),
+            Patch(facecolor="black", edgecolor="black", label="Direct effect (solid)"),
         ],
         [
             Line2D(
@@ -772,7 +772,8 @@ def plot_mediation_geometry(
                 [],
                 color="0.4",
                 linewidth=3.2,
-                label="Middle half of the mediator (tick: median)",
+                solid_capstyle="butt",  # the thick line ends at its handle, clear of its text
+                label="Middle half and median of the mediator",
             )
         ],
     ]

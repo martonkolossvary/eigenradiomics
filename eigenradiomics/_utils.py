@@ -253,6 +253,9 @@ def _save_figure(
         Passed to ``fig.savefig``. Use ``None`` for figures using the
         constrained layout engine, which manages margins itself (mixing with
         ``"tight"`` can shift margins and clip out-of-axes artists).
+
+    A PDF or PostScript file embeds TrueType fonts (Type 42), whatever the
+    caller set.
     """
     if path is None:
         return
@@ -275,13 +278,14 @@ def _save_figure(
     else:
         tiff_dpi = dpi
 
-    # Save original format
-    fig.savefig(path, dpi=dpi, bbox_inches=bbox_inches)
+    import matplotlib
 
-    # Save PDF
-    if do_pdf and path.suffix.lower() != ".pdf":
-        fig.savefig(path.with_suffix(".pdf"), dpi=dpi, bbox_inches=bbox_inches)
+    from eigenradiomics._plotting import TRUETYPE
 
-    # Save TIFF
-    if do_tiff and path.suffix.lower() not in (".tiff", ".tif"):
-        fig.savefig(path.with_suffix(".tiff"), dpi=tiff_dpi, bbox_inches=bbox_inches)
+    # TrueType fonts in a PDF or PostScript file, whatever the caller set.
+    with matplotlib.rc_context(TRUETYPE):
+        fig.savefig(path, dpi=dpi, bbox_inches=bbox_inches)
+        if do_pdf and path.suffix.lower() != ".pdf":
+            fig.savefig(path.with_suffix(".pdf"), dpi=dpi, bbox_inches=bbox_inches)
+        if do_tiff and path.suffix.lower() not in (".tiff", ".tif"):
+            fig.savefig(path.with_suffix(".tiff"), dpi=tiff_dpi, bbox_inches=bbox_inches)

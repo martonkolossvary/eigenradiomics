@@ -167,7 +167,10 @@ pass `module_colors=module_color_map(labels, heatmap=DIVERGING_CMAP)`, so that a
 module keeps its colour.
 
 The page is 180 mm wide and at most 170 mm high; more modules make the panels
-smaller, and below 30 mm the figure grows and warns. `signed=True` shows kME with
+smaller, down to 30 mm. When the figure still passes the page, the font gets
+smaller (10, then 9 and 8 pt), and then a row takes more panels (4 or 5); a
+`fontsize` or `max_columns` that you give stays. Only when the figure still
+passes the page, it grows and warns. `signed=True` shows kME with
 its sign. The older single-module figure stays available:
 
 ```python

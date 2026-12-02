@@ -1,0 +1,1 @@
+`plot_miami(show_module_edges=True)`: a strong line (0.8 pt, near black, with a thin white halo, the module edge style of `plot_clustered_heatmap`) marks each border between two groups in every track, halfway between them; the light tints stay. `show_module_edges=False` leaves only the tints.

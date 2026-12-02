@@ -282,7 +282,9 @@ lowest text of the plots, as in every figure of the package.
 
 Above the height limit, the heatmap gets smaller and the parts are centred across
 the width. A saved file has exactly the page size, so the text sizes stay true in
-print. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
+print. Every figure of the package saves a PDF or EPS with its fonts embedded as
+TrueType (Type 42), whatever `pdf.fonttype` you set: journals accept it, and the
+text stays editable. 180 mm fits the full width of most journals (Nature 183 mm, Elsevier
 190 mm, Radiology 178 mm).
 
 All legends sit in one band at the bottom, from the left edge of the tree (or of

@@ -131,7 +131,7 @@ def test_panels_bars_text_and_strips() -> None:
     ]
     assert len(strips) == 3
     legend = [t.get_text() for t in fig.legends[0].get_texts()]
-    assert "Through the mediator (a × b), hatched" in legend and "Direct effect, solid" in legend
+    assert "Through the mediator (hatched)" in legend and "Direct effect (solid)" in legend
     plt.close(fig)
 
 

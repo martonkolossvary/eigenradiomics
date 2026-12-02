@@ -29,6 +29,7 @@ def plot_miami(
     unassigned_label: Any = "grey",
     alpha: float = 0.05,
     x_label: str | None = None,
+    show_module_edges: bool = True,
     fontsize: float = 8,
     page: Any = "full",
     figsize: tuple[float, float] | None = None,
@@ -44,7 +45,9 @@ def plot_miami(
     y-scale, with positive numbers on both halves. The features stand in groups
     (for example modules: the largest group first, the unassigned features last),
     with a small gap and a light tint of the group colour between groups, and in
-    each group by *order* (largest first, for example |kME|). The group names
+    each group by *order* (largest first, for example |kME|). A strong line
+    marks each border between two groups in every track, in the edge style of
+    :func:`~eigenradiomics.plot_clustered_heatmap`. The group names
     stand in their colour between the halves (below the plot for one track or
     more than two).
 
@@ -82,6 +85,11 @@ def plot_miami(
     x_label : str, optional
         The label under the plot (default: from the names of *groups* and
         *order*).
+    show_module_edges : bool, default=True
+        Draw the border between two groups in every track: 0.8 pt, near black,
+        with a thin white halo, as the module edges of
+        :func:`~eigenradiomics.plot_clustered_heatmap`. False leaves only the
+        tints.
     fontsize : float, default=8
         The base font size in points.
     page : str, float or (float, float), default="full"
@@ -110,7 +118,14 @@ def plot_miami(
         _fit_line_labels,
         _move_legend,
     )
-    from eigenradiomics.plotting import _module_order, _wrap_balanced, module_color_map
+    from eigenradiomics.plotting import (
+        _EDGE,
+        _EDGE_WIDTH,
+        _draw_edges,
+        _module_order,
+        _wrap_balanced,
+        module_color_map,
+    )
 
     if not tracks:
         raise ValueError("tracks needs one or more tables.")
@@ -348,6 +363,13 @@ def plot_miami(
         )
         # The label of the line on the side of the strong p-values, inside the track.
         ax._eigen_line_labels = [(label, sign * level, "bottom" if sign > 0 else "top")]
+        if show_module_edges:  # each border halfway between two groups, as in the heatmap
+            borders = [
+                (spans[a][1] + spans[b][0]) / 2 for a, b in zip(names, names[1:], strict=False)
+            ]
+            _draw_edges(
+                [ax], borders, rows=False, cols=True, color=_EDGE, width=_EDGE_WIDTH, halo=True
+            )
         ax.set_xlim(-gap / 2, x_max + gap / 2)
         ax.set_ylim((0.0, y_max) if sign > 0 else (-y_max, 0.0))
         y_axis(ax)

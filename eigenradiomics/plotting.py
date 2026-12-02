@@ -2421,12 +2421,12 @@ def plot_module_hubs(
     alpha: float = 0.05,
     hub_threshold: float = 0.8,
     top: int = 3,
-    max_columns: int = 3,
+    max_columns: int | None = None,
     signed: bool = False,
     unassigned_label: Any = "grey",
     module_colors: Mapping[Any, Any] | str | None = None,
     y_label: str | None = None,
-    fontsize: float = 10,
+    fontsize: float | None = None,
     page: Any = "full",
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
@@ -2459,7 +2459,9 @@ def plot_module_hubs(
     panels fill the page width, and the height follows from the content; a short
     row of panels gives a figure as wide as its content. Above the height limit
     of the page, the panels shrink; below 30 mm, they keep that size, the figure
-    grows above the limit, and a warning says so. A page with a fixed size keeps
+    grows above the limit. Before that, the font gets smaller (10, then 9 and 8
+    pt) and then the rows get more panels (3, then 4 and 5); a warning says so
+    only when the figure still passes the page. A page with a fixed size keeps
     that size and centres the content. Without a module, the figure says so.
 
     Parameters
@@ -2494,8 +2496,9 @@ def plot_module_hubs(
         The |kME| at which the hub zone starts.
     top : int, default=3
         The most top features of a module.
-    max_columns : int, default=3
-        The most panels in a row.
+    max_columns : int, optional
+        The most panels in a row. By default 3, and 4 or 5 when the figure
+        passes the height of the page even at 8 pt; a given number stays.
     signed : bool, default=False
         Show kME with its sign instead of |kME|; the hub zone then has two
         sides.
@@ -2506,8 +2509,9 @@ def plot_module_hubs(
         of the heatmap so that a module keeps its colour.
     y_label : str, optional
         The label of the y-axis (default: "-log10(p-value)").
-    fontsize : float, default=10
-        The base font size in points.
+    fontsize : float, optional
+        The base font size in points. By default 10, and 9 or 8 when the figure
+        passes the height of the page; a given size stays.
     page : str, float or (float, float), default="full"
         A page preset ("full": 180 mm wide, at most 170 mm high), a width in mm,
         or a fixed (width, height) in mm.
@@ -2519,6 +2523,110 @@ def plot_module_hubs(
     Returns
     -------
     matplotlib.figure.Figure
+    """
+    sizes = [float(fontsize)] if fontsize is not None else [10.0, 9.0, 8.0]
+    tries = [(size, 3 if max_columns is None else max_columns) for size in sizes]
+    if max_columns is None:
+        tries += [(sizes[-1], columns) for columns in (4, 5)]
+
+    def rank(drawn: tuple[Any, ...]) -> tuple[int, float]:
+        """Fits the page with panels of 30 mm or more, fits, large panels; then the lowest."""
+        fits, large = drawn[1] is None, drawn[4] is None
+        return (0 if fits and large else 1 if fits else 2 if large else 3), (
+            0.0 if fits else drawn[1][0]
+        )
+
+    best: tuple[Any, ...] | None = None
+    for size, columns in tries:
+        if best is not None and rank(best)[0] == 0:
+            break  # the figure fits the page
+        if best is not None and size == sizes[-1] and columns > max(best[3], 1):
+            break  # more panels in a row than modules change nothing
+        drawn = _module_hubs(
+            kme,
+            cluster_labels,
+            significance,
+            tier=tier,
+            color_by=color_by,
+            marker_by=marker_by,
+            palette=palette,
+            category_labels=category_labels,
+            labels=labels,
+            one_per=one_per,
+            alpha=alpha,
+            hub_threshold=hub_threshold,
+            top=top,
+            max_columns=columns,
+            signed=signed,
+            unassigned_label=unassigned_label,
+            module_colors=module_colors,
+            y_label=y_label,
+            fontsize=size,
+            page=page,
+            figsize=figsize,
+            dpi=dpi,
+        )
+        better = best is None or rank(drawn) < rank(best)
+        if best is not None:
+            plt.close((best if better else drawn)[0])
+        best = drawn if better else best
+    assert best is not None
+    fig, needed, crowded, _, too_small = best
+    if needed is not None:
+        warnings.warn(
+            f"The figure needs {needed[0]:.0f} mm, more than the {needed[1]:.0f} mm of the "
+            "page; use a larger page, fewer modules or a smaller fontsize.",
+            stacklevel=2,
+        )
+    elif too_small is not None:
+        warnings.warn(
+            f"The panels are {too_small:.0f} mm wide, less than 30 mm; use a wider page, a "
+            "smaller max_columns or a smaller fontsize.",
+            stacklevel=2,
+        )
+    if crowded:
+        warnings.warn(
+            f"Not every number fits into the panel of {', '.join(crowded)}; make the panels "
+            "larger: a wider page, a smaller max_columns, a smaller fontsize or a smaller top.",
+            stacklevel=2,
+        )
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
+    return cast(plt.Figure, fig)
+
+
+def _module_hubs(
+    kme: pd.DataFrame,
+    cluster_labels: pd.Series | Mapping[str, Any],
+    significance: Any,
+    *,
+    tier: str | None = None,
+    color_by: str | None = "family_group",
+    marker_by: str | None = "family_group",
+    palette: Mapping[str, Any] | None = None,
+    category_labels: Mapping[str, str] | None = None,
+    labels: Mapping[str, str] | Callable[[str], str] | None = None,
+    one_per: str | Mapping[str, Any] | Callable[[str], Any] | None = None,
+    alpha: float = 0.05,
+    hub_threshold: float = 0.8,
+    top: int = 3,
+    max_columns: int = 3,
+    signed: bool = False,
+    unassigned_label: Any = "grey",
+    module_colors: Mapping[Any, Any] | str | None = None,
+    y_label: str | None = None,
+    fontsize: float = 10,
+    page: Any = "full",
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> tuple[Any, tuple[float, float] | None, list[str], int, float | None]:
+    """Draw :func:`plot_module_hubs` at one font size and one number of columns.
+
+    Returns the figure, ``(needed, limit)`` in mm when it passes the height of
+    the page (else None), the modules whose numbers are crowded, the number of
+    panels, and the panel width in mm when it is below the smallest size.
     """
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics.comparison import _clear_tick_labels
@@ -2555,9 +2663,10 @@ def plot_module_hubs(
     module_of = pd.Series(cluster_labels).dropna()
     modules = [m for m in _module_order(module_of, unassigned_label) if m != unassigned_label]
     if not modules:
-        return _notice_figure(
-            "No module to show.", page, figsize, fontsize, path, dpi, save_pdf, save_tiff
+        notice = _notice_figure(
+            "No module to show.", page, figsize, fontsize, None, dpi, save_pdf, save_tiff
         )
+        return notice, None, [], 0, None
     column_of = _kme_columns(kme, modules)
 
     # The members of each module, with their own kME and their significance.
@@ -2793,18 +2902,8 @@ def plot_module_hubs(
     else:
         title_room = set_titles(side)
         total, heights = height(side)
-    if limit is not None and total > limit + 0.5:
-        warnings.warn(
-            f"The figure needs {total:.0f} mm, more than the {limit:.0f} mm of the page; "
-            "use a larger page, fewer modules, max_columns or a smaller fontsize.",
-            stacklevel=2,
-        )
-    elif side < smallest - 0.5:
-        warnings.warn(
-            f"The panels are {side:.0f} mm wide, less than {smallest:.0f} mm; use a wider "
-            "page, a smaller max_columns or a smaller fontsize.",
-            stacklevel=2,
-        )
+    needed = (total, limit) if limit is not None and total > limit + 0.5 else None
+    too_small = side if side < smallest - 0.5 else None
     # A page without a fixed size is as wide as the content, at most the page width.
     grid_w = columns * side + (columns - 1) * gap
     content_w = y_room + grid_w + right_room
@@ -2899,16 +2998,9 @@ def plot_module_hubs(
         )
         if missing:
             crowded.append(str(module))
-    if crowded:
-        warnings.warn(
-            f"Not every number fits into the panel of {', '.join(crowded)}; make the panels "
-            "larger: a wider page, a smaller max_columns, a smaller fontsize or a smaller top.",
-            stacklevel=2,
-        )
     _clear_tick_labels(fig, axes)
     _clear_corner_labels(fig)
-    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
-    return cast(plt.Figure, fig)
+    return fig, needed, crowded, len(modules), too_small
 
 
 def _fit_category_labels(fig: Any, ax: Any) -> None:

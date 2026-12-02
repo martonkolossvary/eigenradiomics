@@ -29,8 +29,16 @@ CVD_MARKERS: list[str] = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
 _SANS = ("Arial", "Liberation Sans", "DejaVu Sans")
 
 
+#: Embed fonts as TrueType (Type 42) in every saved PDF and PostScript file.
+TRUETYPE: dict[str, Any] = {"pdf.fonttype": 42, "ps.fonttype": 42}
+
+
 def _font_settings() -> dict[str, Any]:
-    """One sans-serif family for every text, math text included: the first installed of _SANS."""
+    """One sans-serif family for every text, math text included: the first installed of _SANS.
+
+    A saved PDF or PostScript file embeds the font as TrueType (Type 42), which
+    journals accept and editors can change, not as Type 3.
+    """
     from matplotlib import font_manager
 
     name = _SANS[-1]
@@ -51,6 +59,7 @@ def _font_settings() -> dict[str, Any]:
         "mathtext.sf": name,
         "mathtext.it": f"{name}:italic",
         "mathtext.bf": f"{name}:bold",
+        **TRUETYPE,
     }
 
 

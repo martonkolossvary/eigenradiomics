@@ -2656,6 +2656,11 @@ pale cell where the FDR is <code>alpha</code> or more.</p>
   once for each rule.</li>
 <li><code>align</code> turns each cell to its module's direction, as <code>Bar</code> does. A row name
   follows the rules of a track title.</li>
+<li>Consecutive tracks of colour rows join into one block: no gap, one frame, one
+  row pitch, and the same thin white line between all rows, with the row names
+  evenly spaced. Each track keeps its own scale, colour bar and pale rule.
+  <code>ColorRows(join=False)</code> keeps the 2 mm gap, for rows that show another kind of
+  value; a bar track between two tracks of rows also keeps them apart.</li>
 </ul>
 <h2 id="right-correlation-panel">Right correlation panel</h2>
 <p>Pass a features x variables matrix with <code>right</code>, typically the correlations of the

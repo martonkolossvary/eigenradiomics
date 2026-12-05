@@ -2611,15 +2611,16 @@ rows), one column per group named <code>"&lt;label&gt; (n = &lt;count&gt;)"</cod
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">trunk</span><span class="p">,</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">branches</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">box_width</span><span class="o">=</span><span class="mf">2.6</span><span class="p">,</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">side_width</span><span class="o">=</span><span class="mf">2.4</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">box_width</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">side_width</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">save_pdf</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">save_tiff</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">page</span><span class="o">=</span><span class="s2">&quot;full&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">save_pdf</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">save_tiff</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2628,8 +2629,13 @@ rows), one column per group named <code>"&lt;label&gt; (n = &lt;count&gt;)"</cod
 <p>Each step is a box text, or a pair <code>(box text, side text)</code>. The side text
 goes into a box to the right of the arrow below its box, for the patients left
 out at that point. Black text on white boxes with black outlines, so the
-diagram needs no colour. Long texts wrap to the box width; <code>"\n"</code> starts a
-new line.</p>
+diagram needs no colour. A text wraps at the box width into lines of about
+equal length, so that no word stands alone on the last line; <code>"\n"</code> starts
+a new line. The trunk (the steps before the split) takes the page width.</p>
+<p>The layout is in millimetres, as in the other figures: the diagram takes at
+most the page width (180 mm for <code>page="full"</code>) and its height (170 mm, else
+a warning), and the file has the size of the figure. The text is 7 pt and
+the title 9 pt, the type scale of the package at its final size.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2686,11 +2692,13 @@ box of the column.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The width of the step boxes and of the side boxes, in inches.</p>
+                <p>The width (mm) of the step boxes and of the side boxes (default: the
+branch columns share the page width, at most 66 and 61 mm, and the trunk
+takes the page width).</p>
               </div>
             </td>
             <td>
-                  <code>2.6</code>
+                  <code>None</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -2702,11 +2710,13 @@ box of the column.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The width of the step boxes and of the side boxes, in inches.</p>
+                <p>The width (mm) of the step boxes and of the side boxes (default: the
+branch columns share the page width, at most 66 and 61 mm, and the trunk
+takes the page width).</p>
               </div>
             </td>
             <td>
-                  <code>2.6</code>
+                  <code>None</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -2718,7 +2728,8 @@ box of the column.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The base of the type scale in points (the title is 1 pt larger).</p>
+                <p>The base of the type scale in points: the text is 1 pt smaller, the
+title 1 pt larger.</p>
               </div>
             </td>
             <td>
@@ -2730,11 +2741,11 @@ box of the column.</p>
                 <code>title</code>
             </td>
             <td>
-                  <code><span title="str">str</span> | None</code>
+                  <code><span title="str">str</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The title and the saving options, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
+                <p>The title over the diagram.</p>
               </div>
             </td>
             <td>
@@ -2743,14 +2754,30 @@ box of the column.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>path</code>
+                <code>page</code>
             </td>
             <td>
-                  <code><span title="str">str</span> | None</code>
+                  <code>(<span title="str">str</span>, <span title="float">float</span> or (<span title="float">float</span>, <span title="float">float</span>))</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The title and the saving options, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
+                <p>A page preset, a width in mm, or a fixed (width, height) in mm.</p>
+              </div>
+            </td>
+            <td>
+                  <code>&#34;full&#34;</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | <span title="pathlib.Path">Path</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Save the figure, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
               </div>
             </td>
             <td>
@@ -2762,11 +2789,11 @@ box of the column.</p>
                 <code>dpi</code>
             </td>
             <td>
-                  <code><span title="str">str</span> | None</code>
+                  <code><span title="str">str</span> | <span title="pathlib.Path">Path</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The title and the saving options, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
+                <p>Save the figure, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
               </div>
             </td>
             <td>
@@ -2778,11 +2805,11 @@ box of the column.</p>
                 <code>save_pdf</code>
             </td>
             <td>
-                  <code><span title="str">str</span> | None</code>
+                  <code><span title="str">str</span> | <span title="pathlib.Path">Path</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The title and the saving options, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
+                <p>Save the figure, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
               </div>
             </td>
             <td>
@@ -2794,11 +2821,11 @@ box of the column.</p>
                 <code>save_tiff</code>
             </td>
             <td>
-                  <code><span title="str">str</span> | None</code>
+                  <code><span title="str">str</span> | <span title="pathlib.Path">Path</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The title and the saving options, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
+                <p>Save the figure, as in :func:<code>~eigenradiomics.plot_volcano</code>.</p>
               </div>
             </td>
             <td>
@@ -3018,191 +3045,273 @@ box of the column.</p>
 <span class="normal"><a href="#__codelineno-0-354">354</a></span>
 <span class="normal"><a href="#__codelineno-0-355">355</a></span>
 <span class="normal"><a href="#__codelineno-0-356">356</a></span>
-<span class="normal"><a href="#__codelineno-0-357">357</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-173" name="__codelineno-0-173"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_flow_diagram</span><span class="p">(</span>
+<span class="normal"><a href="#__codelineno-0-357">357</a></span>
+<span class="normal"><a href="#__codelineno-0-358">358</a></span>
+<span class="normal"><a href="#__codelineno-0-359">359</a></span>
+<span class="normal"><a href="#__codelineno-0-360">360</a></span>
+<span class="normal"><a href="#__codelineno-0-361">361</a></span>
+<span class="normal"><a href="#__codelineno-0-362">362</a></span>
+<span class="normal"><a href="#__codelineno-0-363">363</a></span>
+<span class="normal"><a href="#__codelineno-0-364">364</a></span>
+<span class="normal"><a href="#__codelineno-0-365">365</a></span>
+<span class="normal"><a href="#__codelineno-0-366">366</a></span>
+<span class="normal"><a href="#__codelineno-0-367">367</a></span>
+<span class="normal"><a href="#__codelineno-0-368">368</a></span>
+<span class="normal"><a href="#__codelineno-0-369">369</a></span>
+<span class="normal"><a href="#__codelineno-0-370">370</a></span>
+<span class="normal"><a href="#__codelineno-0-371">371</a></span>
+<span class="normal"><a href="#__codelineno-0-372">372</a></span>
+<span class="normal"><a href="#__codelineno-0-373">373</a></span>
+<span class="normal"><a href="#__codelineno-0-374">374</a></span>
+<span class="normal"><a href="#__codelineno-0-375">375</a></span>
+<span class="normal"><a href="#__codelineno-0-376">376</a></span>
+<span class="normal"><a href="#__codelineno-0-377">377</a></span>
+<span class="normal"><a href="#__codelineno-0-378">378</a></span>
+<span class="normal"><a href="#__codelineno-0-379">379</a></span>
+<span class="normal"><a href="#__codelineno-0-380">380</a></span>
+<span class="normal"><a href="#__codelineno-0-381">381</a></span>
+<span class="normal"><a href="#__codelineno-0-382">382</a></span>
+<span class="normal"><a href="#__codelineno-0-383">383</a></span>
+<span class="normal"><a href="#__codelineno-0-384">384</a></span>
+<span class="normal"><a href="#__codelineno-0-385">385</a></span>
+<span class="normal"><a href="#__codelineno-0-386">386</a></span>
+<span class="normal"><a href="#__codelineno-0-387">387</a></span>
+<span class="normal"><a href="#__codelineno-0-388">388</a></span>
+<span class="normal"><a href="#__codelineno-0-389">389</a></span>
+<span class="normal"><a href="#__codelineno-0-390">390</a></span>
+<span class="normal"><a href="#__codelineno-0-391">391</a></span>
+<span class="normal"><a href="#__codelineno-0-392">392</a></span>
+<span class="normal"><a href="#__codelineno-0-393">393</a></span>
+<span class="normal"><a href="#__codelineno-0-394">394</a></span>
+<span class="normal"><a href="#__codelineno-0-395">395</a></span>
+<span class="normal"><a href="#__codelineno-0-396">396</a></span>
+<span class="normal"><a href="#__codelineno-0-397">397</a></span>
+<span class="normal"><a href="#__codelineno-0-398">398</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-173" name="__codelineno-0-173"></a><span class="k">def</span><span class="w"> </span><span class="nf">plot_flow_diagram</span><span class="p">(</span>
 <a id="__codelineno-0-174" name="__codelineno-0-174"></a>    <span class="n">trunk</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Step</span><span class="p">],</span>
 <a id="__codelineno-0-175" name="__codelineno-0-175"></a>    <span class="n">branches</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Step</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-176" name="__codelineno-0-176"></a>    <span class="o">*</span><span class="p">,</span>
-<a id="__codelineno-0-177" name="__codelineno-0-177"></a>    <span class="n">box_width</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.6</span><span class="p">,</span>
-<a id="__codelineno-0-178" name="__codelineno-0-178"></a>    <span class="n">side_width</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.4</span><span class="p">,</span>
+<a id="__codelineno-0-177" name="__codelineno-0-177"></a>    <span class="n">box_width</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-178" name="__codelineno-0-178"></a>    <span class="n">side_width</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-179" name="__codelineno-0-179"></a>    <span class="n">fontsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
 <a id="__codelineno-0-180" name="__codelineno-0-180"></a>    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-181" name="__codelineno-0-181"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-182" name="__codelineno-0-182"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
-<a id="__codelineno-0-183" name="__codelineno-0-183"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-184" name="__codelineno-0-184"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-185" name="__codelineno-0-185"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<a id="__codelineno-0-186" name="__codelineno-0-186"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Draw a CONSORT-style flow diagram of the cohort selection.</span>
-<a id="__codelineno-0-187" name="__codelineno-0-187"></a>
-<a id="__codelineno-0-188" name="__codelineno-0-188"></a><span class="sd">    Each step is a box text, or a pair ``(box text, side text)``. The side text</span>
-<a id="__codelineno-0-189" name="__codelineno-0-189"></a><span class="sd">    goes into a box to the right of the arrow below its box, for the patients left</span>
-<a id="__codelineno-0-190" name="__codelineno-0-190"></a><span class="sd">    out at that point. Black text on white boxes with black outlines, so the</span>
-<a id="__codelineno-0-191" name="__codelineno-0-191"></a><span class="sd">    diagram needs no colour. Long texts wrap to the box width; ``&quot;\\n&quot;`` starts a</span>
-<a id="__codelineno-0-192" name="__codelineno-0-192"></a><span class="sd">    new line.</span>
-<a id="__codelineno-0-193" name="__codelineno-0-193"></a>
-<a id="__codelineno-0-194" name="__codelineno-0-194"></a><span class="sd">    Parameters</span>
-<a id="__codelineno-0-195" name="__codelineno-0-195"></a><span class="sd">    ----------</span>
-<a id="__codelineno-0-196" name="__codelineno-0-196"></a><span class="sd">    trunk : sequence of steps</span>
-<a id="__codelineno-0-197" name="__codelineno-0-197"></a><span class="sd">        The steps of the whole cohort, top to bottom.</span>
-<a id="__codelineno-0-198" name="__codelineno-0-198"></a><span class="sd">    branches : mapping of str to sequence of steps, optional</span>
-<a id="__codelineno-0-199" name="__codelineno-0-199"></a><span class="sd">        The groups (for example the treatment groups) that split from the last</span>
-<a id="__codelineno-0-200" name="__codelineno-0-200"></a><span class="sd">        trunk box, each with its own steps. The key goes in bold into the first</span>
-<a id="__codelineno-0-201" name="__codelineno-0-201"></a><span class="sd">        box of the column.</span>
-<a id="__codelineno-0-202" name="__codelineno-0-202"></a><span class="sd">    box_width, side_width : float</span>
-<a id="__codelineno-0-203" name="__codelineno-0-203"></a><span class="sd">        The width of the step boxes and of the side boxes, in inches.</span>
-<a id="__codelineno-0-204" name="__codelineno-0-204"></a><span class="sd">    fontsize : float, default=8</span>
-<a id="__codelineno-0-205" name="__codelineno-0-205"></a><span class="sd">        The base of the type scale in points (the title is 1 pt larger).</span>
-<a id="__codelineno-0-206" name="__codelineno-0-206"></a><span class="sd">    title, path, dpi, save_pdf, save_tiff</span>
-<a id="__codelineno-0-207" name="__codelineno-0-207"></a><span class="sd">        The title and the saving options, as in :func:`~eigenradiomics.plot_volcano`.</span>
-<a id="__codelineno-0-208" name="__codelineno-0-208"></a>
-<a id="__codelineno-0-209" name="__codelineno-0-209"></a><span class="sd">    Returns</span>
-<a id="__codelineno-0-210" name="__codelineno-0-210"></a><span class="sd">    -------</span>
-<a id="__codelineno-0-211" name="__codelineno-0-211"></a><span class="sd">    matplotlib.figure.Figure</span>
-<a id="__codelineno-0-212" name="__codelineno-0-212"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-213" name="__codelineno-0-213"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-<a id="__codelineno-0-214" name="__codelineno-0-214"></a>
-<a id="__codelineno-0-215" name="__codelineno-0-215"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">trunk</span><span class="p">:</span>
-<a id="__codelineno-0-216" name="__codelineno-0-216"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;trunk needs at least one step.&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-217" name="__codelineno-0-217"></a>    <span class="n">apply_science_style</span><span class="p">()</span>
-<a id="__codelineno-0-218" name="__codelineno-0-218"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_balanced</span>
-<a id="__codelineno-0-219" name="__codelineno-0-219"></a>
-<a id="__codelineno-0-220" name="__codelineno-0-220"></a>    <span class="n">line</span> <span class="o">=</span> <span class="n">fontsize</span> <span class="o">*</span> <span class="mf">1.3</span> <span class="o">/</span> <span class="mi">72</span>  <span class="c1"># line height in inches</span>
-<a id="__codelineno-0-221" name="__codelineno-0-221"></a>    <span class="n">pad</span><span class="p">,</span> <span class="n">gap</span><span class="p">,</span> <span class="n">side_gap</span><span class="p">,</span> <span class="n">column_gap</span> <span class="o">=</span> <span class="mf">0.09</span><span class="p">,</span> <span class="mf">0.35</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.45</span>
-<a id="__codelineno-0-222" name="__codelineno-0-222"></a>    <span class="n">rooms</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;box&quot;</span><span class="p">:</span> <span class="n">box_width</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">pad</span><span class="p">,</span> <span class="s2">&quot;side&quot;</span><span class="p">:</span> <span class="n">side_width</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">pad</span><span class="p">}</span>  <span class="c1"># inches</span>
-<a id="__codelineno-0-223" name="__codelineno-0-223"></a>
-<a id="__codelineno-0-224" name="__codelineno-0-224"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">wrap</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">bold</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<a id="__codelineno-0-225" name="__codelineno-0-225"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Wrap by the drawn width of the text into balanced lines; explicit breaks stay.&quot;&quot;&quot;</span>
-<a id="__codelineno-0-226" name="__codelineno-0-226"></a>        <span class="n">lines</span> <span class="o">=</span> <span class="n">_wrap_balanced</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">rooms</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span> <span class="o">*</span> <span class="mf">25.4</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">fontsize</span><span class="p">,</span> <span class="n">bold</span><span class="p">)</span>
-<a id="__codelineno-0-227" name="__codelineno-0-227"></a>        <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="ow">or</span> <span class="s2">&quot; &quot;</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">)</span>
+<a id="__codelineno-0-181" name="__codelineno-0-181"></a>    <span class="n">page</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">&quot;full&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-182" name="__codelineno-0-182"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-183" name="__codelineno-0-183"></a>    <span class="n">dpi</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+<a id="__codelineno-0-184" name="__codelineno-0-184"></a>    <span class="n">save_pdf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-185" name="__codelineno-0-185"></a>    <span class="n">save_tiff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-0-186" name="__codelineno-0-186"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="__codelineno-0-187" name="__codelineno-0-187"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Draw a CONSORT-style flow diagram of the cohort selection.</span>
+<a id="__codelineno-0-188" name="__codelineno-0-188"></a>
+<a id="__codelineno-0-189" name="__codelineno-0-189"></a><span class="sd">    Each step is a box text, or a pair ``(box text, side text)``. The side text</span>
+<a id="__codelineno-0-190" name="__codelineno-0-190"></a><span class="sd">    goes into a box to the right of the arrow below its box, for the patients left</span>
+<a id="__codelineno-0-191" name="__codelineno-0-191"></a><span class="sd">    out at that point. Black text on white boxes with black outlines, so the</span>
+<a id="__codelineno-0-192" name="__codelineno-0-192"></a><span class="sd">    diagram needs no colour. A text wraps at the box width into lines of about</span>
+<a id="__codelineno-0-193" name="__codelineno-0-193"></a><span class="sd">    equal length, so that no word stands alone on the last line; ``&quot;\\n&quot;`` starts</span>
+<a id="__codelineno-0-194" name="__codelineno-0-194"></a><span class="sd">    a new line. The trunk (the steps before the split) takes the page width.</span>
+<a id="__codelineno-0-195" name="__codelineno-0-195"></a>
+<a id="__codelineno-0-196" name="__codelineno-0-196"></a><span class="sd">    The layout is in millimetres, as in the other figures: the diagram takes at</span>
+<a id="__codelineno-0-197" name="__codelineno-0-197"></a><span class="sd">    most the page width (180 mm for ``page=&quot;full&quot;``) and its height (170 mm, else</span>
+<a id="__codelineno-0-198" name="__codelineno-0-198"></a><span class="sd">    a warning), and the file has the size of the figure. The text is 7 pt and</span>
+<a id="__codelineno-0-199" name="__codelineno-0-199"></a><span class="sd">    the title 9 pt, the type scale of the package at its final size.</span>
+<a id="__codelineno-0-200" name="__codelineno-0-200"></a>
+<a id="__codelineno-0-201" name="__codelineno-0-201"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-202" name="__codelineno-0-202"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-203" name="__codelineno-0-203"></a><span class="sd">    trunk : sequence of steps</span>
+<a id="__codelineno-0-204" name="__codelineno-0-204"></a><span class="sd">        The steps of the whole cohort, top to bottom.</span>
+<a id="__codelineno-0-205" name="__codelineno-0-205"></a><span class="sd">    branches : mapping of str to sequence of steps, optional</span>
+<a id="__codelineno-0-206" name="__codelineno-0-206"></a><span class="sd">        The groups (for example the treatment groups) that split from the last</span>
+<a id="__codelineno-0-207" name="__codelineno-0-207"></a><span class="sd">        trunk box, each with its own steps. The key goes in bold into the first</span>
+<a id="__codelineno-0-208" name="__codelineno-0-208"></a><span class="sd">        box of the column.</span>
+<a id="__codelineno-0-209" name="__codelineno-0-209"></a><span class="sd">    box_width, side_width : float, optional</span>
+<a id="__codelineno-0-210" name="__codelineno-0-210"></a><span class="sd">        The width (mm) of the step boxes and of the side boxes (default: the</span>
+<a id="__codelineno-0-211" name="__codelineno-0-211"></a><span class="sd">        branch columns share the page width, at most 66 and 61 mm, and the trunk</span>
+<a id="__codelineno-0-212" name="__codelineno-0-212"></a><span class="sd">        takes the page width).</span>
+<a id="__codelineno-0-213" name="__codelineno-0-213"></a><span class="sd">    fontsize : float, default=8</span>
+<a id="__codelineno-0-214" name="__codelineno-0-214"></a><span class="sd">        The base of the type scale in points: the text is 1 pt smaller, the</span>
+<a id="__codelineno-0-215" name="__codelineno-0-215"></a><span class="sd">        title 1 pt larger.</span>
+<a id="__codelineno-0-216" name="__codelineno-0-216"></a><span class="sd">    title : str, optional</span>
+<a id="__codelineno-0-217" name="__codelineno-0-217"></a><span class="sd">        The title over the diagram.</span>
+<a id="__codelineno-0-218" name="__codelineno-0-218"></a><span class="sd">    page : str, float or (float, float), default=&quot;full&quot;</span>
+<a id="__codelineno-0-219" name="__codelineno-0-219"></a><span class="sd">        A page preset, a width in mm, or a fixed (width, height) in mm.</span>
+<a id="__codelineno-0-220" name="__codelineno-0-220"></a><span class="sd">    path, dpi, save_pdf, save_tiff</span>
+<a id="__codelineno-0-221" name="__codelineno-0-221"></a><span class="sd">        Save the figure, as in :func:`~eigenradiomics.plot_volcano`.</span>
+<a id="__codelineno-0-222" name="__codelineno-0-222"></a>
+<a id="__codelineno-0-223" name="__codelineno-0-223"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-224" name="__codelineno-0-224"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-225" name="__codelineno-0-225"></a><span class="sd">    matplotlib.figure.Figure</span>
+<a id="__codelineno-0-226" name="__codelineno-0-226"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-227" name="__codelineno-0-227"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <a id="__codelineno-0-228" name="__codelineno-0-228"></a>
-<a id="__codelineno-0-229" name="__codelineno-0-229"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">height</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<a id="__codelineno-0-230" name="__codelineno-0-230"></a>        <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">*</span> <span class="n">line</span> <span class="o">+</span> <span class="n">line</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">pad</span>
-<a id="__codelineno-0-231" name="__codelineno-0-231"></a>
-<a id="__codelineno-0-232" name="__codelineno-0-232"></a>    <span class="c1"># Each shape: kind (&quot;box&quot; or &quot;side&quot;), left x, top y, width, height, text, bold heading.</span>
-<a id="__codelineno-0-233" name="__codelineno-0-233"></a>    <span class="n">shapes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-234" name="__codelineno-0-234"></a>    <span class="n">arrows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-235" name="__codelineno-0-235"></a>    <span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-0-236" name="__codelineno-0-236"></a>
-<a id="__codelineno-0-237" name="__codelineno-0-237"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">column</span><span class="p">(</span>
-<a id="__codelineno-0-238" name="__codelineno-0-238"></a>        <span class="n">steps</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Step</span><span class="p">],</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">continues</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">heading</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-<a id="__codelineno-0-239" name="__codelineno-0-239"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<a id="__codelineno-0-240" name="__codelineno-0-240"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Lay out one column of steps with its centre at x; return its lowest point.</span>
-<a id="__codelineno-0-241" name="__codelineno-0-241"></a>
-<a id="__codelineno-0-242" name="__codelineno-0-242"></a><span class="sd">        With *continues*, the line goes on below the last box (to the split into</span>
-<a id="__codelineno-0-243" name="__codelineno-0-243"></a><span class="sd">        branches). A *heading* goes in bold into the first box.</span>
-<a id="__codelineno-0-244" name="__codelineno-0-244"></a><span class="sd">        &quot;&quot;&quot;</span>
-<a id="__codelineno-0-245" name="__codelineno-0-245"></a>        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
-<a id="__codelineno-0-246" name="__codelineno-0-246"></a>            <span class="n">text</span><span class="p">,</span> <span class="n">side</span> <span class="o">=</span> <span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">step</span>
-<a id="__codelineno-0-247" name="__codelineno-0-247"></a>            <span class="n">text</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="s2">&quot;box&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-248" name="__codelineno-0-248"></a>            <span class="n">title_line</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">heading</span><span class="p">,</span> <span class="s2">&quot;box&quot;</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">heading</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
-<a id="__codelineno-0-249" name="__codelineno-0-249"></a>            <span class="n">box_height</span> <span class="o">=</span> <span class="n">height</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
-<a id="__codelineno-0-250" name="__codelineno-0-250"></a>                <span class="n">line</span> <span class="o">*</span> <span class="p">(</span><span class="n">title_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">title_line</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-0-251" name="__codelineno-0-251"></a>            <span class="p">)</span>
-<a id="__codelineno-0-252" name="__codelineno-0-252"></a>            <span class="n">shapes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">&quot;box&quot;</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">box_width</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">box_width</span><span class="p">,</span> <span class="n">box_height</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">title_line</span><span class="p">))</span>
-<a id="__codelineno-0-253" name="__codelineno-0-253"></a>            <span class="n">bottom</span> <span class="o">=</span> <span class="n">top</span> <span class="o">-</span> <span class="n">box_height</span>
-<a id="__codelineno-0-254" name="__codelineno-0-254"></a>            <span class="n">last</span> <span class="o">=</span> <span class="n">index</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
-<a id="__codelineno-0-255" name="__codelineno-0-255"></a>            <span class="k">if</span> <span class="n">side</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-0-256" name="__codelineno-0-256"></a>                <span class="k">if</span> <span class="n">last</span><span class="p">:</span>
-<a id="__codelineno-0-257" name="__codelineno-0-257"></a>                    <span class="k">return</span> <span class="n">bottom</span>
-<a id="__codelineno-0-258" name="__codelineno-0-258"></a>                <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">gap</span><span class="p">))</span>
-<a id="__codelineno-0-259" name="__codelineno-0-259"></a>                <span class="n">top</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">gap</span>
-<a id="__codelineno-0-260" name="__codelineno-0-260"></a>                <span class="k">continue</span>
-<a id="__codelineno-0-261" name="__codelineno-0-261"></a>            <span class="n">side</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">side</span><span class="p">,</span> <span class="s2">&quot;side&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-262" name="__codelineno-0-262"></a>            <span class="n">span</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">gap</span><span class="p">,</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.36</span><span class="p">)</span>
-<a id="__codelineno-0-263" name="__codelineno-0-263"></a>            <span class="n">middle</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span> <span class="o">/</span> <span class="mi">2</span>
-<a id="__codelineno-0-264" name="__codelineno-0-264"></a>            <span class="n">left</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">box_width</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">side_gap</span>
-<a id="__codelineno-0-265" name="__codelineno-0-265"></a>            <span class="n">shapes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-<a id="__codelineno-0-266" name="__codelineno-0-266"></a>                <span class="p">(</span><span class="s2">&quot;side&quot;</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">middle</span> <span class="o">+</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">side_width</span><span class="p">,</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">),</span> <span class="n">side</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-267" name="__codelineno-0-267"></a>            <span class="p">)</span>
-<a id="__codelineno-0-268" name="__codelineno-0-268"></a>            <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">middle</span><span class="p">))</span>
-<a id="__codelineno-0-269" name="__codelineno-0-269"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="n">last</span><span class="p">:</span>
-<a id="__codelineno-0-270" name="__codelineno-0-270"></a>                <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span><span class="p">))</span>
-<a id="__codelineno-0-271" name="__codelineno-0-271"></a>            <span class="k">elif</span> <span class="n">continues</span><span class="p">:</span>
-<a id="__codelineno-0-272" name="__codelineno-0-272"></a>                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span><span class="p">))</span>
-<a id="__codelineno-0-273" name="__codelineno-0-273"></a>            <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-274" name="__codelineno-0-274"></a>                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">middle</span><span class="p">))</span>
-<a id="__codelineno-0-275" name="__codelineno-0-275"></a>                <span class="k">return</span> <span class="n">middle</span> <span class="o">-</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
-<a id="__codelineno-0-276" name="__codelineno-0-276"></a>            <span class="n">top</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span>
-<a id="__codelineno-0-277" name="__codelineno-0-277"></a>        <span class="k">return</span> <span class="n">top</span>
-<a id="__codelineno-0-278" name="__codelineno-0-278"></a>
-<a id="__codelineno-0-279" name="__codelineno-0-279"></a>    <span class="n">groups</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">branches</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="k">if</span> <span class="n">branches</span> <span class="k">else</span> <span class="p">[]</span>
-<a id="__codelineno-0-280" name="__codelineno-0-280"></a>    <span class="n">pitch</span> <span class="o">=</span> <span class="n">box_width</span> <span class="o">+</span> <span class="n">side_gap</span> <span class="o">+</span> <span class="n">side_width</span> <span class="o">+</span> <span class="n">column_gap</span>
-<a id="__codelineno-0-281" name="__codelineno-0-281"></a>    <span class="n">centres</span> <span class="o">=</span> <span class="p">[</span><span class="n">box_width</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">pitch</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">groups</span><span class="p">)))]</span>
-<a id="__codelineno-0-282" name="__codelineno-0-282"></a>    <span class="n">middle_x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">centres</span><span class="p">))</span>
-<a id="__codelineno-0-283" name="__codelineno-0-283"></a>    <span class="n">trunk_end</span> <span class="o">=</span> <span class="n">column</span><span class="p">(</span><span class="n">trunk</span><span class="p">,</span> <span class="n">middle_x</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">continues</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">groups</span><span class="p">))</span>
-<a id="__codelineno-0-284" name="__codelineno-0-284"></a>    <span class="k">if</span> <span class="n">groups</span><span class="p">:</span>
-<a id="__codelineno-0-285" name="__codelineno-0-285"></a>        <span class="n">split</span> <span class="o">=</span> <span class="n">trunk_end</span>
-<a id="__codelineno-0-286" name="__codelineno-0-286"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">trunk</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>  <span class="c1"># the line from the last trunk box to the split</span>
-<a id="__codelineno-0-287" name="__codelineno-0-287"></a>            <span class="n">split</span> <span class="o">=</span> <span class="n">trunk_end</span> <span class="o">-</span> <span class="n">gap</span>
-<a id="__codelineno-0-288" name="__codelineno-0-288"></a>            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">middle_x</span><span class="p">,</span> <span class="n">trunk_end</span><span class="p">,</span> <span class="n">middle_x</span><span class="p">,</span> <span class="n">split</span><span class="p">))</span>
-<a id="__codelineno-0-289" name="__codelineno-0-289"></a>        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">min</span><span class="p">(</span><span class="n">centres</span><span class="p">),</span> <span class="n">split</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">centres</span><span class="p">),</span> <span class="n">split</span><span class="p">))</span>
-<a id="__codelineno-0-290" name="__codelineno-0-290"></a>        <span class="k">for</span> <span class="p">(</span><span class="n">heading</span><span class="p">,</span> <span class="n">steps</span><span class="p">),</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="n">centres</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<a id="__codelineno-0-291" name="__codelineno-0-291"></a>            <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">split</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">split</span> <span class="o">-</span> <span class="n">gap</span><span class="p">))</span>
-<a id="__codelineno-0-292" name="__codelineno-0-292"></a>            <span class="n">column</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">split</span> <span class="o">-</span> <span class="n">gap</span><span class="p">,</span> <span class="n">continues</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">heading</span><span class="o">=</span><span class="n">heading</span><span class="p">)</span>
-<a id="__codelineno-0-293" name="__codelineno-0-293"></a>
-<a id="__codelineno-0-294" name="__codelineno-0-294"></a>    <span class="n">lowest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">top</span> <span class="o">-</span> <span class="n">h</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">)</span>
-<a id="__codelineno-0-295" name="__codelineno-0-295"></a>    <span class="n">width</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">centres</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">pitch</span> <span class="o">+</span> <span class="n">box_width</span> <span class="o">+</span> <span class="n">side_gap</span> <span class="o">+</span> <span class="n">side_width</span>
-<a id="__codelineno-0-296" name="__codelineno-0-296"></a>    <span class="n">margin</span> <span class="o">=</span> <span class="mf">0.15</span>
-<a id="__codelineno-0-297" name="__codelineno-0-297"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>  <span class="c1"># a title wider than the diagram wraps</span>
-<a id="__codelineno-0-298" name="__codelineno-0-298"></a>        <span class="n">title</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_wrap_balanced</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">width</span> <span class="o">*</span> <span class="mf">25.4</span><span class="p">,</span> <span class="n">fontsize</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-<a id="__codelineno-0-299" name="__codelineno-0-299"></a>    <span class="n">title_space</span> <span class="o">=</span> <span class="mf">0.45</span> <span class="o">+</span> <span class="n">title</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">fontsize</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1.3</span> <span class="o">/</span> <span class="mi">72</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-0-300" name="__codelineno-0-300"></a>    <span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="n">width</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span><span class="p">,</span> <span class="o">-</span><span class="n">lowest</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span> <span class="o">+</span> <span class="n">title_space</span><span class="p">))</span>
-<a id="__codelineno-0-301" name="__codelineno-0-301"></a>    <span class="n">ax</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_axes</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
-<a id="__codelineno-0-302" name="__codelineno-0-302"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">-</span><span class="n">margin</span><span class="p">,</span> <span class="n">width</span> <span class="o">+</span> <span class="n">margin</span><span class="p">)</span>
-<a id="__codelineno-0-303" name="__codelineno-0-303"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">lowest</span> <span class="o">-</span> <span class="n">margin</span><span class="p">,</span> <span class="n">margin</span> <span class="o">+</span> <span class="n">title_space</span><span class="p">)</span>
-<a id="__codelineno-0-304" name="__codelineno-0-304"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">&quot;off&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-305" name="__codelineno-0-305"></a>    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">heading</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">:</span>
-<a id="__codelineno-0-306" name="__codelineno-0-306"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">add_patch</span><span class="p">(</span>
-<a id="__codelineno-0-307" name="__codelineno-0-307"></a>            <span class="n">plt</span><span class="o">.</span><span class="n">Rectangle</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">top</span> <span class="o">-</span> <span class="n">h</span><span class="p">),</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-308" name="__codelineno-0-308"></a>        <span class="p">)</span>
-<a id="__codelineno-0-309" name="__codelineno-0-309"></a>        <span class="k">if</span> <span class="n">heading</span><span class="p">:</span>
-<a id="__codelineno-0-310" name="__codelineno-0-310"></a>            <span class="n">heading_h</span> <span class="o">=</span> <span class="n">line</span> <span class="o">*</span> <span class="p">(</span><span class="n">heading</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-0-311" name="__codelineno-0-311"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
-<a id="__codelineno-0-312" name="__codelineno-0-312"></a>                <span class="n">x</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-313" name="__codelineno-0-313"></a>                <span class="n">top</span> <span class="o">-</span> <span class="n">pad</span> <span class="o">-</span> <span class="n">heading_h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-314" name="__codelineno-0-314"></a>                <span class="n">heading</span><span class="p">,</span>
-<a id="__codelineno-0-315" name="__codelineno-0-315"></a>                <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-316" name="__codelineno-0-316"></a>                <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-317" name="__codelineno-0-317"></a>                <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span><span class="p">,</span>
-<a id="__codelineno-0-318" name="__codelineno-0-318"></a>                <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-319" name="__codelineno-0-319"></a>            <span class="p">)</span>
-<a id="__codelineno-0-320" name="__codelineno-0-320"></a>            <span class="n">top</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="n">top</span> <span class="o">-</span> <span class="n">heading_h</span><span class="p">,</span> <span class="n">h</span> <span class="o">-</span> <span class="n">heading_h</span>
-<a id="__codelineno-0-321" name="__codelineno-0-321"></a>        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;box&quot;</span><span class="p">:</span>
-<a id="__codelineno-0-322" name="__codelineno-0-322"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
-<a id="__codelineno-0-323" name="__codelineno-0-323"></a>                <span class="n">x</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-324" name="__codelineno-0-324"></a>                <span class="n">top</span> <span class="o">-</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-325" name="__codelineno-0-325"></a>                <span class="n">text</span><span class="p">,</span>
-<a id="__codelineno-0-326" name="__codelineno-0-326"></a>                <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-327" name="__codelineno-0-327"></a>                <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-328" name="__codelineno-0-328"></a>                <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span><span class="p">,</span>
-<a id="__codelineno-0-329" name="__codelineno-0-329"></a>                <span class="n">linespacing</span><span class="o">=</span><span class="mf">1.15</span><span class="p">,</span>
-<a id="__codelineno-0-330" name="__codelineno-0-330"></a>            <span class="p">)</span>
-<a id="__codelineno-0-331" name="__codelineno-0-331"></a>        <span class="k">else</span><span class="p">:</span>
-<a id="__codelineno-0-332" name="__codelineno-0-332"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
-<a id="__codelineno-0-333" name="__codelineno-0-333"></a>                <span class="n">x</span> <span class="o">+</span> <span class="n">pad</span><span class="p">,</span>
-<a id="__codelineno-0-334" name="__codelineno-0-334"></a>                <span class="n">top</span> <span class="o">-</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-335" name="__codelineno-0-335"></a>                <span class="n">text</span><span class="p">,</span>
-<a id="__codelineno-0-336" name="__codelineno-0-336"></a>                <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;left&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-337" name="__codelineno-0-337"></a>                <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-338" name="__codelineno-0-338"></a>                <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span><span class="p">,</span>
-<a id="__codelineno-0-339" name="__codelineno-0-339"></a>                <span class="n">linespacing</span><span class="o">=</span><span class="mf">1.15</span><span class="p">,</span>
-<a id="__codelineno-0-340" name="__codelineno-0-340"></a>            <span class="p">)</span>
-<a id="__codelineno-0-341" name="__codelineno-0-341"></a>    <span class="k">for</span> <span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">y1</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
-<a id="__codelineno-0-342" name="__codelineno-0-342"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">([</span><span class="n">x0</span><span class="p">,</span> <span class="n">x1</span><span class="p">],</span> <span class="p">[</span><span class="n">y0</span><span class="p">,</span> <span class="n">y1</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">solid_capstyle</span><span class="o">=</span><span class="s2">&quot;butt&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-343" name="__codelineno-0-343"></a>    <span class="k">for</span> <span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">y1</span> <span class="ow">in</span> <span class="n">arrows</span><span class="p">:</span>
-<a id="__codelineno-0-344" name="__codelineno-0-344"></a>        <span class="n">arrow</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;arrowstyle&quot;</span><span class="p">:</span> <span class="s2">&quot;-|&gt;&quot;</span><span class="p">,</span> <span class="s2">&quot;color&quot;</span><span class="p">:</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="s2">&quot;linewidth&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;shrinkA&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;shrinkB&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
-<a id="__codelineno-0-345" name="__codelineno-0-345"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">annotate</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">xy</span><span class="o">=</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">y1</span><span class="p">),</span> <span class="n">xytext</span><span class="o">=</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">),</span> <span class="n">arrowprops</span><span class="o">=</span><span class="n">arrow</span><span class="p">)</span>
-<a id="__codelineno-0-346" name="__codelineno-0-346"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
-<a id="__codelineno-0-347" name="__codelineno-0-347"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
-<a id="__codelineno-0-348" name="__codelineno-0-348"></a>            <span class="n">width</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-349" name="__codelineno-0-349"></a>            <span class="n">margin</span> <span class="o">+</span> <span class="n">title_space</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-0-350" name="__codelineno-0-350"></a>            <span class="n">title</span><span class="p">,</span>
-<a id="__codelineno-0-351" name="__codelineno-0-351"></a>            <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-352" name="__codelineno-0-352"></a>            <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-353" name="__codelineno-0-353"></a>            <span class="n">fontsize</span><span class="o">=</span><span class="n">fontsize</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-354" name="__codelineno-0-354"></a>            <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-355" name="__codelineno-0-355"></a>        <span class="p">)</span>
-<a id="__codelineno-0-356" name="__codelineno-0-356"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">)</span>
-<a id="__codelineno-0-357" name="__codelineno-0-357"></a>    <span class="k">return</span> <span class="n">fig</span>
+<a id="__codelineno-0-229" name="__codelineno-0-229"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<a id="__codelineno-0-230" name="__codelineno-0-230"></a>
+<a id="__codelineno-0-231" name="__codelineno-0-231"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">_heatmap_layout</span> <span class="k">as</span> <span class="n">hl</span>
+<a id="__codelineno-0-232" name="__codelineno-0-232"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_balanced</span>
+<a id="__codelineno-0-233" name="__codelineno-0-233"></a>
+<a id="__codelineno-0-234" name="__codelineno-0-234"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">trunk</span><span class="p">:</span>
+<a id="__codelineno-0-235" name="__codelineno-0-235"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;trunk needs at least one step.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-236" name="__codelineno-0-236"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">base_size</span><span class="o">=</span><span class="n">fontsize</span><span class="p">)</span>
+<a id="__codelineno-0-237" name="__codelineno-0-237"></a>    <span class="n">page_w</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">fixed</span> <span class="o">=</span> <span class="n">hl</span><span class="o">.</span><span class="n">page_size</span><span class="p">(</span><span class="n">page</span><span class="p">)</span>
+<a id="__codelineno-0-238" name="__codelineno-0-238"></a>    <span class="n">size</span> <span class="o">=</span> <span class="n">fontsize</span> <span class="o">-</span> <span class="mi">1</span>  <span class="c1"># the box text, as the notes of the type scale</span>
+<a id="__codelineno-0-239" name="__codelineno-0-239"></a>    <span class="n">line</span> <span class="o">=</span> <span class="n">size</span> <span class="o">*</span> <span class="mf">1.3</span> <span class="o">*</span> <span class="mf">25.4</span> <span class="o">/</span> <span class="mi">72</span>  <span class="c1"># mm</span>
+<a id="__codelineno-0-240" name="__codelineno-0-240"></a>    <span class="n">pad</span><span class="p">,</span> <span class="n">gap</span><span class="p">,</span> <span class="n">side_gap</span><span class="p">,</span> <span class="n">column_gap</span><span class="p">,</span> <span class="n">margin</span> <span class="o">=</span> <span class="mf">2.3</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">2.0</span>
+<a id="__codelineno-0-241" name="__codelineno-0-241"></a>    <span class="n">groups</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">branches</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="k">if</span> <span class="n">branches</span> <span class="k">else</span> <span class="p">[]</span>
+<a id="__codelineno-0-242" name="__codelineno-0-242"></a>    <span class="n">n</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">groups</span><span class="p">))</span>
+<a id="__codelineno-0-243" name="__codelineno-0-243"></a>    <span class="n">steps_all</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">trunk</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">step</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">steps</span> <span class="ow">in</span> <span class="n">groups</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)]</span>
+<a id="__codelineno-0-244" name="__codelineno-0-244"></a>    <span class="n">sided</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps_all</span><span class="p">)</span>
+<a id="__codelineno-0-245" name="__codelineno-0-245"></a>    <span class="n">unit</span> <span class="o">=</span> <span class="p">(</span><span class="n">page_w</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span> <span class="o">-</span> <span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">column_gap</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span> <span class="o">-</span> <span class="p">(</span><span class="n">side_gap</span> <span class="k">if</span> <span class="n">sided</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+<a id="__codelineno-0-246" name="__codelineno-0-246"></a>    <span class="n">box_w</span> <span class="o">=</span> <span class="n">box_width</span> <span class="k">if</span> <span class="n">box_width</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="mf">0.52</span> <span class="o">*</span> <span class="n">unit</span> <span class="k">if</span> <span class="n">sided</span> <span class="k">else</span> <span class="n">unit</span><span class="p">,</span> <span class="mf">66.0</span><span class="p">)</span>
+<a id="__codelineno-0-247" name="__codelineno-0-247"></a>    <span class="n">side_w</span> <span class="o">=</span> <span class="n">side_width</span> <span class="k">if</span> <span class="n">side_width</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">unit</span> <span class="o">-</span> <span class="n">box_w</span><span class="p">,</span> <span class="mf">61.0</span><span class="p">)</span>
+<a id="__codelineno-0-248" name="__codelineno-0-248"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">sided</span><span class="p">:</span>
+<a id="__codelineno-0-249" name="__codelineno-0-249"></a>        <span class="n">side_w</span> <span class="o">=</span> <span class="mf">0.0</span>
+<a id="__codelineno-0-250" name="__codelineno-0-250"></a>
+<a id="__codelineno-0-251" name="__codelineno-0-251"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">wrap</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">bold</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="__codelineno-0-252" name="__codelineno-0-252"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Wrap to the box width into lines of about equal length (no lone last word),</span>
+<a id="__codelineno-0-253" name="__codelineno-0-253"></a><span class="sd">        by the drawn width; explicit breaks stay.&quot;&quot;&quot;</span>
+<a id="__codelineno-0-254" name="__codelineno-0-254"></a>        <span class="n">lines</span> <span class="o">=</span> <span class="n">hl</span><span class="o">.</span><span class="n">balanced_wrap</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">width</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">pad</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">bold</span><span class="p">)</span>
+<a id="__codelineno-0-255" name="__codelineno-0-255"></a>        <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="ow">or</span> <span class="s2">&quot; &quot;</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">)</span>
+<a id="__codelineno-0-256" name="__codelineno-0-256"></a>
+<a id="__codelineno-0-257" name="__codelineno-0-257"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">height</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<a id="__codelineno-0-258" name="__codelineno-0-258"></a>        <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">*</span> <span class="n">line</span> <span class="o">+</span> <span class="n">line</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">pad</span>
+<a id="__codelineno-0-259" name="__codelineno-0-259"></a>
+<a id="__codelineno-0-260" name="__codelineno-0-260"></a>    <span class="c1"># Each shape: kind (&quot;box&quot; or &quot;side&quot;), left x, top y, width, height, text, bold heading.</span>
+<a id="__codelineno-0-261" name="__codelineno-0-261"></a>    <span class="n">shapes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-262" name="__codelineno-0-262"></a>    <span class="n">arrows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-263" name="__codelineno-0-263"></a>    <span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-264" name="__codelineno-0-264"></a>
+<a id="__codelineno-0-265" name="__codelineno-0-265"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">column</span><span class="p">(</span>
+<a id="__codelineno-0-266" name="__codelineno-0-266"></a>        <span class="n">steps</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Step</span><span class="p">],</span>
+<a id="__codelineno-0-267" name="__codelineno-0-267"></a>        <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<a id="__codelineno-0-268" name="__codelineno-0-268"></a>        <span class="n">top</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<a id="__codelineno-0-269" name="__codelineno-0-269"></a>        <span class="n">continues</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<a id="__codelineno-0-270" name="__codelineno-0-270"></a>        <span class="n">heading</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-271" name="__codelineno-0-271"></a>        <span class="n">widths</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">box_w</span><span class="p">,</span> <span class="n">side_w</span><span class="p">),</span>
+<a id="__codelineno-0-272" name="__codelineno-0-272"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<a id="__codelineno-0-273" name="__codelineno-0-273"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Lay out one column of steps with its centre at x; return its lowest point.</span>
+<a id="__codelineno-0-274" name="__codelineno-0-274"></a>
+<a id="__codelineno-0-275" name="__codelineno-0-275"></a><span class="sd">        With *continues*, the line goes on below the last box (to the split into</span>
+<a id="__codelineno-0-276" name="__codelineno-0-276"></a><span class="sd">        branches). A *heading* goes in bold into the first box. *widths* are the</span>
+<a id="__codelineno-0-277" name="__codelineno-0-277"></a><span class="sd">        widths of the boxes and of the side boxes of the column.</span>
+<a id="__codelineno-0-278" name="__codelineno-0-278"></a><span class="sd">        &quot;&quot;&quot;</span>
+<a id="__codelineno-0-279" name="__codelineno-0-279"></a>        <span class="n">box_w</span><span class="p">,</span> <span class="n">side_w</span> <span class="o">=</span> <span class="n">widths</span>
+<a id="__codelineno-0-280" name="__codelineno-0-280"></a>        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+<a id="__codelineno-0-281" name="__codelineno-0-281"></a>            <span class="n">text</span><span class="p">,</span> <span class="n">side</span> <span class="o">=</span> <span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">step</span>
+<a id="__codelineno-0-282" name="__codelineno-0-282"></a>            <span class="n">text</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">box_w</span><span class="p">)</span>
+<a id="__codelineno-0-283" name="__codelineno-0-283"></a>            <span class="n">title_line</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">heading</span><span class="p">,</span> <span class="n">box_w</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">heading</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+<a id="__codelineno-0-284" name="__codelineno-0-284"></a>            <span class="n">box_height</span> <span class="o">=</span> <span class="n">height</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
+<a id="__codelineno-0-285" name="__codelineno-0-285"></a>                <span class="n">line</span> <span class="o">*</span> <span class="p">(</span><span class="n">title_line</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">title_line</span> <span class="k">else</span> <span class="mf">0.0</span>
+<a id="__codelineno-0-286" name="__codelineno-0-286"></a>            <span class="p">)</span>
+<a id="__codelineno-0-287" name="__codelineno-0-287"></a>            <span class="n">shapes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">&quot;box&quot;</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">box_w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">box_w</span><span class="p">,</span> <span class="n">box_height</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">title_line</span><span class="p">))</span>
+<a id="__codelineno-0-288" name="__codelineno-0-288"></a>            <span class="n">bottom</span> <span class="o">=</span> <span class="n">top</span> <span class="o">-</span> <span class="n">box_height</span>
+<a id="__codelineno-0-289" name="__codelineno-0-289"></a>            <span class="n">last</span> <span class="o">=</span> <span class="n">index</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+<a id="__codelineno-0-290" name="__codelineno-0-290"></a>            <span class="k">if</span> <span class="n">side</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-291" name="__codelineno-0-291"></a>                <span class="k">if</span> <span class="n">last</span><span class="p">:</span>
+<a id="__codelineno-0-292" name="__codelineno-0-292"></a>                    <span class="k">return</span> <span class="n">bottom</span>
+<a id="__codelineno-0-293" name="__codelineno-0-293"></a>                <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">gap</span><span class="p">))</span>
+<a id="__codelineno-0-294" name="__codelineno-0-294"></a>                <span class="n">top</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">gap</span>
+<a id="__codelineno-0-295" name="__codelineno-0-295"></a>                <span class="k">continue</span>
+<a id="__codelineno-0-296" name="__codelineno-0-296"></a>            <span class="n">side</span> <span class="o">=</span> <span class="n">wrap</span><span class="p">(</span><span class="n">side</span><span class="p">,</span> <span class="n">side_w</span><span class="p">)</span>
+<a id="__codelineno-0-297" name="__codelineno-0-297"></a>            <span class="n">span</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">gap</span><span class="p">,</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">+</span> <span class="mf">9.0</span><span class="p">)</span>
+<a id="__codelineno-0-298" name="__codelineno-0-298"></a>            <span class="n">middle</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span> <span class="o">/</span> <span class="mi">2</span>
+<a id="__codelineno-0-299" name="__codelineno-0-299"></a>            <span class="n">left</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">box_w</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">side_gap</span>
+<a id="__codelineno-0-300" name="__codelineno-0-300"></a>            <span class="n">shapes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+<a id="__codelineno-0-301" name="__codelineno-0-301"></a>                <span class="p">(</span><span class="s2">&quot;side&quot;</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">middle</span> <span class="o">+</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">side_w</span><span class="p">,</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">),</span> <span class="n">side</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-302" name="__codelineno-0-302"></a>            <span class="p">)</span>
+<a id="__codelineno-0-303" name="__codelineno-0-303"></a>            <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">middle</span><span class="p">))</span>
+<a id="__codelineno-0-304" name="__codelineno-0-304"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="n">last</span><span class="p">:</span>
+<a id="__codelineno-0-305" name="__codelineno-0-305"></a>                <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span><span class="p">))</span>
+<a id="__codelineno-0-306" name="__codelineno-0-306"></a>            <span class="k">elif</span> <span class="n">continues</span><span class="p">:</span>
+<a id="__codelineno-0-307" name="__codelineno-0-307"></a>                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span><span class="p">))</span>
+<a id="__codelineno-0-308" name="__codelineno-0-308"></a>            <span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-309" name="__codelineno-0-309"></a>                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">bottom</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">middle</span><span class="p">))</span>
+<a id="__codelineno-0-310" name="__codelineno-0-310"></a>                <span class="k">return</span> <span class="n">middle</span> <span class="o">-</span> <span class="n">height</span><span class="p">(</span><span class="n">side</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+<a id="__codelineno-0-311" name="__codelineno-0-311"></a>            <span class="n">top</span> <span class="o">=</span> <span class="n">bottom</span> <span class="o">-</span> <span class="n">span</span>
+<a id="__codelineno-0-312" name="__codelineno-0-312"></a>        <span class="k">return</span> <span class="n">top</span>
+<a id="__codelineno-0-313" name="__codelineno-0-313"></a>
+<a id="__codelineno-0-314" name="__codelineno-0-314"></a>    <span class="n">pitch</span> <span class="o">=</span> <span class="n">box_w</span> <span class="o">+</span> <span class="p">(</span><span class="n">side_gap</span> <span class="o">+</span> <span class="n">side_w</span> <span class="k">if</span> <span class="n">sided</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="n">column_gap</span>
+<a id="__codelineno-0-315" name="__codelineno-0-315"></a>    <span class="n">centres</span> <span class="o">=</span> <span class="p">[</span><span class="n">box_w</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">pitch</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
+<a id="__codelineno-0-316" name="__codelineno-0-316"></a>    <span class="n">middle_x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">centres</span><span class="p">))</span>
+<a id="__codelineno-0-317" name="__codelineno-0-317"></a>    <span class="n">trunk_w</span> <span class="o">=</span> <span class="p">(</span><span class="n">box_w</span><span class="p">,</span> <span class="n">side_w</span><span class="p">)</span>
+<a id="__codelineno-0-318" name="__codelineno-0-318"></a>    <span class="k">if</span> <span class="n">groups</span> <span class="ow">and</span> <span class="n">box_width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">side_width</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the trunk takes the page width</span>
+<a id="__codelineno-0-319" name="__codelineno-0-319"></a>        <span class="n">trunk_box</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">box_w</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">66.0</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">middle_x</span><span class="p">))</span>
+<a id="__codelineno-0-320" name="__codelineno-0-320"></a>        <span class="n">room</span> <span class="o">=</span> <span class="n">page_w</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span> <span class="o">-</span> <span class="n">middle_x</span> <span class="o">-</span> <span class="n">trunk_box</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">-</span> <span class="n">side_gap</span>
+<a id="__codelineno-0-321" name="__codelineno-0-321"></a>        <span class="n">trunk_w</span> <span class="o">=</span> <span class="p">(</span><span class="n">trunk_box</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">side_w</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">61.0</span><span class="p">,</span> <span class="n">room</span><span class="p">))</span> <span class="k">if</span> <span class="n">sided</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+<a id="__codelineno-0-322" name="__codelineno-0-322"></a>    <span class="n">trunk_end</span> <span class="o">=</span> <span class="n">column</span><span class="p">(</span><span class="n">trunk</span><span class="p">,</span> <span class="n">middle_x</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">continues</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">groups</span><span class="p">),</span> <span class="n">widths</span><span class="o">=</span><span class="n">trunk_w</span><span class="p">)</span>
+<a id="__codelineno-0-323" name="__codelineno-0-323"></a>    <span class="k">if</span> <span class="n">groups</span><span class="p">:</span>
+<a id="__codelineno-0-324" name="__codelineno-0-324"></a>        <span class="n">split</span> <span class="o">=</span> <span class="n">trunk_end</span>
+<a id="__codelineno-0-325" name="__codelineno-0-325"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">trunk</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>  <span class="c1"># the line from the last trunk box to the split</span>
+<a id="__codelineno-0-326" name="__codelineno-0-326"></a>            <span class="n">split</span> <span class="o">=</span> <span class="n">trunk_end</span> <span class="o">-</span> <span class="n">gap</span>
+<a id="__codelineno-0-327" name="__codelineno-0-327"></a>            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">middle_x</span><span class="p">,</span> <span class="n">trunk_end</span><span class="p">,</span> <span class="n">middle_x</span><span class="p">,</span> <span class="n">split</span><span class="p">))</span>
+<a id="__codelineno-0-328" name="__codelineno-0-328"></a>        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">min</span><span class="p">(</span><span class="n">centres</span><span class="p">),</span> <span class="n">split</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">centres</span><span class="p">),</span> <span class="n">split</span><span class="p">))</span>
+<a id="__codelineno-0-329" name="__codelineno-0-329"></a>        <span class="k">for</span> <span class="p">(</span><span class="n">heading</span><span class="p">,</span> <span class="n">steps</span><span class="p">),</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="n">centres</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<a id="__codelineno-0-330" name="__codelineno-0-330"></a>            <span class="n">arrows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">split</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">split</span> <span class="o">-</span> <span class="n">gap</span><span class="p">))</span>
+<a id="__codelineno-0-331" name="__codelineno-0-331"></a>            <span class="n">column</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">split</span> <span class="o">-</span> <span class="n">gap</span><span class="p">,</span> <span class="n">continues</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">heading</span><span class="o">=</span><span class="n">heading</span><span class="p">)</span>
+<a id="__codelineno-0-332" name="__codelineno-0-332"></a>
+<a id="__codelineno-0-333" name="__codelineno-0-333"></a>    <span class="n">lowest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">top</span> <span class="o">-</span> <span class="n">h</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">)</span>
+<a id="__codelineno-0-334" name="__codelineno-0-334"></a>    <span class="n">width</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">x</span> <span class="o">+</span> <span class="n">w</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">)</span>
+<a id="__codelineno-0-335" name="__codelineno-0-335"></a>    <span class="n">title_size</span> <span class="o">=</span> <span class="n">fontsize</span> <span class="o">+</span> <span class="mi">1</span>
+<a id="__codelineno-0-336" name="__codelineno-0-336"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>  <span class="c1"># a title wider than the diagram wraps</span>
+<a id="__codelineno-0-337" name="__codelineno-0-337"></a>        <span class="n">title</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_wrap_balanced</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">width</span><span class="p">,</span> <span class="n">title_size</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+<a id="__codelineno-0-338" name="__codelineno-0-338"></a>    <span class="n">title_space</span> <span class="o">=</span> <span class="p">(</span><span class="n">title</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">title_size</span> <span class="o">*</span> <span class="mf">1.3</span> <span class="o">*</span> <span class="mf">25.4</span> <span class="o">/</span> <span class="mi">72</span> <span class="o">+</span> <span class="mf">3.0</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="mf">0.0</span>
+<a id="__codelineno-0-339" name="__codelineno-0-339"></a>    <span class="n">content_h</span> <span class="o">=</span> <span class="o">-</span><span class="n">lowest</span> <span class="o">+</span> <span class="n">title_space</span>
+<a id="__codelineno-0-340" name="__codelineno-0-340"></a>    <span class="n">figure_w</span> <span class="o">=</span> <span class="n">page_w</span> <span class="k">if</span> <span class="n">fixed</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">page_w</span><span class="p">,</span> <span class="n">width</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span><span class="p">)</span>
+<a id="__codelineno-0-341" name="__codelineno-0-341"></a>    <span class="n">figure_h</span> <span class="o">=</span> <span class="n">content_h</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">margin</span>
+<a id="__codelineno-0-342" name="__codelineno-0-342"></a>    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">figure_h</span> <span class="o">&gt;</span> <span class="n">limit</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">:</span>
+<a id="__codelineno-0-343" name="__codelineno-0-343"></a>        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+<a id="__codelineno-0-344" name="__codelineno-0-344"></a>            <span class="sa">f</span><span class="s2">&quot;The figure needs </span><span class="si">{</span><span class="n">figure_h</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> mm, more than the </span><span class="si">{</span><span class="n">limit</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> mm of the page; use &quot;</span>
+<a id="__codelineno-0-345" name="__codelineno-0-345"></a>            <span class="s2">&quot;a larger page or fewer steps.&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-346" name="__codelineno-0-346"></a>            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-347" name="__codelineno-0-347"></a>        <span class="p">)</span>
+<a id="__codelineno-0-348" name="__codelineno-0-348"></a>    <span class="k">if</span> <span class="n">fixed</span> <span class="ow">and</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-349" name="__codelineno-0-349"></a>        <span class="n">figure_h</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">figure_h</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+<a id="__codelineno-0-350" name="__codelineno-0-350"></a>    <span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="n">figure_w</span> <span class="o">/</span> <span class="mf">25.4</span><span class="p">,</span> <span class="n">figure_h</span> <span class="o">/</span> <span class="mf">25.4</span><span class="p">))</span>
+<a id="__codelineno-0-351" name="__codelineno-0-351"></a>    <span class="n">ax</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_axes</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<a id="__codelineno-0-352" name="__codelineno-0-352"></a>    <span class="n">left_x</span> <span class="o">=</span> <span class="p">(</span><span class="n">width</span> <span class="o">-</span> <span class="n">figure_w</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>  <span class="c1"># a page with a fixed size centres the content</span>
+<a id="__codelineno-0-353" name="__codelineno-0-353"></a>    <span class="n">top_y</span> <span class="o">=</span> <span class="n">title_space</span> <span class="o">+</span> <span class="p">(</span><span class="n">figure_h</span> <span class="o">-</span> <span class="n">content_h</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+<a id="__codelineno-0-354" name="__codelineno-0-354"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">left_x</span><span class="p">,</span> <span class="n">left_x</span> <span class="o">+</span> <span class="n">figure_w</span><span class="p">)</span>
+<a id="__codelineno-0-355" name="__codelineno-0-355"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">top_y</span> <span class="o">-</span> <span class="n">figure_h</span><span class="p">,</span> <span class="n">top_y</span><span class="p">)</span>
+<a id="__codelineno-0-356" name="__codelineno-0-356"></a>    <span class="n">ax</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">&quot;off&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-357" name="__codelineno-0-357"></a>    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">heading</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">:</span>
+<a id="__codelineno-0-358" name="__codelineno-0-358"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">add_patch</span><span class="p">(</span>
+<a id="__codelineno-0-359" name="__codelineno-0-359"></a>            <span class="n">plt</span><span class="o">.</span><span class="n">Rectangle</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">top</span> <span class="o">-</span> <span class="n">h</span><span class="p">),</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-360" name="__codelineno-0-360"></a>        <span class="p">)</span>
+<a id="__codelineno-0-361" name="__codelineno-0-361"></a>        <span class="k">if</span> <span class="n">heading</span><span class="p">:</span>
+<a id="__codelineno-0-362" name="__codelineno-0-362"></a>            <span class="n">heading_h</span> <span class="o">=</span> <span class="n">line</span> <span class="o">*</span> <span class="p">(</span><span class="n">heading</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-363" name="__codelineno-0-363"></a>            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+<a id="__codelineno-0-364" name="__codelineno-0-364"></a>                <span class="n">x</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-365" name="__codelineno-0-365"></a>                <span class="n">top</span> <span class="o">-</span> <span class="n">pad</span> <span class="o">-</span> <span class="n">heading_h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-366" name="__codelineno-0-366"></a>                <span class="n">heading</span><span class="p">,</span>
+<a id="__codelineno-0-367" name="__codelineno-0-367"></a>                <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-368" name="__codelineno-0-368"></a>                <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-369" name="__codelineno-0-369"></a>                <span class="n">fontsize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
+<a id="__codelineno-0-370" name="__codelineno-0-370"></a>                <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-371" name="__codelineno-0-371"></a>            <span class="p">)</span>
+<a id="__codelineno-0-372" name="__codelineno-0-372"></a>            <span class="n">top</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="n">top</span> <span class="o">-</span> <span class="n">heading_h</span><span class="p">,</span> <span class="n">h</span> <span class="o">-</span> <span class="n">heading_h</span>
+<a id="__codelineno-0-373" name="__codelineno-0-373"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+<a id="__codelineno-0-374" name="__codelineno-0-374"></a>            <span class="n">x</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;box&quot;</span> <span class="k">else</span> <span class="n">x</span> <span class="o">+</span> <span class="n">pad</span><span class="p">,</span>
+<a id="__codelineno-0-375" name="__codelineno-0-375"></a>            <span class="n">top</span> <span class="o">-</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-376" name="__codelineno-0-376"></a>            <span class="n">text</span><span class="p">,</span>
+<a id="__codelineno-0-377" name="__codelineno-0-377"></a>            <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;box&quot;</span> <span class="k">else</span> <span class="s2">&quot;left&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-378" name="__codelineno-0-378"></a>            <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-379" name="__codelineno-0-379"></a>            <span class="n">fontsize</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
+<a id="__codelineno-0-380" name="__codelineno-0-380"></a>            <span class="n">linespacing</span><span class="o">=</span><span class="mf">1.15</span><span class="p">,</span>
+<a id="__codelineno-0-381" name="__codelineno-0-381"></a>        <span class="p">)</span>
+<a id="__codelineno-0-382" name="__codelineno-0-382"></a>    <span class="k">for</span> <span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">y1</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
+<a id="__codelineno-0-383" name="__codelineno-0-383"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">([</span><span class="n">x0</span><span class="p">,</span> <span class="n">x1</span><span class="p">],</span> <span class="p">[</span><span class="n">y0</span><span class="p">,</span> <span class="n">y1</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">solid_capstyle</span><span class="o">=</span><span class="s2">&quot;butt&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-384" name="__codelineno-0-384"></a>    <span class="k">for</span> <span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">y1</span> <span class="ow">in</span> <span class="n">arrows</span><span class="p">:</span>
+<a id="__codelineno-0-385" name="__codelineno-0-385"></a>        <span class="n">arrow</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;arrowstyle&quot;</span><span class="p">:</span> <span class="s2">&quot;-|&gt;&quot;</span><span class="p">,</span> <span class="s2">&quot;color&quot;</span><span class="p">:</span> <span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="s2">&quot;linewidth&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;shrinkA&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;shrinkB&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+<a id="__codelineno-0-386" name="__codelineno-0-386"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">annotate</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">xy</span><span class="o">=</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">y1</span><span class="p">),</span> <span class="n">xytext</span><span class="o">=</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">y0</span><span class="p">),</span> <span class="n">arrowprops</span><span class="o">=</span><span class="n">arrow</span><span class="p">)</span>
+<a id="__codelineno-0-387" name="__codelineno-0-387"></a>    <span class="k">if</span> <span class="n">title</span><span class="p">:</span>
+<a id="__codelineno-0-388" name="__codelineno-0-388"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+<a id="__codelineno-0-389" name="__codelineno-0-389"></a>            <span class="n">width</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-390" name="__codelineno-0-390"></a>            <span class="n">title_space</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-0-391" name="__codelineno-0-391"></a>            <span class="n">title</span><span class="p">,</span>
+<a id="__codelineno-0-392" name="__codelineno-0-392"></a>            <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-393" name="__codelineno-0-393"></a>            <span class="n">va</span><span class="o">=</span><span class="s2">&quot;center&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-394" name="__codelineno-0-394"></a>            <span class="n">fontsize</span><span class="o">=</span><span class="n">title_size</span><span class="p">,</span>
+<a id="__codelineno-0-395" name="__codelineno-0-395"></a>            <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-396" name="__codelineno-0-396"></a>        <span class="p">)</span>
+<a id="__codelineno-0-397" name="__codelineno-0-397"></a>    <span class="n">_save_figure</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="p">,</span> <span class="n">save_pdf</span><span class="p">,</span> <span class="n">save_tiff</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<a id="__codelineno-0-398" name="__codelineno-0-398"></a>    <span class="k">return</span> <span class="n">fig</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

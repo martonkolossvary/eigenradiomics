@@ -236,10 +236,8 @@ def test_effect_agreement_legend_keeps_each_group_together(n_panels, columns, un
     box = fig.legends[0].get_window_extent(fig.canvas.get_renderer())
     assert box.x0 >= 0 and box.x1 <= fig.bbox.width
     group_columns = [{cells[text][0] for text in block} for block in blocks]
-    if columns == 3 and n_panels > 1:  # one group in each column
+    if columns == 3:  # the panels fill the page width: one group in each column
         assert group_columns == [{0}, {1}, {2}]
-    elif columns == 3:  # one panel is too narrow for three columns: whole groups stack
-        assert all(len(found) == 1 for found in group_columns)
     plt.close(fig)
 
 
@@ -593,7 +591,7 @@ def test_a_wide_panel_keeps_its_ticks():
 
 def test_effect_agreement_thins_crowded_tick_labels():
     fig = plot_effect_agreement(
-        _wide_range(), ["M3"], fontsize=11, axis_labels=LONG_LABELS, figsize=(6.0, 2.8)
+        _wide_range(), ["M3"], fontsize=11, axis_labels=LONG_LABELS, figsize=(6.0, 3.5)
     )
     counts = []
     for ax in fig.axes:

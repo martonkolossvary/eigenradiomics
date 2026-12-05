@@ -1,0 +1,1 @@
+`plot_mediation_forest` with `show_share=True` keeps the shares inside the page: the share column is part of the layout width, and when the panels would get narrower than 20 mm, each share breaks onto two lines, with its CI under it. A page that is still too narrow makes the figure wider and warns, also in `plot_forest`, so that no text is cut at the right edge.

@@ -23,6 +23,7 @@ from eigenradiomics import (
     plot_volcano,
 )
 from tests.layout_checks import measure
+from tests.legend_cases import legend_cells
 
 SCORES = [f"M{k}" for k in range(1, 7)]
 GROUPS = pd.Series(SCORES, index=SCORES)
@@ -172,4 +173,88 @@ def test_few_points_get_names_that_never_meet() -> None:
     (ax,) = _panels(fig)
     assert _named(ax) == set(SCORES)  # the points, not the groups
     _clean(fig)
+    plt.close(fig)
+
+
+def _three_exposures():
+    """The six scores against three exposures: treatment, dose and age."""
+    followup, treated, dose, baseline, covariates = _scores()
+    exposures = {"Treated": treated, "Dose": dose, "Age (per year)": covariates["age"]}
+    return {
+        name: compute_exposure_effects(followup, exposure, baseline=baseline)
+        for name, exposure in exposures.items()
+    }
+
+
+def _sides(fig) -> list[tuple[float, float]]:
+    """The width and height (mm) of each panel."""
+    fig.canvas.draw()
+    boxes = [ax.get_window_extent() for ax in fig.axes]
+    return [(b.width * 25.4 / fig.dpi, b.height * 25.4 / fig.dpi) for b in boxes]
+
+
+def test_effect_agreement_lays_out_square_panels_on_the_page() -> None:
+    results = _three_exposures()
+    tier = next(iter(results.values())).tiers[:1]
+    fig = plot_effect_agreement(results, tier, color_by=GROUPS)  # 3 pairs, named points
+    width, height = fig.get_size_inches() * 25.4
+    assert width <= 180.5 and height <= 170.5  # the "full" page; it was 229 mm wide
+    sides = _sides(fig)
+    assert len(sides) == 3 and all(abs(w - h) < 0.2 for w, h in sides)  # square
+    assert max(w for w, _ in sides) - min(w for w, _ in sides) < 0.2  # of one size
+    assert {row for _, row in legend_cells(fig).values()} == {0}  # the legend in one row
+    _clean(fig)
+    plt.close(fig)
+
+
+def test_effect_agreement_puts_a_tier_in_each_row_and_warns_on_a_short_page() -> None:
+    followup, treated, dose, baseline, covariates = _scores()
+    tiers = {"Model 1": [], "Model 2": ["age"]}
+    results = {
+        name: compute_exposure_effects(
+            followup, exposure, baseline=baseline, model_tiers=tiers, covariate_data=covariates
+        )
+        for name, exposure in (("Treated", treated), ("Dose", dose))
+    }
+    fig = plot_effect_agreement(results, list(tiers), page=120)
+    top, bottom = fig.axes
+    assert top.get_title() == "Model 1" and bottom.get_title() == "Model 2"
+    assert top.get_xlabel() == "" and bottom.get_xlabel() == "Treated"  # under the last row
+    assert fig.get_size_inches()[0] * 25.4 <= 120.5
+    assert all(abs(w - h) < 0.2 for w, h in _sides(fig))
+    _clean(fig)
+    plt.close(fig)
+    three = _three_exposures()
+    with pytest.warns(UserWarning, match="more than the 50 mm of the page"):
+        fig = plot_effect_agreement(three, next(iter(three.values())).tiers[:1], page=(180, 50))
+    assert min(w for w, _ in _sides(fig)) >= 29.9  # the panels keep 30 mm
+    plt.close(fig)
+
+
+#: Long row subtitles leave little room for the panels and the shares (the code
+#: before the fix cut four shares at the page edge).
+LONG = "Module of the texture and intensity features of the whole region of interest"
+
+
+def _shares(fig) -> list[str]:
+    return [t.get_text() for t in fig.texts if t.get_text().startswith("share")]
+
+
+def test_mediation_forest_keeps_the_shares_inside_the_page() -> None:
+    results = {"First mediator": _mediation(31), "Second mediator": _mediation(32)}
+    subtitles = dict.fromkeys(SCORES, LONG)
+    fig = plot_mediation_forest(results, groups=GROUPS, subtitles=subtitles, show_share=True)
+    assert fig.get_size_inches()[0] * 25.4 <= 180.5
+    shares = _shares(fig)
+    assert shares and all("\n(" in text for text in shares)  # short room: the CI under the share
+    _clean(fig)  # no share past the page edge
+    plt.close(fig)
+    fig = plot_mediation_forest(results, groups=GROUPS, show_share=True)  # room enough
+    assert _shares(fig) and not any("\n" in text for text in _shares(fig))
+    plt.close(fig)
+    subtitles = dict.fromkeys(SCORES, f"{LONG}, at the first visit")
+    with pytest.warns(UserWarning, match="width of the page"):  # too narrow even then
+        fig = plot_mediation_forest(results, groups=GROUPS, subtitles=subtitles, show_share=True)
+    assert fig.get_size_inches()[0] * 25.4 > 180.5
+    _clean(fig)  # the figure grows: still nothing cut
     plt.close(fig)

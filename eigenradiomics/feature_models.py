@@ -2702,6 +2702,117 @@ def _place_legend_beside(
     _place_suptitle(fig, dpi)
 
 
+#: The gap between two square panels of a millimetre grid (mm).
+_GRID_GAP = 3.0
+
+
+def _square_grid(
+    fig: Any,
+    panels: Sequence[Any],
+    n_columns: int,
+    page: tuple[float, float | None, bool],
+    legend: Any,
+    set_texts: Callable[[float], None],
+    advice: str,
+) -> Callable[[Any, Any], tuple[float, float]]:
+    """Lay out square panels in rows of *n_columns* on a millimetre page, above a legend.
+
+    The panels fill the page width and shrink under the height limit of the page,
+    to 30 mm at the least; a figure that still needs more height warns with
+    *advice*. *set_texts(side)* sets the titles and axis labels for a panel side
+    of *side* mm (they may wrap to it). The room that they take around the panels
+    is measured at that side, so a few rounds settle the layout. A page that is
+    not fixed narrows to the panels and the legend. Return the shift for
+    :func:`_move_legend` that puts the legend a fixed gap (``_LEGEND_PAD``) under
+    the panels, centred on them and inside the page.
+    """
+    width, limit, fixed = page
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    mm = 25.4 / fig.dpi
+    legend_box = legend.get_window_extent(renderer)
+    legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
+    margin, gap_y, smallest = 2.0, 3.0, 30.0
+    n = len(panels)
+    n_rows = -(-n // n_columns)
+
+    def rooms(side: float) -> tuple[list[float], list[float], list[float], list[float]]:
+        """Set the texts for a panel side of *side* mm; return the room (mm) of each
+        column at the left and the right, and of each row above and under."""
+        fig_w, fig_h = fig.get_size_inches() * 25.4
+        for ax in panels:
+            x0, y0, _, _ = ax.get_position().bounds  # measure at the size the panel gets
+            ax.set_position((x0, y0, side / fig_w, side / fig_h))
+        set_texts(side)
+        fig.canvas.draw()
+        boxes = [(ax.get_window_extent(renderer), ax.get_tightbbox(renderer)) for ax in panels]
+        left, right = [0.0] * n_columns, [0.0] * n_columns
+        above, under = [0.0] * n_rows, [0.0] * n_rows
+        for index, (frame, tight) in enumerate(boxes):
+            row, column = divmod(index, n_columns)
+            left[column] = max(left[column], (frame.x0 - tight.x0) * mm)
+            right[column] = max(right[column], (tight.x1 - frame.x1) * mm)
+            above[row] = max(above[row], (tight.y1 - frame.y1) * mm)
+            under[row] = max(under[row], (frame.y0 - tight.y0) * mm)
+        return left, right, above, under
+
+    def height(side: float, above: list[float], under: list[float]) -> float:
+        rows = sum(above) + sum(under) + n_rows * side + (n_rows - 1) * gap_y
+        return float(2 * margin + rows + _LEGEND_PAD * 25.4 + legend_h)
+
+    # The panels fill the page width and shrink under a page limit; the titles
+    # wrap to the panels, so a few rounds.
+    left, right, above, under = rooms(50.0)
+    side = 0.0
+    for _ in range(4):
+        free = width - 2 * margin - sum(left) - sum(right) - (n_columns - 1) * _GRID_GAP
+        new = free / n_columns
+        while limit is not None and height(new, above, under) > limit and new > smallest:
+            new = max(new - 1.0, smallest)
+        if abs(new - side) < 0.05:
+            break
+        side = new
+        left, right, above, under = rooms(side)
+    total_h = height(side, above, under)
+    if limit is not None and total_h > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
+            f"{advice}.",
+            stacklevel=3,
+        )
+    content_w = sum(left) + sum(right) + n_columns * side + (n_columns - 1) * _GRID_GAP
+    figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
+    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
+    fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
+    start_x = (figure_w - content_w) / 2
+    top = (figure_h - total_h) / 2 + margin
+    for row in range(n_rows):
+        x = start_x
+        for column in range(n_columns):
+            index = row * n_columns + column
+            x += left[column]
+            if index < n:
+                y = top + above[row]
+                panels[index].set_position(
+                    (x / figure_w, 1 - (y + side) / figure_h, side / figure_w, side / figure_h)
+                )
+            x += side + right[column] + _GRID_GAP
+        top += above[row] + side + under[row] + gap_y
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        if box.width > page_w - 2 * edge:
+            dx = page_w / 2 - (box.x0 + box.x1) / 2
+        else:
+            dx = (start_x + content_w / 2) / figure_w * page_w - (box.x0 + box.x1) / 2
+            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        bottom = min(ax.get_tightbbox().y0 for ax in panels)
+        return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
+
+    return legend_shift
+
+
 def _in_order(categories: Sequence[str], preferred: Mapping[str, Any]) -> list[str]:
     """The categories in the key order of *preferred*, then the rest sorted."""
     first = [c for c in preferred if c in categories]
@@ -3510,7 +3621,10 @@ def _forest_panels(
     line and light bands on every other row. A filled marker in the group colour
     means FDR < alpha, an open grey marker FDR >= alpha; the CI is a line through
     the marker. *side_texts* gives each panel a column of texts at its right (for
-    example the shares). The legend stands a fixed gap under the panels.
+    example the shares), in the page width. When the panels would get narrower
+    than 20 mm, each text breaks before its bracket onto a second line; a page
+    that is still too narrow makes the figure wider and warns. The legend stands
+    a fixed gap under the panels.
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
@@ -3529,17 +3643,21 @@ def _forest_panels(
     swatch = hl.SWATCH if swatch_of else 0.0
     indent = swatch + 1.0 if swatch else 0.0
     two_lines = any(subtitle_of.get(r) for r in rows)
-    pitch = max((2 if two_lines else 1) * line, marks_per_row * 2.4) + 1.6  # mm per row
     label_w = max(hl.text_width([names[r]], small) for r in rows) + indent
     if two_lines:
         label_w = max(
             label_w, hl.text_width([subtitle_of.get(r, "") for r in rows], small) + indent
         )
     texts = list(side_texts) if side_texts is not None else [{} for _ in panels]
-    side_w = [
-        (max(hl.text_width([t.get(r, "")], small) for r in rows) + 1.5) if t else 0.0
-        for t in texts
-    ]
+
+    def side_widths() -> list[float]:
+        """The width (mm) of the column of texts right of each panel."""
+        return [
+            (max(hl.text_width([t.get(r, "")], small) for r in rows) + 1.5) if t else 0.0
+            for t in texts
+        ]
+
+    side_w = side_widths()
     fig: Any = plt.figure(figsize=(width / 25.4, 250 / 25.4))
     axes = []
     for _, x_label, marks in panels:
@@ -3600,11 +3718,30 @@ def _forest_panels(
         return above, under, right
 
     above, under, right = rooms(50.0)
+
+    def room() -> float:
+        """The width (mm) of each panel when the panels share what the texts leave free."""
+        free = width - 2 * margin - label_w - gap - sum(side_w) - (len(panels) - 1) * gap - right
+        return free / len(panels)
+
+    if room() < 20.0 and any(" (" in t for found in texts for t in found.values()):
+        # Too narrow: each side text breaks before its bracket (a share over its CI).
+        texts = [{r: t.replace(" (", "\n(", 1) for r, t in found.items()} for found in texts]
+        side_w = side_widths()
     panel_w = 50.0
     for _ in range(3):
-        free = width - 2 * margin - label_w - gap - sum(side_w) - (len(panels) - 1) * gap - right
-        panel_w = max(free / len(panels), 20.0)
+        panel_w = max(room(), 20.0)
         above, under, right = rooms(panel_w)
+    needed_w = width + len(panels) * (panel_w - room())
+    if needed_w > width + 0.5:  # the panels keep 20 mm: the figure grows past the page
+        warnings.warn(
+            f"The figure needs {needed_w:.0f} mm, more than the {width:.0f} mm width of the "
+            "page; use a wider page, fewer panels or shorter row names.",
+            stacklevel=3,
+        )
+        width = needed_w
+    deepest = max([2 if two_lines else 1, *(t.count("\n") + 1 for f in texts for t in f.values())])
+    pitch = max(deepest * line, marks_per_row * 2.4) + 1.6  # mm per row: the most lines
     rows_h = len(rows) * pitch
     total_h = 2 * margin + title_h + above + rows_h + under + _LEGEND_PAD * 25.4 + legend_h
     if limit is not None and total_h > limit + 0.5:

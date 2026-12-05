@@ -35,6 +35,7 @@ from eigenradiomics._plotting import minus
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.feature_models import (
     _FEW,
+    _GRID_GAP,
     _LEGEND_PAD,
     _NONSIG_COLOR,
     _NONSIG_EDGE,
@@ -49,6 +50,7 @@ from eigenradiomics.feature_models import (
     _move_legend,
     _name_few,
     _place_legend,
+    _square_grid,
     _symmetric_xlim,
     _text_wrapper,
     _volcano_encodings,
@@ -770,6 +772,7 @@ def plot_effect_agreement(
     panel_letters: bool = True,
     legend_columns: int | None = None,
     fontsize: float = 8,
+    page: Any = "full",
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -787,6 +790,12 @@ def plot_effect_agreement(
     least-squares fit of the y effects on the x effects. Thin lines mark 0 on both
     axes. A result has the same axis limits in every panel. Ratios (binary and
     survival outcomes) are plotted on the log2 scale.
+
+    The layout is in millimetres, as in :func:`plot_agreement_overview`: square
+    panels of one size fill the page width and shrink to fit under the height
+    limit of the page, to 30 mm at the least (then the figure warns). The titles
+    and the axis labels wrap to the panels, and the legend stands a fixed gap
+    under them.
 
     Parameters
     ----------
@@ -831,8 +840,12 @@ def plot_effect_agreement(
     fontsize : float, default=8
         The base of the type scale in points: axis labels and panel titles;
         tick labels, legends and notes are 1 pt smaller.
+    page : str, float or (float, float)
+        A page preset of the clustered heatmap ("full": 180 mm wide, at most
+        170 mm high; "one-and-half", "a4-text", "a5-landscape"), a width in mm,
+        or a fixed (width, height) in mm.
     figsize : tuple, optional
-        Figure size in inches.
+        A fixed figure size in inches, instead of *page*.
     path, dpi, save_pdf, save_tiff
         As in :func:`~eigenradiomics.feature_models.plot_volcano`.
 
@@ -842,7 +855,9 @@ def plot_effect_agreement(
     """
     import matplotlib.pyplot as plt
 
+    from eigenradiomics._heatmap_layout import page_size, text_width
     from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.plotting import _wrap_balanced
 
     tiers = list(tiers)
     _check_results(results, tiers)
@@ -891,36 +906,40 @@ def plot_effect_agreement(
         everything, column, marker_by, palette, category_labels
     )
 
+    limit: float | None
+    if figsize is not None:
+        width, limit, fixed = figsize[0] * 25.4, figsize[1] * 25.4, True
+    else:
+        width, limit, fixed = page_size(page)
     rows, cols = len(tiers), len(pairs)
     apply_science_style(base_size=fontsize)
-    fig, axes = plt.subplots(
-        rows, cols, figsize=figsize or (cols * 3.0, rows * 3.0 + 0.9), squeeze=False
-    )
+    fig: Any = plt.figure(figsize=(width / 25.4, 300 / 25.4))  # room to measure at any side
+    axes: list[Any] = []
+    texts: list[tuple[str, str, str]] = []  # the title and the axis labels of each panel
     kinds = set()
     for row, tier in enumerate(tiers):
         for col, (a, b) in enumerate(pairs):
+            ax = fig.add_axes((0.1 + 0.3 * col, 0.5, 0.2, 0.2))
             title = (
                 f"{set_labels[a]} vs {set_labels[b]}" if rows == 1 else tier_labels.get(tier, tier)
             )
+            texts.append((title, axis_labels[a] if row == rows - 1 else "", axis_labels[b]))
             kinds.add(
                 _draw_agreement(
-                    axes[row, col],
+                    ax,
                     panels[tier, a, b],
                     (a, b),
                     limits,
                     units,
-                    title,
-                    axis_labels[a] if row == rows - 1 else "",
-                    axis_labels[b],
+                    *texts[-1],
                     (column, marker_by, color_map, marker_map),
                     fdr_alpha,
                     fontsize,
                 )
             )
             if crosses[tier, a, b]:
-                _draw_crosses(axes[row, col], panels[tier, a, b], column, color_map)
-            if panel_letters:
-                _letter(axes[row, col], row * cols + col)
+                _draw_crosses(ax, panels[tier, a, b], column, color_map)
+            axes.append(ax)
     legend = _volcano_legend(
         fig,
         everything,
@@ -934,16 +953,38 @@ def plot_effect_agreement(
         significance_labels=(f"FDR < {fdr_alpha:g} in both (filled)", "Otherwise (open)"),
         extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
         columns=legend_columns,
+        loc="upper center",
+        anchor=(0.5, 0.5),
     )
-    _place_legend(fig, legend, dpi)
-    _clear_tick_labels(fig, list(axes.ravel()))
-    for row, tier in enumerate(tiers):  # few points: each gets its name
-        for col, (a, b) in enumerate(pairs):
-            frame = panels[tier, a, b]
-            _name_few(
-                axes[row, col], frame["_x"], frame["_y"], frame.index, label_points, fontsize
-            )
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    # A centred title stays clear of the panel letter at its left, on both sides.
+    letter_room = text_width(["M"], fontsize, bold=True) + 1.5 if panel_letters else 0.0
+    label_size = axes[0].xaxis.label.get_fontsize()
+
+    def set_texts(side: float) -> None:
+        """The titles, panel letters and axis labels for a panel side of *side* mm."""
+        room = side - 2 * letter_room if panel_letters else side + _GRID_GAP
+        for index, (ax, (title, x_label, y_label)) in enumerate(zip(axes, texts, strict=True)):
+            lines = _wrap_balanced(title, room, fontsize, bold=True)
+            ax.set_title("\n".join(lines))
+            if panel_letters:  # on the first line of the title
+                _letter(ax, index, len(lines))
+            ax.set_xlabel("\n".join(_wrap_balanced(x_label, side, label_size)) if x_label else "")
+            ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)))
+
+    legend_shift = _square_grid(
+        fig,
+        axes,
+        cols,
+        (width, limit, fixed),
+        legend,
+        set_texts,
+        "a larger page, fewer pairs or tiers, or a smaller fontsize",
+    )
+    _clear_tick_labels(fig, axes)
+    for ax, frame in zip(axes, panels.values(), strict=True):  # few points: each gets its name
+        _name_few(ax, frame["_x"], frame["_y"], frame.index, label_points, fontsize)
+    _move_legend(fig, legend, legend_shift, dpi)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 
 

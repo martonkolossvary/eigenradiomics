@@ -1233,8 +1233,6 @@ def plot_mediation_map(
     -------
     matplotlib.figure.Figure
     """
-    import warnings
-
     import matplotlib.pyplot as plt
     from matplotlib import patheffects
     from matplotlib.lines import Line2D
@@ -1242,10 +1240,11 @@ def plot_mediation_map(
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics.catalog import IBSI_FAMILY_LABELS
     from eigenradiomics.feature_models import (
-        _LEGEND_PAD,
+        _GRID_GAP,
         _NONSIG_EDGE,
         _SIG_HIGHLIGHT,
         _move_legend,
+        _square_grid,
     )
     from eigenradiomics.plotting import _module_order, _wrap_balanced, module_color_map
 
@@ -1321,7 +1320,6 @@ def plot_mediation_map(
     fig: Any = plt.figure(figsize=(width / 25.4, 300 / 25.4))  # room to measure at any side
     n = len(frames)
     n_columns = min(max_columns, n)
-    n_rows = -(-n // n_columns)
     size = float(np.clip(2500.0 / max(len(features), 1), 6.0, 18.0))
     halo = [patheffects.withStroke(linewidth=2.2, foreground="white")]
     panels: list[Any] = []
@@ -1416,82 +1414,28 @@ def plot_mediation_map(
     legend = _block_legend(
         fig, [block for block in handles if block], fontsize, loc="upper center", anchor=(0.5, 0.5)
     )
-    fig.canvas.draw()
-    renderer = fig.canvas.get_renderer()
-    mm = 25.4 / fig.dpi
-    legend_box = legend.get_window_extent(renderer)
-    legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
-    margin, gap, gap_y, smallest = 2.0, 3.0, 3.0, 30.0
     titles = list(frames)
+    label_size = panels[0].xaxis.label.get_fontsize()
 
-    def rooms(side: float) -> tuple[list[float], list[float], list[float], list[float]]:
-        """Set the texts for a panel side of *side* mm; return the room (mm) of each
-        column at the left and the right, and of each row above and under."""
-        label_size = panels[0].xaxis.label.get_fontsize()
-        fig_w, fig_h = fig.get_size_inches() * 25.4
+    def set_texts(side: float) -> None:
+        """The titles and axis labels for a panel side of *side* mm."""
         for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
-            x0, y0, _, _ = ax.get_position().bounds  # measure at the size the panel gets
-            ax.set_position((x0, y0, side / fig_w, side / fig_h))
-            lines = _wrap_balanced(title, side + gap, fontsize, bold=True)
+            lines = _wrap_balanced(title, side + _GRID_GAP, fontsize, bold=True)
             ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=3)
             lowest = index + n_columns >= n
             ax.set_xlabel("\n".join(_wrap_balanced(x_label, side, label_size)) if lowest else "")
             first = index % n_columns == 0
             ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)) if first else "")
-        fig.canvas.draw()
-        boxes = [(ax.get_window_extent(renderer), ax.get_tightbbox(renderer)) for ax in panels]
-        left, right = [0.0] * n_columns, [0.0] * n_columns
-        above, under = [0.0] * n_rows, [0.0] * n_rows
-        for index, (frame, tight) in enumerate(boxes):
-            row, column = divmod(index, n_columns)
-            left[column] = max(left[column], (frame.x0 - tight.x0) * mm)
-            right[column] = max(right[column], (tight.x1 - frame.x1) * mm)
-            above[row] = max(above[row], (tight.y1 - frame.y1) * mm)
-            under[row] = max(under[row], (frame.y0 - tight.y0) * mm)
-        return left, right, above, under
 
-    def height(side: float, above: list[float], under: list[float]) -> float:
-        rows = sum(above) + sum(under) + n_rows * side + (n_rows - 1) * gap_y
-        return float(2 * margin + rows + _LEGEND_PAD * 25.4 + legend_h)
-
-    # The panels fill the page width and shrink under a page limit; the titles
-    # wrap to the panels, so a few rounds.
-    left, right, above, under = rooms(50.0)
-    side = 0.0
-    for _ in range(4):
-        free = width - 2 * margin - sum(left) - sum(right) - (n_columns - 1) * gap
-        new = free / n_columns
-        while limit is not None and height(new, above, under) > limit and new > smallest:
-            new = max(new - 1.0, smallest)
-        if abs(new - side) < 0.05:
-            break
-        side = new
-        left, right, above, under = rooms(side)
-    total_h = height(side, above, under)
-    if limit is not None and total_h > limit + 0.5:
-        warnings.warn(
-            f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
-            "a larger page, fewer results or a smaller fontsize.",
-            stacklevel=2,
-        )
-    content_w = sum(left) + sum(right) + n_columns * side + (n_columns - 1) * gap
-    figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
-    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
-    fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
-    start_x = (figure_w - content_w) / 2
-    top = (figure_h - total_h) / 2 + margin
-    for row in range(n_rows):
-        x = start_x
-        for column in range(n_columns):
-            index = row * n_columns + column
-            x += left[column]
-            if index < n:
-                y = top + above[row]
-                panels[index].set_position(
-                    (x / figure_w, 1 - (y + side) / figure_h, side / figure_w, side / figure_h)
-                )
-            x += side + right[column] + gap
-        top += above[row] + side + under[row] + gap_y
+    legend_shift = _square_grid(
+        fig,
+        panels,
+        n_columns,
+        (width, limit, fixed),
+        legend,
+        set_texts,
+        "a larger page, fewer results or a smaller fontsize",
+    )
 
     # The labels inside the panels: the pooled share on its line, then the name of
     # each group next to its coloured points. Each label takes, of the places that
@@ -1547,17 +1491,6 @@ def plot_mediation_map(
         spots = [(float(hits_of[g]["x"].median()), float(hits_of[g]["y"].median())) for g in order]
         _name_points(ax, spots, order, renderer, fontsize, placed, points, bold=True)
 
-    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
-        """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
-        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
-        if box.width > page_w - 2 * edge:
-            dx = page_w / 2 - (box.x0 + box.x1) / 2
-        else:
-            dx = (start_x + content_w / 2) / figure_w * page_w - (box.x0 + box.x1) / 2
-            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
-        bottom = min(ax.get_tightbbox().y0 for ax in panels)
-        return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
-
     _move_legend(fig, legend, legend_shift, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
@@ -1611,7 +1544,9 @@ def plot_mediation_forest(
     show_share : bool, default=False
         Write the share of the total effect that runs through the mediator, with
         its bootstrap 95% CI, right of each panel; only where the total effect has
-        FDR < *alpha* (the share of a total near 0 is noise).
+        FDR < *alpha* (the share of a total near 0 is noise). The shares take part
+        of the page width; when the room is short, each share breaks onto two
+        lines, with its CI under it.
     x_label : str or mapping, default="Effect (95% CI)"
         The x label, or a mapping of panel title to label.
     fontsize : float, default=8

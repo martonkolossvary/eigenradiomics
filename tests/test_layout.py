@@ -488,6 +488,27 @@ def test_legend_titles_end_on_one_baseline_and_the_subtitles_follow() -> None:
     plt.close(fig)
 
 
+@pytest.mark.parametrize("long", [False, True])
+@pytest.mark.parametrize("panel", [False, True])
+@pytest.mark.parametrize("n_tiers", [1, 2])
+def test_rwas_colour_bar_clears_the_feature_names(n_tiers: int, panel: bool, long: bool) -> None:
+    rng = np.random.default_rng(4)
+    result = _volcano_result(n_tiers=n_tiers)
+    if long:  # a deep band of turned feature names under the panel
+        result.table["feature"] = "wavelet-LLH_glcm_ClusterProminence_" + result.table["feature"]
+    names = result.table["feature"].unique()
+    frame = pd.DataFrame(rng.uniform(-1, 1, (len(names), 2)), index=names)
+    corr = CorrPanel(frame, label="Spearman r (at baseline)") if panel else None
+    fig = _quiet(lambda: plot_rwas_manhattan(result, corr_panel=corr))
+    _clean(fig)  # also no text under the colour bar
+    if panel:
+        renderer = fig.canvas.get_renderer()
+        bar = next(ax for ax in fig.axes if hasattr(ax, "_colorbar"))
+        box, plot = bar.get_window_extent(renderer), fig.axes[0].get_window_extent(renderer)
+        assert (box.x0 + box.x1) / 2 == pytest.approx((plot.x0 + plot.x1) / 2, abs=1)  # centred
+    plt.close(fig)
+
+
 def test_colour_bar_headings_take_a_subtitle_in_every_figure() -> None:
     rng = np.random.default_rng(6)
     r = pd.DataFrame(rng.uniform(-0.6, 0.6, (4, 3)), index=[f"M{i}" for i in range(4)])

@@ -2865,6 +2865,47 @@ def _stagger_tick_labels(fig: Any, axis: Any, gap_mm: float = 1.0) -> None:
     axis.set_ticks([tick.get_loc() for tick in ticks], labels, fontsize=size)
 
 
+_BAR_MM = 3.0  # the thickness of a lying colour bar under the plots
+_BAR_GAP = 0.06  # inches between the lowest text above that bar and the bar
+
+
+def _place_bar_under(fig: Any, bar: Any, host: Any) -> None:
+    """Show a lying colour bar centred under *host*, a fixed gap under the lowest artist.
+
+    The bar is a fifth of the width of *host*. The lowest artist is the lowest
+    drawn box of the other axes over the span of the bar, for example the turned
+    feature names under a panel, so that the bar never covers them. When the bar
+    and its headings do not fit under it, the grid of *host* moves up by the
+    missing room; the figure keeps its size.
+    """
+    bar.set_visible(True)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    whole, frame = bar.get_tightbbox(renderer), bar.get_window_extent(renderer)
+    below = frame.y1 - whole.y0  # pixels from the top of the bar to its lowest heading
+    gap = _BAR_GAP * fig.dpi
+
+    def span() -> tuple[float, float, float]:  # the x of the bar, its length, the lowest artist
+        main = host.get_position()
+        x0, length = main.x0 + 0.4 * main.width, 0.2 * main.width
+        left, right = x0 * fig.bbox.width, (x0 + length) * fig.bbox.width
+        others = [ax for ax in fig.axes if ax is not bar and ax.get_visible()]
+        boxes = [ax.get_tightbbox(renderer) for ax in others]
+        return x0, length, min(box.y0 for box in boxes if box.x0 < right and box.x1 > left)
+
+    x0, length, lowest = span()
+    missing = below + 2 * gap - lowest
+    if missing > 0:
+        grid = host.get_subplotspec().get_gridspec()
+        grid.update(bottom=grid.get_subplot_params(fig).bottom + missing / fig.bbox.height)
+        fig.canvas.draw()
+        x0, length, lowest = span()
+    top = (lowest - gap) / fig.bbox.height
+    bar.set_position(
+        (x0, top - frame.height / fig.bbox.height, length, frame.height / fig.bbox.height)
+    )
+
+
 def plot_rwas_manhattan(
     result: FeatureAssociationResult | pd.DataFrame,
     catalog: FeatureCatalog | pd.DataFrame | None = None,
@@ -3051,7 +3092,8 @@ def plot_rwas_manhattan(
     if corr_panel is not None:
         n_vars = corr_panel.data.shape[1]
         height_ratios.append(max(1.0, 0.3 * n_vars))
-    height_ratios.append(1.0)  # spacing for colorbar/ticks
+    else:
+        height_ratios.append(1.0)  # room for the tick labels
 
     # Determine grid columns (main + legend)
     strip_color_maps: list[dict[Any, Any]] = []
@@ -3081,6 +3123,7 @@ def plot_rwas_manhattan(
         figsize = (width, height)
 
     fig = plt.figure(figsize=figsize)
+    bar_axes: Any = None  # the colour bar of the panel
     grid = fig.add_gridspec(
         len(height_ratios),
         len(width_ratios),
@@ -3210,16 +3253,16 @@ def plot_rwas_manhattan(
         else:
             ax_corr.set_xticks([])
 
-        # Colorbar for correlation panel
-        cbar_row = len(height_ratios) - 1
-        corr_cbar_host = grid[cbar_row, 0].subgridspec(1, 3, width_ratios=[0.4, 0.2, 0.4])
-        ax_corr_cbar = fig.add_subplot(corr_cbar_host[0, 1])
+        # The colour bar of the panel stays out of the grid: it goes under the
+        # feature names once the layout is done (see _place_bar_under).
         from eigenradiomics import _heatmap_layout as hl
         from eigenradiomics.plotting import _colorbar_heading
 
-        corr_bar = fig.colorbar(corr_image, cax=ax_corr_cbar, orientation="horizontal")
+        bar_axes = fig.add_axes((0.0, 0.0, 0.2, _BAR_MM / 25.4 / fig.get_figheight()))
+        corr_bar = fig.colorbar(corr_image, cax=bar_axes, orientation="horizontal")
         heading, subtitle = hl.split_title(corr_panel.label, corr_panel.subtitle)
         _colorbar_heading(corr_bar, heading, [subtitle] if subtitle else [], 7)
+        bar_axes.set_visible(False)  # out of the layout steps until it is placed
 
     # 5. Right-side stacked legend column
     if has_legend:
@@ -3260,6 +3303,8 @@ def plot_rwas_manhattan(
     fig.tight_layout()
     _clear_corner_labels(fig)  # the y label 0 against the first family name
     _clear_touching_ticks(fig)  # thin tracks of a small figure
+    if bar_axes is not None:
+        _place_bar_under(fig, bar_axes, ax_main)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
     return fig

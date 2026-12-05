@@ -140,11 +140,21 @@ def text_overlaps(fig: Any, tolerance: float = 0.3) -> list[tuple[str, str, floa
     """Pairs of texts whose boxes overlap by more than *tolerance* mm in both directions.
 
     Two texts of one legend never count: the legend places them itself. Turned
-    texts (not a multiple of 90 degrees) compare their turned boxes.
+    texts (not a multiple of 90 degrees) compare their turned boxes. A text that
+    the bar of a colour bar covers counts too (paired with "colour bar"), unless
+    it is a text of that colour bar.
     """
     boxes = text_boxes(fig)
     renderer = fig.canvas.get_renderer()
     found = []
+    bars = [ax for ax in fig.axes if ax.get_visible() and hasattr(ax, "_colorbar")]
+    for ax in bars:
+        frame = ax.get_window_extent(renderer)
+        for text, box, owner in boxes:
+            width = _mm(fig, min(box.x1, frame.x1) - max(box.x0, frame.x0))
+            height = _mm(fig, min(box.y1, frame.y1) - max(box.y0, frame.y0))
+            if owner is not ax and width > tolerance and height > tolerance:
+                found.append((text.get_text(), "colour bar", round(width, 2), round(height, 2)))
     for i, (a, box_a, owner_a) in enumerate(boxes):
         for b, box_b, owner_b in boxes[i + 1 :]:
             if a is b or (owner_a is owner_b and owner_a in fig.legends):

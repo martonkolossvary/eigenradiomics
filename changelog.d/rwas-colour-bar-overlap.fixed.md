@@ -1,0 +1,1 @@
+`plot_rwas_manhattan`: the colour bar of the correlation panel no longer covers the feature names under the panel. It stands centred under the plots, a fixed gap under the lowest feature name, and is 3 mm thick; when it needs room, the plots move up and the figure keeps its size.

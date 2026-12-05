@@ -46,7 +46,8 @@ def module_scores(
     reducer : BaseModuleReducer
         A fitted module reducer with one score for each module, for example
         :class:`~eigenradiomics.reducers.WGCNAReducer` with
-        ``n_module_components=1``.
+        ``n_module_components=1``, with any output setting (``set_output``);
+        the function leaves that setting as it is.
     visits : mapping of str to pandas.DataFrame
         The samples x features table of each visit, for example
         ``{"baseline": X0, "followup": X1}``. Each table must have all the
@@ -115,7 +116,9 @@ def module_scores(
                 f"the visit {visit!r} lacks {len(absent)} feature(s) of the reducer, "
                 f"e.g. {list(absent[:3])}."
             )
-        raw[visit] = reducer.transform(X[features])
+        # An array whatever the output setting of the reducer (set_output): a table
+        # from transform="pandas" has the same columns in the same order.
+        raw[visit] = np.asarray(reducer.transform(X[features]), dtype=float)
     if raw[reference].shape[1] != len(reducer.module_names_):
         raise ValueError(
             "module_scores needs one score for each module; fit the reducer with "

@@ -93,6 +93,20 @@ def test_reference_scores_have_mean_0_and_sd_1(fitted):
     assert scores["followup"].index.equals(visits["followup"].index)
 
 
+def test_a_reducer_with_pandas_output_gives_the_same_scores(fitted):
+    reducer, visits = fitted
+    expected, modules = module_scores(reducer, visits)
+    reducer.set_output(transform="pandas")
+    try:
+        scores, table = module_scores(reducer, visits)
+        assert isinstance(reducer.transform(visits["baseline"]), pd.DataFrame)  # unchanged
+    finally:
+        reducer.set_output(transform="default")
+    for visit in visits:
+        pd.testing.assert_frame_equal(scores[visit], expected[visit])
+    pd.testing.assert_frame_equal(table, modules)
+
+
 def test_other_visits_use_the_constants_of_the_reference(fitted):
     reducer, visits = fitted
     scores, modules = module_scores(reducer, visits)

@@ -174,10 +174,11 @@ def plot_flow_diagram(
     trunk: Sequence[_Step],
     branches: Mapping[str, Sequence[_Step]] | None = None,
     *,
-    box_width: float = 2.6,
-    side_width: float = 2.4,
+    box_width: float | None = None,
+    side_width: float | None = None,
     fontsize: float = 8,
     title: str | None = None,
+    page: Any = "full",
     path: str | Path | None = None,
     dpi: int = 300,
     save_pdf: bool = False,
@@ -188,8 +189,13 @@ def plot_flow_diagram(
     Each step is a box text, or a pair ``(box text, side text)``. The side text
     goes into a box to the right of the arrow below its box, for the patients left
     out at that point. Black text on white boxes with black outlines, so the
-    diagram needs no colour. Long texts wrap to the box width; ``"\\n"`` starts a
-    new line.
+    diagram needs no colour. A text fills its box line by line and wraps at the
+    box width; ``"\\n"`` starts a new line.
+
+    The layout is in millimetres, as in the other figures: the diagram takes at
+    most the page width (180 mm for ``page="full"``) and its height (170 mm, else
+    a warning), and the file has the size of the figure. The text is 7 pt and
+    the title 9 pt, the type scale of the package at its final size.
 
     Parameters
     ----------
@@ -199,32 +205,51 @@ def plot_flow_diagram(
         The groups (for example the treatment groups) that split from the last
         trunk box, each with its own steps. The key goes in bold into the first
         box of the column.
-    box_width, side_width : float
-        The width of the step boxes and of the side boxes, in inches.
+    box_width, side_width : float, optional
+        The width (mm) of the step boxes and of the side boxes (default: the
+        columns share the page width, at most 66 and 61 mm).
     fontsize : float, default=8
-        The base of the type scale in points (the title is 1 pt larger).
-    title, path, dpi, save_pdf, save_tiff
-        The title and the saving options, as in :func:`~eigenradiomics.plot_volcano`.
+        The base of the type scale in points: the text is 1 pt smaller, the
+        title 1 pt larger.
+    title : str, optional
+        The title over the diagram.
+    page : str, float or (float, float), default="full"
+        A page preset, a width in mm, or a fixed (width, height) in mm.
+    path, dpi, save_pdf, save_tiff
+        Save the figure, as in :func:`~eigenradiomics.plot_volcano`.
 
     Returns
     -------
     matplotlib.figure.Figure
     """
+    import warnings
+
     import matplotlib.pyplot as plt
+
+    from eigenradiomics import _heatmap_layout as hl
+    from eigenradiomics.plotting import _wrap_balanced
 
     if not trunk:
         raise ValueError("trunk needs at least one step.")
-    apply_science_style()
-    from eigenradiomics.plotting import _wrap_balanced
-
-    line = fontsize * 1.3 / 72  # line height in inches
-    pad, gap, side_gap, column_gap = 0.09, 0.35, 0.3, 0.45
-    rooms = {"box": box_width - 2 * pad, "side": side_width - 2 * pad}  # inches
+    apply_science_style(base_size=fontsize)
+    page_w, limit, fixed = hl.page_size(page)
+    size = fontsize - 1  # the box text, as the notes of the type scale
+    line = size * 1.3 * 25.4 / 72  # mm
+    pad, gap, side_gap, column_gap, margin = 2.3, 9.0, 7.0, 10.0, 2.0
+    groups = list(branches.items()) if branches else []
+    n = max(1, len(groups))
+    steps_all = [*trunk, *(step for _, steps in groups for step in steps)]
+    sided = any(not isinstance(step, str) for step in steps_all)
+    unit = (page_w - 2 * margin - (n - 1) * column_gap) / n - (side_gap if sided else 0.0)
+    box_w = box_width if box_width is not None else min(0.52 * unit if sided else unit, 66.0)
+    side_w = side_width if side_width is not None else min(unit - box_w, 61.0)
+    if not sided:
+        side_w = 0.0
+    rooms = {"box": box_w - 2 * pad, "side": side_w - 2 * pad}
 
     def wrap(text: str, kind: str, bold: bool = False) -> str:
-        """Wrap by the drawn width of the text into balanced lines; explicit breaks stay."""
-        lines = _wrap_balanced(text, rooms[kind] * 25.4 - 0.5, fontsize, bold)
-        return "\n".join(part or " " for part in lines)
+        """Fill the lines to the box width by the drawn width; explicit breaks stay."""
+        return "\n".join(part or " " for part in hl.wrap(text, rooms[kind], size, bold))
 
     def height(text: str) -> float:
         return text.count("\n") * line + line + 2 * pad
@@ -249,7 +274,7 @@ def plot_flow_diagram(
             box_height = height(text) + (
                 line * (title_line.count("\n") + 1) if title_line else 0.0
             )
-            shapes.append(("box", x - box_width / 2, top, box_width, box_height, text, title_line))
+            shapes.append(("box", x - box_w / 2, top, box_w, box_height, text, title_line))
             bottom = top - box_height
             last = index == len(steps) - 1
             if side is None:
@@ -259,11 +284,11 @@ def plot_flow_diagram(
                 top = bottom - gap
                 continue
             side = wrap(side, "side")
-            span = max(gap, height(side) + 0.36)
+            span = max(gap, height(side) + 9.0)
             middle = bottom - span / 2
-            left = x + box_width / 2 + side_gap
+            left = x + box_w / 2 + side_gap
             shapes.append(
-                ("side", left, middle + height(side) / 2, side_width, height(side), side, "")
+                ("side", left, middle + height(side) / 2, side_w, height(side), side, "")
             )
             arrows.append((x, middle, left, middle))
             if not last:
@@ -276,9 +301,8 @@ def plot_flow_diagram(
             top = bottom - span
         return top
 
-    groups = list(branches.items()) if branches else []
-    pitch = box_width + side_gap + side_width + column_gap
-    centres = [box_width / 2 + i * pitch for i in range(max(1, len(groups)))]
+    pitch = box_w + (side_gap + side_w if sided else 0.0) + column_gap
+    centres = [box_w / 2 + i * pitch for i in range(n)]
     middle_x = float(np.mean(centres))
     trunk_end = column(trunk, middle_x, 0.0, continues=bool(groups))
     if groups:
@@ -292,15 +316,28 @@ def plot_flow_diagram(
             column(steps, x, split - gap, continues=False, heading=heading)
 
     lowest = min(top - h for _, _, top, _, h, _, _ in shapes)
-    width = (len(centres) - 1) * pitch + box_width + side_gap + side_width
-    margin = 0.15
+    width = max(x + w for _, x, _, w, _, _, _ in shapes)
+    title_size = fontsize + 1
     if title:  # a title wider than the diagram wraps
-        title = "\n".join(_wrap_balanced(title, width * 25.4, fontsize + 1, bold=True))
-    title_space = 0.45 + title.count("\n") * (fontsize + 1) * 1.3 / 72 if title else 0.0
-    fig = plt.figure(figsize=(width + 2 * margin, -lowest + 2 * margin + title_space))
+        title = "\n".join(_wrap_balanced(title, width, title_size, bold=True))
+    title_space = (title.count("\n") + 1) * title_size * 1.3 * 25.4 / 72 + 3.0 if title else 0.0
+    content_h = -lowest + title_space
+    figure_w = page_w if fixed else min(page_w, width + 2 * margin)
+    figure_h = content_h + 2 * margin
+    if limit is not None and figure_h > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {figure_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
+            "a larger page or fewer steps.",
+            stacklevel=2,
+        )
+    if fixed and limit is not None:
+        figure_h = max(figure_h, limit)
+    fig = plt.figure(figsize=(figure_w / 25.4, figure_h / 25.4))
     ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_xlim(-margin, width + margin)
-    ax.set_ylim(lowest - margin, margin + title_space)
+    left_x = (width - figure_w) / 2  # a page with a fixed size centres the content
+    top_y = title_space + (figure_h - content_h) / 2
+    ax.set_xlim(left_x, left_x + figure_w)
+    ax.set_ylim(top_y - figure_h, top_y)
     ax.axis("off")
     for kind, x, top, w, h, text, heading in shapes:
         ax.add_patch(
@@ -314,30 +351,19 @@ def plot_flow_diagram(
                 heading,
                 ha="center",
                 va="center",
-                fontsize=fontsize,
+                fontsize=size,
                 weight="bold",
             )
             top, h = top - heading_h, h - heading_h
-        if kind == "box":
-            ax.text(
-                x + w / 2,
-                top - h / 2,
-                text,
-                ha="center",
-                va="center",
-                fontsize=fontsize,
-                linespacing=1.15,
-            )
-        else:
-            ax.text(
-                x + pad,
-                top - h / 2,
-                text,
-                ha="left",
-                va="center",
-                fontsize=fontsize,
-                linespacing=1.15,
-            )
+        ax.text(
+            x + w / 2 if kind == "box" else x + pad,
+            top - h / 2,
+            text,
+            ha="center" if kind == "box" else "left",
+            va="center",
+            fontsize=size,
+            linespacing=1.15,
+        )
     for x0, y0, x1, y1 in lines:
         ax.plot([x0, x1], [y0, y1], color="black", linewidth=1, solid_capstyle="butt")
     for x0, y0, x1, y1 in arrows:
@@ -346,12 +372,12 @@ def plot_flow_diagram(
     if title:
         ax.text(
             width / 2,
-            margin + title_space / 2,
+            title_space / 2,
             title,
             ha="center",
             va="center",
-            fontsize=fontsize + 1,
+            fontsize=title_size,
             weight="bold",
         )
-    _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig

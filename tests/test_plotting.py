@@ -742,8 +742,12 @@ def test_module_trait_heatmap_prints_r_and_boxes_the_significant_cells():
     ax = fig.axes[0]
     cells = {t.get_text(): t.get_fontweight() for t in ax.texts}
     assert cells == {
-        "0.36": "bold", "0.00": "normal", "-0.45": "bold", "0.10": "normal", "0.20": "bold",
-    }  # fmt: skip
+        "0.36": "bold",
+        "0.00": "normal",
+        "\u22120.45": "bold",
+        "0.10": "normal",
+        "0.20": "bold",
+    }  # fmt: skip  (the true minus sign, as the ticks)
     boxes = [p for p in ax.patches if isinstance(p, Rectangle) and not p.get_fill()]
     swatches = [line for line in ax.get_lines() if line.get_marker() == "s"]
     assert len(boxes) == 3

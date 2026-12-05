@@ -51,7 +51,7 @@ from eigenradiomics._colors import (  # noqa: F401  (the scales are public here)
     pale,
     strip_palette,
 )
-from eigenradiomics._plotting import OKABE_ITO
+from eigenradiomics._plotting import OKABE_ITO, minus
 from eigenradiomics._r_colors import STANDARD_COLORS, color_hex
 from eigenradiomics._utils import _format_family_name, _save_figure
 from eigenradiomics.artifacts import ReductionArtifacts
@@ -2032,7 +2032,11 @@ def plot_module_trait_heatmap(
     fig.canvas.draw()
     cell_mm = ax.get_window_extent().width / max(n_cols, 1) * 25.4 / fig.dpi
     widest = max(
-        (hl.text_width([value_format.format(v)], 7) for v in values.ravel() if np.isfinite(v)),
+        (
+            hl.text_width([minus(value_format.format(v))], 7)
+            for v in values.ravel()
+            if np.isfinite(v)
+        ),
         default=1.0,
     )
     value_size = min(7.0, 7.0 * (cell_mm - 0.8) / max(widest, 1e-9))
@@ -2046,6 +2050,7 @@ def plot_module_trait_heatmap(
             label = value_format.format(value)
             if label.startswith("-") and float(label) == 0:
                 label = label[1:]  # no "-0.00"
+            label = minus(label)
             ax.text(
                 column,
                 row,
@@ -2310,7 +2315,7 @@ def plot_hub_significance(
         ax.text(
             0.05,
             0.95,
-            f"Module Hub-Significance:\nSpearman $\\rho$ = {r:.2f} (p = {p:.1e})",
+            minus(f"Module Hub-Significance:\nSpearman $\\rho$ = {r:.2f} (p = {p:.1e})"),
             transform=ax.transAxes,
             fontsize=7,
             verticalalignment="top",
@@ -2917,7 +2922,7 @@ def _module_hubs(
             ax.text(
                 0.03,
                 0.97,
-                f"ρ = {rho:.2f}" if np.isfinite(rho) else "ρ = n/a",
+                minus(f"ρ = {rho:.2f}") if np.isfinite(rho) else "ρ = n/a",
                 transform=ax.transAxes,
                 ha="left",
                 va="top",
@@ -3337,7 +3342,7 @@ def plot_eigengene_profiles(
         ax.text(
             0.05,
             0.95,
-            f"Fit Summary:\nr = {r_val:.2f}\np = {p_val:.1e}",
+            minus(f"Fit Summary:\nr = {r_val:.2f}\np = {p_val:.1e}"),
             transform=ax.transAxes,
             fontsize=7,
             verticalalignment="top",

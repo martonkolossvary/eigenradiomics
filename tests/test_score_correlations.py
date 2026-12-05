@@ -61,6 +61,15 @@ def _table(**options):
 # ---------------------------------------------------------------------------
 
 
+def test_a_value_writes_the_true_minus_sign_without_the_leading_zero() -> None:
+    assert [_value_text(r) for r in (0.24, -0.6, 1.0, -0.004)] == [
+        ".24",
+        "\u2212.60",
+        "1.00",
+        ".00",
+    ]
+
+
 def test_the_blocks_their_rows_and_the_values_of_scipy() -> None:
     scores, change, variables, change_variables = _data()
     table = _table()

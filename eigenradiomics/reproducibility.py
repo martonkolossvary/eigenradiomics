@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 
 from eigenradiomics._excel import write_styled_workbook
 from eigenradiomics._features import resolve_analysis_features
-from eigenradiomics._plotting import apply_science_style
+from eigenradiomics._plotting import apply_science_style, minus
 from eigenradiomics._stats import (
     _fdr_correct,
     _fisher_ci,
@@ -713,7 +713,7 @@ def plot_reproducibility_histograms(
         ax.text(
             0.05,
             0.95,
-            stats_str,
+            minus(stats_str),
             transform=ax.transAxes,
             fontsize=7,
             verticalalignment="top",
@@ -728,7 +728,7 @@ def plot_reproducibility_histograms(
             ax.text(
                 primary_threshold - 0.03,
                 ylim[1] * 0.5,
-                f"Threshold ({primary_threshold:.2f})",
+                minus(f"Threshold ({primary_threshold:.2f})"),
                 color="#CC3311",
                 weight="bold",
                 fontsize=7,

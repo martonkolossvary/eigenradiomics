@@ -95,3 +95,44 @@ def test_flow_diagram(tmp_path):
     assert len(side_end.axes[0].patches) == 5
     with pytest.raises(ValueError, match="at least one step"):
         plot_flow_diagram([])
+
+
+def test_flow_diagram_fits_the_page_and_fills_its_boxes(tmp_path):
+    import matplotlib.pyplot as plt
+
+    from eigenradiomics import _heatmap_layout as hl
+
+    fig = plot_flow_diagram(
+        [("300 patients screened", "12 left out: no baseline scan of enough quality"), "288"],
+        {
+            "Treated": [
+                ("150 patients", "1 left out: follow-up scan images lost (core lab)"),
+                "149",
+            ],
+            "Control": [("138 patients", "2 left out: missing covariate"), "136 analysed"],
+        },
+        title="Patients in the analysis",
+    )
+    width, height = (value * 25.4 for value in fig.get_size_inches())
+    assert width <= 180.05 and height <= 170.05  # the full page
+    texts = [t for t in fig.axes[0].texts if t.get_text()]
+    assert {t.get_fontsize() for t in texts} == {7.0, 9.0}  # the type scale
+    side = next(t for t in texts if t.get_text().startswith("1 left out"))
+    first, rest = side.get_text().split("\n", 1)
+    box = next(
+        p
+        for p in fig.axes[0].patches
+        if p.get_x() <= side.get_position()[0] < p.get_x() + p.get_width()
+        and p.get_y() <= side.get_position()[1] <= p.get_y() + p.get_height()
+    )
+    room = box.get_width() - 2 * 2.3  # the box width less its padding (mm)
+    next_word = rest.split()[0]
+    assert hl.text_width([f"{first} {next_word}"], 7.0) > room  # the line is full: no early wrap
+    plt.close(fig)
+    steps = [f"{100 - k} patients" for k in range(16)]
+    with pytest.warns(UserWarning, match="more than the 170 mm"):
+        tall = plot_flow_diagram(steps)
+    plt.close(tall)
+    fixed = plot_flow_diagram(["Only one box"], page=(120.0, 80.0))
+    assert [round(v * 25.4, 1) for v in fixed.get_size_inches()] == [120.0, 80.0]
+    plt.close(fixed)

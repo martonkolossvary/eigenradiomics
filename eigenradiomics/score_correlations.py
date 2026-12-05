@@ -16,6 +16,7 @@ from typing import Any, cast
 import numpy as np
 import pandas as pd
 
+from eigenradiomics._plotting import minus
 from eigenradiomics._stats import _fdr_correct
 from eigenradiomics.clinical import _correlate_pairs
 
@@ -202,7 +203,7 @@ def _value_text(r: float) -> str:
     text = f"{r:.2f}"
     if text.startswith(("0.", "-0.")):
         text = text.replace("0.", ".", 1)
-    return ".00" if text == "-.00" else text
+    return ".00" if text == "-.00" else minus(text)
 
 
 def plot_score_correlations(

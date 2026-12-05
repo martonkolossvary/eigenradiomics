@@ -149,7 +149,9 @@ their adjustment.
 range) or the number (percent) in each group, and a p-value (Mann-Whitney U,
 Fisher exact or chi-square test). `plot_flow_diagram` draws a CONSORT-style
 diagram; a step is a box text, or a pair of the box text and the text of the side
-box for the patients left out:
+box for the patients left out. The layout is in millimetres: the diagram takes at
+most the page width (180 mm for `page="full"`) and 170 mm of height, the text is
+7 pt (the title 9 pt), and a box text fills each line to the box width:
 
 ```python
 from eigenradiomics import baseline_table, plot_flow_diagram
@@ -197,13 +199,13 @@ baseline value and the covariates with the models of `compute_mediation_effects`
 so the picture adds up: the group centres stand *a* apart on the mediator and the
 total effect apart on the outcome, and the points of each group follow a line of
 slope *b*. A bar in a slim strip next to the y-axis splits the gap between the
-centres (from 0 to the total effect) into the part through the mediator (hatched)
-and the direct part (solid black), the mirror of the slim bars under the x-axis
+centres (from 0 to the total effect) into the indirect effect, the part through
+the mediator (hatched), and the direct part (solid black), the mirror of the slim bars under the x-axis
 that show how much the mediator of the two groups overlaps. A dashed line through
 both centres, over the span of the data, shows where the group lines would lie
-with full mediation. One line under each title gives the total effect, the part
-through the mediator with its share, and the direct effect; the CIs stay in the
-result table. `significant` flags the panels that fail the FDR, for example the
+with full mediation. One line under each title gives the total, the indirect
+effect with its share, and the direct effect, with the true minus sign; a wrapped
+line never ends with the separator, and the CIs stay in the result table. `significant` flags the panels that fail the FDR, for example the
 best feature of a module without a significant lead feature: they get open
 centre diamonds and "not significant" before their numbers. A pale strip colour,
 such as the grey of the features in no module, gets a thin edge.

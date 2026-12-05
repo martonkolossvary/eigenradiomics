@@ -30,6 +30,7 @@ module or diverging colour.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -38,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 from eigenradiomics._colors import family_color, luminance, outline_color
-from eigenradiomics._plotting import apply_science_style
+from eigenradiomics._plotting import apply_science_style, minus
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
 from eigenradiomics.feature_models import _block_legend, _marker_map, _shrink_crowded_texts
@@ -53,6 +54,11 @@ _GROUP_STYLE = (
     {"face": "#2B2B2B", "edge": "#2B2B2B", "line": "#2B2B2B", "marker": "o"},
 )
 _OPEN_EDGE = "#767676"
+_SEPARATOR_ENDS = re.compile(r"^\s*·\s*|\s*·\s*$")  # a separator at a line end
+#: The places of a label around its point, nearest first, and their text alignment.
+_AROUND = [(1, 1), (1, -1), (-1, 1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)]
+_ALIGN_X = {1.0: "left", -1.0: "right", 0.0: "center"}
+_ALIGN_Y = {1.0: "bottom", -1.0: "top", 0.0: "center"}
 _EFFECTS = (
     ("total", "o", "Total effect"),
     ("direct", "s", "Direct effect"),
@@ -91,7 +97,7 @@ def _indirect_rows(result: MediationResult) -> pd.DataFrame:
 
 def _number(value: float) -> str:
     """A number with 2 decimals, without a minus sign on 0 (-0.004 gives "0.00")."""
-    return f"{value:.2f}" if round(value, 2) != 0 else "0.00"
+    return minus(f"{value:.2f}") if round(value, 2) != 0 else "0.00"
 
 
 def _format_ci(value: float, low: float, high: float) -> str:
@@ -100,7 +106,7 @@ def _format_ci(value: float, low: float, high: float) -> str:
 
 def _percent(value: float) -> str:
     """A share as a whole percent, without a minus sign on 0 (-0.4% gives "0%")."""
-    return f"{value:.0%}" if round(value * 100) != 0 else "0%"
+    return minus(f"{value:.0%}") if round(value * 100) != 0 else "0%"
 
 
 def _format_p(p: float) -> str:
@@ -342,7 +348,7 @@ def plot_mediation_example(
 
 def _signed(value: float) -> str:
     """A number with 2 decimals and its sign, without a sign on 0: "+0.25", "-0.40", "0.00"."""
-    return f"{value:+.2f}" if round(value, 2) != 0 else "0.00"
+    return minus(f"{value:+.2f}") if round(value, 2) != 0 else "0.00"
 
 
 def _geometry(frame: pd.DataFrame) -> dict[str, Any]:
@@ -423,9 +429,9 @@ def plot_mediation_geometry(
     * a bar in a slim strip next to the y-axis, from the unexposed centre (0) to
       the exposed centre (the total effect): the part through the mediator (*a* ×
       *b*, hatched) and the direct part (solid black);
-    * one line under the panel title: the total effect, the part through the
-      mediator (with its share of the total) and the direct effect, from *result*
-      when it is given (its table keeps the CIs).
+    * one line under the panel title: the total, the indirect effect (with its
+      share of the total) and the direct effect, from *result* when it is given
+      (its table keeps the CIs); a line never ends with the separator "·".
 
     Under the x-axis, a slim bar for each group shows the middle half and the
     median of the mediator, so that the overlap of the groups shows: x
@@ -664,13 +670,13 @@ def plot_mediation_geometry(
                 zorder=3 if inside else 1.5,
             )
         values = estimates.get(outcome, {})
-        total, through, direct = (
+        total, indirect, direct = (
             values.get(key, (fit[key],))[0] for key in ("total", "indirect", "direct")
         )
-        share = f" ({_percent(through / total)})" if total else ""
-        parts = [f"total {_signed(total)} ·", f"through {_signed(through)}{share} ·"]
+        share = f" ({_percent(indirect / total)})" if total else ""
+        parts = [f"total {_signed(total)}", f"indirect {_signed(indirect)}{share}"]
         parts.append(f"direct {_signed(direct)}")
-        notes.append(["not significant ·", *parts] if open_centre else parts)
+        notes.append(["not significant", *parts] if open_centre else parts)
         numbers.append(
             ax.annotate(
                 "",
@@ -743,10 +749,11 @@ def plot_mediation_geometry(
                 if len(wrapped[i]) < most and len(titles[i].split()) >= 2 * most:
                     wrapped[i] = _wrap_to_lines(titles[i], most, fontsize, bold=True)
         for note, parts in zip(numbers, notes, strict=True):  # within the panel; parts stay whole
-            lines = hl.balanced_wrap(parts, side, small)
+            marked = [f"{part} ·" for part in parts[:-1]] + parts[-1:]
+            lines = hl.balanced_wrap(marked, side, small)
             if hl.text_width(lines, small) > side:  # a part wider than the panel breaks too
-                lines = hl.balanced_wrap(" ".join(parts), side, small)
-            note.set_text("\n".join(lines))
+                lines = hl.balanced_wrap(" ".join(marked), side, small)
+            note.set_text("\n".join(_SEPARATOR_ENDS.sub("", line) for line in lines))
         fig.canvas.draw()
         for index, (ax, lines) in enumerate(zip(panels, wrapped, strict=True)):
             # The title baseline over the numbers: their height, the offset, a gap, the descent.
@@ -819,7 +826,7 @@ def plot_mediation_geometry(
                 facecolor="white",
                 edgecolor="black",
                 hatch=hatch,
-                label="Through the mediator (hatched)",
+                label="Indirect effect (hatched)",
             ),
             Patch(facecolor="black", edgecolor="black", label="Direct effect (solid)"),
         ],
@@ -1131,6 +1138,21 @@ def plot_mediation_summary(
     return fig
 
 
+def _crowd(box: Any, frame_box: Any, placed: Sequence[Any], points: np.ndarray) -> float:
+    """The points under a label box; inf when it leaves the frame or meets a placed label."""
+    if (
+        box.x0 < frame_box.x0
+        or box.x1 > frame_box.x1
+        or box.y0 < frame_box.y0
+        or box.y1 > frame_box.y1
+        or any(box.overlaps(other) for other in placed)
+    ):
+        return float(np.inf)
+    inside = (points[:, 0] > box.x0) & (points[:, 0] < box.x1)
+    inside &= (points[:, 1] > box.y0) & (points[:, 1] < box.y1)
+    return float(inside.sum())
+
+
 def plot_mediation_map(
     results: Mapping[str, MediationResult],
     groups: pd.Series | Mapping[str, Any] | None = None,
@@ -1299,7 +1321,7 @@ def plot_mediation_map(
         width, limit, fixed = hl.page_size(page)
     apply_science_style(base_size=fontsize)
     small = fontsize - 1
-    fig: Any = plt.figure(figsize=(width / 25.4, 150 / 25.4))
+    fig: Any = plt.figure(figsize=(width / 25.4, 300 / 25.4))  # room to measure at any side
     n = len(frames)
     n_columns = min(max_columns, n)
     n_rows = -(-n // n_columns)
@@ -1409,7 +1431,10 @@ def plot_mediation_map(
         """Set the texts for a panel side of *side* mm; return the room (mm) of each
         column at the left and the right, and of each row above and under."""
         label_size = panels[0].xaxis.label.get_fontsize()
+        fig_w, fig_h = fig.get_size_inches() * 25.4
         for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
+            x0, y0, _, _ = ax.get_position().bounds  # measure at the size the panel gets
+            ax.set_position((x0, y0, side / fig_w, side / fig_h))
             lines = _wrap_balanced(title, side + gap, fontsize, bold=True)
             ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=3)
             lowest = index + n_columns >= n
@@ -1471,56 +1496,84 @@ def plot_mediation_map(
             x += side + right[column] + gap
         top += above[row] + side + under[row] + gap_y
 
-    # The labels inside the panels: the pooled share at the end of its line, and
-    # the name of each group next to its coloured points, moved off the names before it.
+    # The labels inside the panels: the pooled share on its line, then the name of
+    # each group next to its coloured points. Each label takes, of the places that
+    # stay inside the panel and clear of the labels before it, the one with the
+    # fewest points under it.
     fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    rings = [(r * dx, r * dy) for r in (4, 10, 18, 28) for dx, dy in _AROUND]
     for ax, frame, share in zip(panels, frames.values(), shares, strict=True):
+        points = ax.transData.transform(frame[["x", "y"]].to_numpy(dtype=float))
+        frame_box = ax.get_window_extent(renderer)
+        placed: list[Any] = []
+
         x1, (y0, y1) = ax.get_xlim()[1], ax.get_ylim()
         edge = y1 if share >= 0 else y0
         end_x = min(x1, edge / share if share else x1) * 0.95
-        ax.text(
-            end_x,
-            share * end_x,
+        label = ax.annotate(
             f"pooled share {_percent(share)}",
+            xy=(end_x, share * end_x),
+            textcoords="offset points",
             ha="right",
-            va="bottom" if share >= 0 else "top",
             fontsize=small,
             color="0.2",
             path_effects=halo,
             zorder=6,
-        ).set_in_layout(False)
+        )
+        label.set_in_layout(False)
+        tries: list[tuple[float, float, float]] = []
+        for fraction in (1.0, 0.85, 0.7, 0.55, 0.4):  # along its line, over or under it
+            for lift in (2.0, -2.0, 9.0, -9.0, 16.0, -16.0):
+                label.xy = (end_x * fraction, share * end_x * fraction)
+                label.xyann = (0.0, lift)
+                label.set_verticalalignment("bottom" if lift > 0 else "top")
+                box = label.get_window_extent(renderer)
+                tries.append((_crowd(box, frame_box, placed, points), fraction, lift))
+        _, fraction, lift = min(tries, key=lambda t: t[0])
+        label.xy = (end_x * fraction, share * end_x * fraction)
+        label.xyann = (0.0, lift)
+        label.set_verticalalignment("bottom" if lift > 0 else "top")
+        placed.append(label.get_window_extent(renderer))
         if groups is None:
             continue
-        placed: list[Any] = []
-        for group in names:
-            members = frame.index[group_of.reindex(frame.index).to_numpy() == group]
-            hits = frame.loc[members][frame.loc[members, "fdr"] < alpha]
+        hits_of = {
+            group: frame.loc[members][frame.loc[members, "fdr"] < alpha]
+            for group in names
+            if len(members := frame.index[group_of.reindex(frame.index).to_numpy() == group])
+        }
+        for group in sorted(hits_of, key=lambda g: -len(hits_of[g])):  # large clusters first
+            hits = hits_of[group]
             if hits.empty:
                 continue
             spot = (float(hits["x"].median()), float(hits["y"].median()))
-            label = ax.annotate(
+            style = {"fontsize": small, "fontweight": "bold", "color": "0.1", "zorder": 6}
+            probe = ax.annotate(str(group), xy=spot, textcoords="offset points", **style)
+            spots: list[tuple[float, tuple[int, int]]] = []
+            for offset in rings:
+                probe.xyann = offset
+                probe.set_horizontalalignment(_ALIGN_X[np.sign(offset[0])])
+                probe.set_verticalalignment(_ALIGN_Y[np.sign(offset[1])])
+                box = probe.get_window_extent(renderer)
+                spots.append((_crowd(box, frame_box, placed, points), offset))
+                if spots[-1][0] == 0:
+                    break  # the first clear place, the closest to the points
+            probe.remove()
+            offset = min(spots, key=lambda t: t[0])[1]
+            far = max(abs(v) for v in offset) >= 18  # far from its points: a thin leader line
+            name = ax.annotate(
                 str(group),
                 xy=spot,
-                xytext=(4.0, 4.0),
+                xytext=offset,
                 textcoords="offset points",
-                fontsize=small,
-                fontweight="bold",
-                color="0.1",
+                ha=_ALIGN_X[np.sign(offset[0])],
+                va=_ALIGN_Y[np.sign(offset[1])],
                 path_effects=halo,
-                zorder=6,
+                arrowprops={"arrowstyle": "-", "color": "0.3", "linewidth": 0.5} if far else None,
+                **style,
             )
-            label.set_in_layout(False)
-            frame_box = ax.get_window_extent(renderer)
-            for _ in range(6):  # off the names before it, inside the panel
-                box = label.get_window_extent(renderer)
-                if box.x1 > frame_box.x1:
-                    label.set_horizontalalignment("right")
-                    label.xyann = (-4.0, label.xyann[1])
-                    box = label.get_window_extent(renderer)
-                if not any(box.overlaps(other) for other in placed):
-                    break
-                label.xyann = (label.xyann[0], label.xyann[1] + box.height * 72 / fig.dpi + 1.0)
-            placed.append(label.get_window_extent(renderer))
+            name.set_in_layout(False)
+            placed.append(name.get_window_extent(renderer))
 
     def legend_shift(box: Any, _: Any) -> tuple[float, float]:
         """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""

@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from eigenradiomics._colors import outline_color
+from eigenradiomics._plotting import minus
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.feature_models import (
     _LEGEND_PAD,
@@ -374,7 +375,7 @@ def _draw_agreement(
         ax.text(
             0.04,
             0.96,
-            f"r = {known['_x'].corr(known['_y']):.3f}",
+            minus(f"r = {known['_x'].corr(known['_y']):.3f}"),
             transform=ax.transAxes,
             ha="left",
             va="top",

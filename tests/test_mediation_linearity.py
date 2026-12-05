@@ -381,6 +381,6 @@ def test_plot_text_has_no_negative_zero():
     from eigenradiomics.mediation_plots import _format_ci, _percent
 
     assert _percent(-0.004) == "0%"
-    assert _percent(-0.012) == "-1%"
+    assert _percent(-0.012) == "\u22121%"  # the true minus sign, as the ticks
     assert _percent(0.48) == "48%"
-    assert _format_ci(-0.001, -0.02, 0.004) == "0.00 (-0.02 to 0.00)"
+    assert _format_ci(-0.001, -0.02, 0.004) == "0.00 (\u22120.02 to 0.00)"

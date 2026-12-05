@@ -26,6 +26,7 @@ from eigenradiomics import (
     plot_miami,
 )
 from eigenradiomics._colors import luminance
+from eigenradiomics._plotting import minus
 from eigenradiomics._stats import _fdr_correct
 from eigenradiomics.feature_models import _marker_map
 from eigenradiomics.mediation_plots import _geometry
@@ -146,7 +147,8 @@ def test_panels_bars_text_and_strips() -> None:
         note = next(t for t in ax.texts if t.get_text().startswith("total"))
         text = " ".join(note.get_text().split())
         total = effects[(outcome, "Total effect")]
-        assert f"total {total:+.2f}" in text and " to " not in text  # the CIs stay in the table
+        assert minus(f"total {total:+.2f}") in text and " to " not in text  # CIs: in the table
+        assert "-" not in text  # numbers take the true minus sign
         assert note.get_window_extent().y0 >= box.y1  # over the panel, out of the data
         assert ax.title.get_window_extent().y0 >= note.get_window_extent().y1 - 1  # under it
     strips = [
@@ -159,7 +161,7 @@ def test_panels_bars_text_and_strips() -> None:
     ]
     assert len(strips) == 3
     legend = [t.get_text() for t in fig.legends[0].get_texts()]
-    assert "Through the mediator (hatched)" in legend and "Direct effect (solid)" in legend
+    assert "Indirect effect (hatched)" in legend and "Direct effect (solid)" in legend
     plt.close(fig)
 
 
@@ -174,7 +176,7 @@ def test_neutral_groups_one_panel_without_result_and_no_overlap() -> None:
     assert grey == "#767676" and _contrast(grey) >= 4.5  # 3:1 for graphics, with room
     assert to_hex(exposed.get_facecolors()[0], keep_alpha=False) == "#2b2b2b"
     text = next(t.get_text() for t in ax.texts if t.get_text().startswith("total"))
-    assert " to " not in text and "through" in text
+    assert " to " not in text and "indirect" in text  # one term: the indirect effect
     assert ax.get_window_extent().width * 25.4 / fig.dpi < 60  # the size of one of three
     plt.close(fig)
 
@@ -493,4 +495,86 @@ def test_fixed_sizes_narrow_pages_and_tall_stacks_warn() -> None:
     partial = {"All": track(2.0), "No M3": track(2.0).drop(index=groups.index[groups == "M3"])}
     fig = plot_miami(partial, groups)  # a track without the features of one group
     assert len(fig.axes[1].collections) == 2 * 3  # filled and open, for the three groups left
+    plt.close(fig)
+
+
+def test_the_numbers_line_never_ends_with_a_separator_and_writes_the_true_minus() -> None:
+    followup, exposure, mediator, _, _ = _trial()
+    fig = plot_mediation_geometry(
+        followup, exposure, mediator, page=120, max_columns=2, significant={"flat": False}
+    )
+    wrapped = 0
+    for ax in _panels(fig):
+        note = next(t.get_text() for t in ax.texts if t.get_text().startswith(("total", "not")))
+        lines = [line.strip() for line in note.split("\n")]
+        wrapped += len(lines) > 1
+        assert not any(line.endswith("·") or line.startswith("·") for line in lines), lines
+        assert "-" not in note  # the true minus sign, as the ticks
+    assert wrapped  # narrow panels: the line of numbers wraps
+    plt.close(fig)
+    assert minus("total -0.29 (-13%)") == "total \u22120.29 (\u221213%)"
+    assert (
+        minus("follow-up, p = 1.2e-05, r = -.40") == "follow-up, p = 1.2e\u221205, r = \u2212.40"
+    )
+
+
+def _map_labels(fig) -> list:
+    """The labels inside the map panels: the pooled share and the group names."""
+    return [t for ax in fig.axes if ax.get_title() for t in ax.texts if t.get_text()]
+
+
+def test_the_map_labels_never_meet_and_stay_inside_their_panel() -> None:
+    rng = np.random.default_rng(8)
+    n = 160
+    index = pd.Index([f"p{i}" for i in range(n)])
+    exposure = pd.Series(rng.integers(0, 2, n), index=index).astype(float)
+    mediator = 1.0 * exposure + rng.normal(0, 0.8, n)
+    sizes = {"M1": 20, "M2": 18, "M3": 16, "M4": 14, "M5": 12, "grey": 10}
+    groups = pd.Series(
+        [m for m, k in sizes.items() for _ in range(k)], index=[f"f{i}" for i in range(90)]
+    )
+    via = {"M1": 0.5, "M2": 0.3, "M3": 0.35, "M4": 0.25, "M5": 0.4, "grey": 0.0}
+    followup = pd.DataFrame(rng.normal(0, 0.5, (n, 90)), index=index, columns=groups.index)
+    for feature, group in groups.items():
+        followup[feature] += via[group] * mediator + 0.1 * exposure
+    result = compute_mediation_effects(followup, exposure, mediator, n_boot=10)
+    fig = plot_mediation_map({"Close clusters": result, "Again": result}, groups)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    labels = _map_labels(fig)
+    assert {t.get_text() for t in labels} >= {"M1", "M2"}
+    assert sum(t.get_text().startswith("pooled share") for t in labels) == 2
+    for ax in [a for a in fig.axes if a.get_title()]:
+        frame = ax.get_window_extent(renderer)
+        boxes = [t.get_window_extent(renderer) for t in ax.texts if t.get_text()]
+        for i, box in enumerate(boxes):
+            assert frame.x0 <= box.x0 and box.x1 <= frame.x1 and frame.y0 <= box.y0
+            assert box.y1 <= frame.y1  # inside the panel
+            assert not any(box.overlaps(other) for other in boxes[i + 1 :])  # never meet
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    "titles",
+    [
+        ["One"],
+        ["One", "Two"],
+        ["One", "Two", "Three"],
+        ["A long title of the panel for one result"] * 2,
+    ],
+)
+def test_the_map_height_fits_its_content_and_fills_the_page_width(titles) -> None:
+    from tests.layout_checks import content_boxes
+
+    results, groups, _ = _map_case(seed=9)
+    result = results["Mediator"]
+    fig = plot_mediation_map({f"{t} {k}": result for k, t in enumerate(titles)}, groups)
+    fig.canvas.draw()
+    boxes = content_boxes(fig)
+    mm = 25.4 / fig.dpi
+    assert (fig.bbox.height - max(b.y1 for b in boxes)) * mm <= 4.0  # white above
+    assert min(b.y0 for b in boxes) * mm <= 4.0  # white below
+    width, height = (value * 25.4 for value in fig.get_size_inches())
+    assert width <= 180.05 and height <= 170.05
+    assert width == pytest.approx(180.0) or height == pytest.approx(170.0, abs=1.0)  # page full
     plt.close(fig)

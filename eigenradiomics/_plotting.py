@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -70,6 +71,18 @@ def apply_fonts() -> None:
 
 #: The base size (pt) of the type scale of every figure, at its final size.
 BASE_SIZE = 8.0
+
+#: The minus of a number: after no letter, digit or point and before a digit or a
+#: point, or in an exponent ("1e-05").
+_NUMBER_MINUS = re.compile(r"(?<![\w.])-(?=[\d.])|(?<=\de)-(?=\d)")
+
+
+def minus(text: str) -> str:
+    """Write the minus of each number in *text* as the true minus sign (U+2212), as the ticks do.
+
+    A hyphen in a word ("follow-up") stays.
+    """
+    return _NUMBER_MINUS.sub("\u2212", text)
 
 
 def apply_science_style(

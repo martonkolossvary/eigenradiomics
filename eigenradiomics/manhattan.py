@@ -26,6 +26,7 @@ def plot_miami(
     *,
     order: pd.Series | Mapping[str, float] | None = None,
     group_colors: Mapping[Any, Any] | None = None,
+    marker_by: str | pd.Series | Mapping[Any, Any] | None = None,
     unassigned_label: Any = "grey",
     alpha: float = 0.05,
     x_label: str | None = None,
@@ -48,11 +49,13 @@ def plot_miami(
     each group by *order* (largest first, for example |kME|). A strong line
     marks each border between two groups in every track, in the edge style of
     :func:`~eigenradiomics.plot_clustered_heatmap`. The group names
-    stand in their colour between the halves (below the plot for one track or
-    more than two).
+    stand in near black between the halves (below the plot for one track or
+    more than two), each after a small swatch of its group colour, so that text
+    keeps its contrast whatever the colour.
 
     A point has the colour of its group at FDR < *alpha* and is an open grey
-    marker otherwise. A dashed line in each track marks the FDR threshold: at the
+    marker otherwise; its shape shows *marker_by*, with the shape rule of the
+    volcano and hub figures. A dashed line in each track marks the FDR threshold: at the
     largest p-value with FDR < *alpha*, or, when no feature passes, at the lowest
     Benjamini-Hochberg threshold (alpha / number of features), with the label
     "(none pass)".
@@ -78,6 +81,11 @@ def plot_miami(
     group_colors : mapping, optional
         The colour of each group (default: :func:`~eigenradiomics.module_color_map`,
         so that the modules keep their colours).
+    marker_by : str, Series or mapping, optional
+        The category that sets the marker shape of each feature: a column of the
+        track tables (for example ``"family_group"``: a circle for Intensity, a
+        triangle for Morphology, a square for Texture) or the category of each
+        feature. Without it, every point is a circle.
     unassigned_label : default="grey"
         The group of the features in no module; it comes last, in grey.
     alpha : float, default=0.05
@@ -105,17 +113,20 @@ def plot_miami(
     """
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
     from matplotlib.ticker import FuncFormatter, MaxNLocator
 
     from eigenradiomics import _heatmap_layout as hl
-    from eigenradiomics._colors import line_color, outline_color
+    from eigenradiomics._colors import outline_color
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics._utils import _save_figure
+    from eigenradiomics.catalog import IBSI_FAMILY_LABELS
     from eigenradiomics.feature_models import (
         _LEGEND_PAD,
         _NONSIG_EDGE,
         _block_legend,
         _fit_line_labels,
+        _marker_map,
         _move_legend,
     )
     from eigenradiomics.plotting import (
@@ -142,6 +153,23 @@ def plot_miami(
         if group_colors is None
         else {**module_color_map(group_of, unassigned_label=unassigned_label), **group_colors}
     )
+    # The shape of each feature: its marker_by category, with the shape rule of
+    # every feature figure; a feature without a category is a circle.
+    category: pd.Series | None = None
+    if isinstance(marker_by, str):
+        found = [table[marker_by] for table in tracks.values() if marker_by in table.columns]
+        if not found:
+            raise ValueError(f"marker_by {marker_by!r} is not a column of the track tables.")
+        category = pd.concat(found).groupby(level=0).first()
+    elif marker_by is not None:
+        category = pd.Series(marker_by)
+    kinds = [] if category is None else sorted(category.dropna().astype(str).unique())
+    kind_labels = IBSI_FAMILY_LABELS if kinds and set(kinds) <= set(IBSI_FAMILY_LABELS) else {}
+    shapes = _marker_map(kinds, kind_labels)
+    shape_of = pd.Series("o", index=features, dtype=object)
+    if category is not None:
+        known = category.reindex(features).dropna().astype(str)
+        shape_of[known.index] = known.map(shapes)
     gap = max(2.0, round(0.015 * len(features)))
     position: dict[Any, float] = {}
     spans = {}
@@ -227,6 +255,20 @@ def plot_miami(
         ],
         [Line2D([], [], color="0.3", linestyle="--", linewidth=0.7, label="FDR threshold")],
     ]
+    if shapes:  # the shapes of the marker_by categories
+        handles.append(
+            [
+                Line2D(
+                    [],
+                    [],
+                    **{**point, "marker": shape},
+                    markerfacecolor="0.45",
+                    markeredgecolor="0.2",
+                    label=str(kind_labels.get(kind, kind)),
+                )
+                for kind, shape in shapes.items()
+            ]
+        )
     legend = _block_legend(fig, handles, fontsize, loc="upper center", anchor=(0.5, 0.5))
     legend_h = legend.get_window_extent(renderer).height * to_mm
     if x_label is None:
@@ -234,7 +276,8 @@ def plot_miami(
         sort = getattr(order, "name", None) if order is not None else None
         x_label = "Features, grouped" + (f" by {by}" if by else "")
         x_label += f" and ordered by {sort} (largest first)" if sort else ""
-    widths_mm = {n: hl.text_width([str(n)], fontsize, bold=True) for n in names}
+    swatch = 2.0  # the swatch of the group colour before each group name (mm)
+    widths_mm = {n: swatch + 0.8 + hl.text_width([str(n)], fontsize, bold=True) for n in names}
 
     def layout(track_h: float) -> SimpleNamespace:
         """The sizes (mm) at a track height of *track_h* mm.
@@ -331,24 +374,29 @@ def plot_miami(
             x = np.array([position[f] for f in members])
             y = sign * values.loc[members].to_numpy()
             passed = (fdr.loc[members] < alpha).to_numpy()
-            ax.scatter(
-                x[passed],
-                y[passed],
-                s=size,
-                color=colour,
-                edgecolor=outline_color(colour),
-                linewidth=0.3,
-                zorder=3,
-            )
-            ax.scatter(
-                x[~passed],
-                y[~passed],
-                s=size,
-                facecolor="none",
-                edgecolor=_NONSIG_EDGE,
-                linewidth=0.4,
-                zorder=2,
-            )
+            marks = shape_of.loc[members].to_numpy()
+            for shape in dict.fromkeys(marks):
+                own = marks == shape
+                ax.scatter(
+                    x[passed & own],
+                    y[passed & own],
+                    s=size,
+                    marker=shape,
+                    color=colour,
+                    edgecolor=outline_color(colour),
+                    linewidth=0.3,
+                    zorder=3,
+                )
+                ax.scatter(
+                    x[~passed & own],
+                    y[~passed & own],
+                    s=size,
+                    marker=shape,
+                    facecolor="none",
+                    edgecolor=_NONSIG_EDGE,
+                    linewidth=0.4,
+                    zorder=2,
+                )
         level, any_pass = levels[name]
         ax.axhline(sign * level, color="0.3", linestyle="--", linewidth=0.7, zorder=1)
         label = ax.text(
@@ -378,18 +426,33 @@ def plot_miami(
         ax.tick_params(axis="x", bottom=False, labelbottom=False)
         axes.append(ax)
         top += track_h + (0.0 if miami and index == 0 else between)
-    # The group names, in their colour: between the halves, or below the last track.
+    # The group names in near black, each after a swatch of its colour: between
+    # the halves, or below the last track.
     names_top = first_top + track_h if miami else top
     for group in names:
+        start_x = fit.centres[group] - widths_mm[group] / 2
+        middle_y = names_top + 0.5 + (fit.rows_of[group] + 0.5) * line_h
+        colour = colors.get(group, "lightgrey")
+        fig.patches.append(
+            Rectangle(
+                (start_x / width, 1 - (middle_y + swatch / 2) / figure_h),
+                swatch / width,
+                swatch / figure_h,
+                transform=fig.transFigure,
+                facecolor=colour,
+                edgecolor=outline_color(colour),
+                linewidth=0.4,
+            )
+        )
         fig.text(
-            fit.centres[group] / width,
-            1 - (names_top + 0.5 + fit.rows_of[group] * line_h) / figure_h,
+            (start_x + swatch + 0.8) / width,
+            1 - middle_y / figure_h,
             str(group),
-            ha="center",
-            va="top",
+            ha="left",
+            va="center",
             fontsize=fontsize,
             fontweight="bold",
-            color=line_color(colors.get(group, "lightgrey")),
+            color="0.1",
         )
     bottom = (first_top + 2 * track_h + fit.names_h) if miami else (top + fit.names_h)
     x_text = fig.text(

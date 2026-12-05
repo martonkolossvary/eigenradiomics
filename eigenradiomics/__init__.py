@@ -70,6 +70,7 @@ from eigenradiomics.mediation_plots import (
     plot_mediation_example,
     plot_mediation_geometry,
     plot_mediation_groups,
+    plot_mediation_map,
     plot_mediation_qq,
     plot_mediation_summary,
 )
@@ -245,6 +246,7 @@ __all__ = [
     "plot_mediation_example",
     "plot_mediation_geometry",
     "plot_miami",
+    "plot_mediation_map",
     "plot_mediation_summary",
     "plot_mediation_groups",
     "plot_mediation_qq",

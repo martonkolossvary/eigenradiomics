@@ -1,0 +1,1 @@
+`plot_miami`: the group names stand in near black, each after a small swatch of its group colour, so that text keeps its contrast whatever the colour (before, gold module names reached 2.5:1). New `marker_by`: the marker shape by a category, a column of the track tables (for example `"family_group"`) or a mapping of feature to category, with a legend block of the shapes.

@@ -18,7 +18,7 @@ docstrings live on the per-area API pages linked in each row.
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `association_rows`, `plot_volcano`, `plot_forest` | [Feature Models](feature_models.md) |
 | Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement`, `plot_agreement_overview` | [Comparison](comparison.md) |
 | Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |
-| Mediation & linearity | `compute_mediation_effects`, `MediationResult`, `describe_mediator_overlap`, `plot_mediation_example`, `plot_mediation_geometry`, `plot_miami`, `plot_mediation_summary`, `plot_mediation_groups`, `plot_mediation_qq`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
+| Mediation & linearity | `compute_mediation_effects`, `MediationResult`, `describe_mediator_overlap`, `plot_mediation_example`, `plot_mediation_geometry`, `plot_miami`, `plot_mediation_summary`, `plot_mediation_map`, `plot_mediation_groups`, `plot_mediation_qq`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
 | Version | `__version__` | package version string |
 
 ```python
@@ -52,7 +52,7 @@ from eigenradiomics import (
     baseline_table, plot_flow_diagram,
     # mediation and the shape of a continuous exposure
     compute_mediation_effects, MediationResult, describe_mediator_overlap,
-    plot_mediation_example, plot_mediation_geometry, plot_miami, plot_mediation_summary,
+    plot_mediation_example, plot_mediation_geometry, plot_miami, plot_mediation_summary, plot_mediation_map,
     plot_mediation_groups, plot_mediation_qq,
     compute_exposure_linearity, plot_exposure_curves,
 )

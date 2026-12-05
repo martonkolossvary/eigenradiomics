@@ -1,4 +1,7 @@
-"""plot_mediation_geometry, plot_miami and the neutral exposure colours (synthetic data only)."""
+"""plot_mediation_geometry, plot_miami, plot_mediation_map and the neutral exposure colours.
+
+Synthetic data only.
+"""
 
 from __future__ import annotations
 
@@ -18,10 +21,24 @@ from eigenradiomics import (
     module_color_map,
     plot_mediation_example,
     plot_mediation_geometry,
+    plot_mediation_map,
+    plot_mediation_summary,
     plot_miami,
 )
+from eigenradiomics._colors import luminance
 from eigenradiomics._stats import _fdr_correct
+from eigenradiomics.feature_models import _marker_map
 from eigenradiomics.mediation_plots import _geometry
+
+
+def _contrast(colour) -> float:
+    """The contrast of a colour to white (WCAG)."""
+    return 1.05 / (luminance(colour) + 0.05)
+
+
+def _strip_of(fig, ax):
+    """The strip of the effect bar next to the y-axis of a panel."""
+    return next(a for a in fig.axes if a is not ax and a.get_shared_y_axes().joined(a, ax))
 
 
 def _trial(n: int = 240, seed: int = 1):
@@ -110,17 +127,28 @@ def test_panels_bars_text_and_strips() -> None:
         len({ax.get_xlim() for ax in panels}) == 1 and len({ax.get_ylim() for ax in panels}) == 1
     )
     effects = result.table.set_index(["feature", "model"])["effect"]
+    fig.canvas.draw()
     for ax, outcome in zip(panels, followup.columns, strict=True):
         box = ax.get_window_extent()
         assert box.width == pytest.approx(box.height, rel=0.01)  # square
-        bars = [p for p in ax.patches if isinstance(p, Rectangle)]
+        assert not [p for p in ax.patches if isinstance(p, Rectangle)]  # no bar at the right edge
+        strip = _strip_of(fig, ax)  # the bar stands next to the y-axis
+        assert strip.get_window_extent().x1 <= box.x0 + 1
+        bars = [p for p in strip.patches if isinstance(p, Rectangle)]
         hatched = next(p for p in bars if p.get_hatch())
         solid = next(p for p in bars if not p.get_hatch())
         assert hatched.get_height() == pytest.approx(abs(effects[(outcome, "Indirect effect")]))
         assert solid.get_height() == pytest.approx(abs(effects[(outcome, "Direct effect")]))
         assert to_hex(solid.get_facecolor()) == "#000000"
-        text = next(t.get_text() for t in ax.texts if t.get_text().startswith("total"))
-        assert " to " in text  # the bootstrap CIs of result
+        assert min(hatched.get_y(), solid.get_y()) == pytest.approx(
+            min(0.0, effects[(outcome, "Total effect")]), abs=1e-9
+        )  # from the unexposed centre (0) to the exposed centre (the total effect)
+        note = next(t for t in ax.texts if t.get_text().startswith("total"))
+        text = " ".join(note.get_text().split())
+        total = effects[(outcome, "Total effect")]
+        assert f"total {total:+.2f}" in text and " to " not in text  # the CIs stay in the table
+        assert note.get_window_extent().y0 >= box.y1  # over the panel, out of the data
+        assert ax.title.get_window_extent().y0 >= note.get_window_extent().y1 - 1  # under it
     strips = [
         ax
         for ax in fig.axes
@@ -142,10 +170,11 @@ def test_neutral_groups_one_panel_without_result_and_no_overlap() -> None:
     (ax,) = _panels(fig)
     unexposed, exposed = ax.collections[0], ax.collections[1]
     assert len(unexposed.get_facecolors()) == 0 or unexposed.get_facecolors()[0][3] == 0  # open
-    assert to_hex(unexposed.get_edgecolors()[0], keep_alpha=False) == "#9a9a9a"
+    grey = to_hex(unexposed.get_edgecolors()[0], keep_alpha=False)
+    assert grey == "#767676" and _contrast(grey) >= 4.5  # 3:1 for graphics, with room
     assert to_hex(exposed.get_facecolors()[0], keep_alpha=False) == "#2b2b2b"
     text = next(t.get_text() for t in ax.texts if t.get_text().startswith("total"))
-    assert " to " not in text and "through the mediator" in text  # no CIs without a result
+    assert " to " not in text and "through" in text
     assert ax.get_window_extent().width * 25.4 / fig.dpi < 60  # the size of one of three
     plt.close(fig)
 
@@ -173,8 +202,50 @@ def test_the_example_figure_uses_the_neutral_groups() -> None:
     result = compute_mediation_effects(followup, exposure, mediator, n_boot=20)
     fig = plot_mediation_example(followup, None, exposure, mediator, result, "up")
     lines = fig.axes[1].get_lines()
-    assert {to_hex(line.get_color()) for line in lines[:2]} == {"#9a9a9a", "#2b2b2b"}
+    assert {to_hex(line.get_color()) for line in lines[:2]} == {"#767676", "#2b2b2b"}
     plt.close(fig)
+
+
+def test_flags_the_full_mediation_line_the_bar_inside_and_a_pale_strip() -> None:
+    followup, exposure, mediator, baseline, _ = _trial()
+    colours = {"up": "#7B2CBF", "down": "#D6339F", "flat": "#DDDDDD"}  # the grey of no module
+    fig = plot_mediation_geometry(
+        followup, exposure, mediator, panel_colors=colours, significant={"flat": False}
+    )
+    panels = _panels(fig)
+    for ax, outcome in zip(panels, followup.columns, strict=True):
+        centres = [c for c in ax.collections if c.get_paths() and len(c.get_offsets()) == 1]
+        faces = {to_hex(c.get_facecolors()[0], keep_alpha=False) for c in centres}
+        note = next(t.get_text() for t in ax.texts if t.get_text().startswith(("total", "not")))
+        if outcome == "flat":  # open diamonds and "not significant"
+            assert faces == {"#ffffff"} and note.startswith("not significant")
+        else:
+            assert "#ffffff" not in faces and note.startswith("total")
+        dashed = next(line for line in ax.get_lines() if line.get_linestyle() == "--")
+        m = mediator.loc[followup[outcome].dropna().index]
+        low, high = np.quantile(m, [0.0, 1.0])
+        assert low - 1e-9 <= min(dashed.get_xdata()) and max(dashed.get_xdata()) <= high + 1e-9
+    legend = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert "Group centre, not significant" in legend
+    pale = [
+        a
+        for a in fig.axes
+        if a.axison and to_hex(a.get_facecolor()) == "#dddddd" and not a.get_title()
+    ]
+    assert len(pale) == 1 and any(s.get_visible() for s in pale[0].spines.values())  # an edge
+    plt.close(fig)
+    fig = plot_mediation_geometry(followup, exposure, mediator, effect_bar="inside")
+    for ax in _panels(fig):  # the bar at the right edge, as before
+        bars = [p for p in ax.patches if isinstance(p, Rectangle)]
+        assert len(bars) == 2 and min(p.get_x() for p in bars) > np.mean(ax.get_xlim())
+    assert not [
+        a
+        for a in fig.axes
+        if any(a is not p and a.get_shared_y_axes().joined(a, p) for p in _panels(fig))
+    ]
+    plt.close(fig)
+    with pytest.raises(ValueError, match="effect_bar"):
+        plot_mediation_geometry(followup, exposure, mediator, effect_bar="right")
 
 
 # ---------------------------------------------------------------------------
@@ -247,6 +318,143 @@ def test_one_track_more_tracks_colours_and_errors() -> None:
         plot_miami({"Bad": pd.DataFrame({"p_value": [0.1]}, index=["f0"])}, groups)
     with pytest.raises(ValueError, match="one or more"):
         plot_miami({}, groups)
+
+
+def test_miami_names_in_near_black_with_swatches_and_shapes_by_category() -> None:
+    groups, kme, track = _modules(seed=4)
+    family = pd.Series(
+        np.resize(["Intensity", "Texture", "Morphology"], len(groups)), index=groups.index
+    )
+    tracks = {}
+    for name, strength in (("Total effect", 6.0), ("Direct effect", 4.0), ("Indirect", 2.0)):
+        tracks[name] = track(strength).assign(family_group=family)
+    fig = plot_miami(tracks, groups, order=kme, marker_by="family_group")
+    fig.canvas.draw()
+    colours = module_color_map(groups)
+    names = {t.get_text(): t for t in fig.texts if t.get_text() in set(groups)}
+    assert set(names) == {"M1", "M2", "M3", "grey"}
+    for group, text in names.items():
+        assert _contrast(text.get_color()) >= 4.5  # text contrast, whatever the group colour
+        swatch = next(
+            p for p in fig.patches if to_hex(p.get_facecolor()) == to_hex(colours[group])
+        )
+        box, name_box = swatch.get_window_extent(), text.get_window_extent()
+        assert box.x1 <= name_box.x0 and box.y0 < name_box.y1 and box.y1 > name_box.y0
+    lowest = min(ax.get_window_extent().y0 for ax in fig.axes)
+    assert all(t.get_window_extent().y1 <= lowest for t in names.values())  # under three tracks
+    shapes = _marker_map(["Intensity", "Morphology", "Texture"], {})
+    assert shapes == {"Intensity": "o", "Morphology": "^", "Texture": "s"}
+    legend = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert {"Intensity", "Morphology", "Texture"} <= set(legend)
+    plt.close(fig)
+    by_feature = plot_miami({"Only": track(3.0)}, groups, marker_by=family.to_dict())
+    assert len(by_feature.axes[0].collections) > 2 * 4  # a pair for each shape in each group
+    plt.close(by_feature)
+    with pytest.raises(ValueError, match="marker_by"):
+        plot_miami({"Only": track(3.0)}, groups, marker_by="family_group")
+
+
+def _map_case(seed: int = 5):
+    """Three modules: near full mediation, partial, and against the total effect."""
+    rng = np.random.default_rng(seed)
+    n = 200
+    index = pd.Index([f"p{i}" for i in range(n)])
+    exposure = pd.Series(rng.integers(0, 2, n), index=index).astype(float)
+    mediator = 1.0 * exposure + rng.normal(0, 0.8, n)
+    unrelated = pd.Series(rng.normal(0, 1, n), index=index)
+    sizes = {"M1": 12, "M2": 10, "M3": 8, "grey": 6}
+    groups = pd.Series(
+        [m for m, k in sizes.items() for _ in range(k)], index=[f"f{i}" for i in range(36)]
+    )
+    followup = pd.DataFrame(rng.normal(0, 0.6, (n, 36)), index=index, columns=groups.index)
+    for feature, group in groups.items():
+        if group == "M1":
+            followup[feature] += 0.5 * mediator
+        elif group == "M2":
+            followup[feature] += 0.25 * mediator + 0.25 * exposure
+        elif group == "M3":
+            followup[feature] += -0.2 * mediator + 0.6 * exposure
+    results = {
+        "Mediator": compute_mediation_effects(followup, exposure, mediator, n_boot=10),
+        "Unrelated": compute_mediation_effects(followup, exposure, unrelated, n_boot=10),
+    }
+    family = pd.Series(np.resize(["Intensity", "Texture"], 36), index=groups.index)
+    return results, groups, family
+
+
+def test_the_mediation_map_turns_the_effects_and_draws_its_lines() -> None:
+    results, groups, family = _map_case()
+    fig = plot_mediation_map(results, groups, marker_by=family)
+    panels = [ax for ax in fig.axes if ax.get_title()]
+    assert [ax.get_title() for ax in panels] == ["Mediator", "Unrelated"]
+    colours = module_color_map(groups)
+    for ax, result in zip(panels, results.values(), strict=True):
+        table = result.table.set_index(["model", "feature"])
+        total = table.loc["Total effect", "effect"]
+        indirect = table.loc["Indirect effect", "effect"].reindex(total.index)
+        x, y = total.abs(), indirect * np.sign(total)
+        points = np.vstack([c.get_offsets() for c in ax.collections if len(c.get_offsets())])
+        expected = np.column_stack([x, y])
+        assert len(points) == len(expected)
+        assert np.allclose(np.sort(points, axis=0), np.sort(expected, axis=0))
+        (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
+        assert x1 - x0 == pytest.approx(y1 - y0)  # one scale: y = x is the diagonal
+        box = ax.get_window_extent()
+        assert box.width == pytest.approx(box.height, rel=0.01)  # square
+        lines = {line.get_linestyle(): line for line in ax.get_lines()}
+        full, share = lines["--"], lines[":"]
+        assert np.allclose(full.get_ydata(), full.get_xdata())  # y = x
+        slope = share.get_ydata()[-1] / share.get_xdata()[-1]
+        assert slope == pytest.approx(y.sum() / x.sum())  # the pooled share
+        assert any(line.get_ydata()[0] == 0 == line.get_ydata()[-1] for line in ax.get_lines())
+        label = next(t.get_text() for t in ax.texts if t.get_text().startswith("pooled share"))
+        assert label.endswith("%")
+        fdr = table.loc["Indirect effect", "p_fdr_hc3"]
+        named = {t.get_text() for t in ax.texts} & set(groups)
+        hits = set(groups[fdr[fdr < 0.05].index])
+        assert named == hits  # each group with a coloured point gets its name
+        filled = {
+            to_hex(c.get_facecolors()[0], keep_alpha=False)
+            for c in ax.collections
+            if len(c.get_offsets()) and len(c.get_facecolors()) and c.get_facecolors()[0][3] > 0
+        }
+        assert filled <= {to_hex(colours[g]) for g in hits}
+    legend = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert {"Full mediation (y = x)", "No mediation (y = 0)", "Pooled share"} <= set(legend)
+    assert {"Intensity", "Texture"} <= set(legend)
+    plt.close(fig)
+
+
+def test_the_mediation_map_shares_a_scale_and_checks_its_input() -> None:
+    results, groups, _ = _map_case(seed=6)
+    fig = plot_mediation_map(results, groups, shared_scale=True)
+    panels = [ax for ax in fig.axes if ax.get_title()]
+    assert (
+        len({ax.get_xlim() for ax in panels}) == 1 and len({ax.get_ylim() for ax in panels}) == 1
+    )
+    plt.close(fig)
+    plain = plot_mediation_map({"Only": results["Mediator"]})  # no groups: one colour, no names
+    (ax,) = [a for a in plain.axes if a.get_title()]
+    assert not {t.get_text() for t in ax.texts} & set(groups)
+    plt.close(plain)
+    with pytest.raises(ValueError, match="empty"):
+        plot_mediation_map({})
+    with pytest.raises(TypeError, match="MediationResult"):
+        plot_mediation_map({"Bad": object()})
+    with pytest.raises(ValueError, match="max_columns"):
+        plot_mediation_map(results, max_columns=0)
+
+
+def test_the_mediation_summary_takes_the_shape_rule_of_the_feature_figures() -> None:
+    results, _, family = _map_case(seed=7)  # two family groups only: each keeps its shape
+    for result in results.values():
+        result.table["family_group"] = result.table["feature"].map(family)
+    fig = plot_mediation_summary(results)
+    legend = fig.legends[0]
+    texts = [t.get_text() for t in legend.get_texts()]
+    shapes = dict(zip(texts, [h.get_marker() for h in legend.legend_handles], strict=False))
+    assert shapes["Intensity"] == "o" and shapes["Texture"] == "s"
+    plt.close(fig)
 
 
 def test_long_group_names_take_a_second_row() -> None:

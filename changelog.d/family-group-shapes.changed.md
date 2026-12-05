@@ -1,0 +1,1 @@
+One marker shape rule for every feature figure: the IBSI family groups keep one shape each, whichever groups a figure shows (circle for Intensity, triangle for Morphology, square for Texture). Before, a figure with two of the three groups gave them the first two shapes, and the mediation summary used its own rule.

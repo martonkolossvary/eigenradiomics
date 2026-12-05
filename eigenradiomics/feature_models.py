@@ -1862,11 +1862,26 @@ def _volcano_encodings(
     labels = dict(category_labels) if category_labels is not None else {}
     if not labels and marker_cats and set(marker_cats) <= set(IBSI_FAMILY_LABELS):
         labels = IBSI_FAMILY_LABELS
-    marker_cats = _in_order(marker_cats, labels)
-    marker_map = {
-        c: _VOLCANO_MARKERS[i % len(_VOLCANO_MARKERS)] for i, c in enumerate(marker_cats)
-    }
-    return color_map, marker_map, labels
+    return color_map, _marker_map(marker_cats, labels), labels
+
+
+#: The fixed shape of each IBSI family group, in every feature figure.
+_FAMILY_GROUP_SHAPES = {"Intensity": "o", "Morphology": "^", "Texture": "s"}
+
+
+def _marker_map(categories: Sequence[Any], labels: Mapping[str, Any]) -> dict[str, str]:
+    """The marker of each category: the shape rule of every feature figure.
+
+    The IBSI family groups keep one shape each, whichever groups a figure shows:
+    a circle for Intensity, a triangle for Morphology and a square for Texture.
+    Other categories take the key order of *labels*, then the rest sorted, and
+    the shapes in turn: circle, triangle, square, diamond, ...
+    """
+    present = sorted({str(c) for c in categories})
+    if present and set(present) <= set(_FAMILY_GROUP_SHAPES):
+        return {c: _FAMILY_GROUP_SHAPES[c] for c in present}
+    ordered = _in_order(present, labels)
+    return {c: _VOLCANO_MARKERS[i % len(_VOLCANO_MARKERS)] for i, c in enumerate(ordered)}
 
 
 def _volcano_legend(

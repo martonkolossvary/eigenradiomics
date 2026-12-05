@@ -13,6 +13,9 @@ of the opposite sign:
 * :func:`plot_mediation_summary`: all features at once, one row per result: the
   indirect against the total effect, with the summary share as a line and its CI as
   a wedge, and a volcano plot of the indirect effects (joint-significance test).
+* :func:`plot_mediation_map`: the share of each feature's total effect that runs
+  through the mediator: the indirect against the total effect, both turned so
+  that the total is positive, in the colours of the feature groups.
 * :func:`plot_mediation_groups`: the median total, direct and indirect effect of
   groups of features (for example families), with bootstrap CIs.
 * :func:`plot_mediation_qq`: q-q plots of the p-values of a path against the uniform
@@ -34,22 +37,22 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from eigenradiomics._colors import family_color, outline_color
+from eigenradiomics._colors import family_color, luminance, outline_color
 from eigenradiomics._plotting import apply_science_style
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
-from eigenradiomics.feature_models import _block_legend, _shrink_crowded_texts
+from eigenradiomics.feature_models import _block_legend, _marker_map, _shrink_crowded_texts
 from eigenradiomics.mediation import MediationResult, describe_mediator_overlap
 
-#: The two exposure groups (unexposed, exposed): light grey open circles with a light
-#: grey line, and dark charcoal filled circles with a dark line. Neutral greys clash
-#: with no family, module or diverging colour, and fill repeats the meaning.
+#: The two exposure groups (unexposed, exposed): mid-grey open circles with a mid-grey
+#: line (#767676, 4.5:1 on white), and dark charcoal filled circles with a dark line.
+#: Neutral greys clash with no family, module or diverging colour, and fill and
+#: lightness repeat the meaning.
 _GROUP_STYLE = (
-    {"face": "none", "edge": "#9A9A9A", "line": "#9A9A9A", "marker": "o"},
+    {"face": "none", "edge": "#767676", "line": "#767676", "marker": "o"},
     {"face": "#2B2B2B", "edge": "#2B2B2B", "line": "#2B2B2B", "marker": "o"},
 )
 _OPEN_EDGE = "#767676"
-_FEATURE_MARKERS = {"Intensity": "o", "Texture": "^", "Morphology": "s"}
 _EFFECTS = (
     ("total", "o", "Total effect"),
     ("direct", "s", "Direct effect"),
@@ -389,6 +392,8 @@ def plot_mediation_geometry(
     result: MediationResult | None = None,
     panel_titles: Mapping[str, str] | None = None,
     panel_colors: Mapping[str, Any] | None = None,
+    significant: Mapping[str, bool] | None = None,
+    effect_bar: str = "axis",
     group_labels: Sequence[str] = ("Unexposed", "Exposed"),
     mediator_label: str = "Mediator",
     y_label: str = "Follow-up value, adjusted",
@@ -413,16 +418,18 @@ def plot_mediation_geometry(
       the common slope *b*;
     * the two group centres (diamonds), *a* apart on x and the total effect apart
       on y;
-    * a dashed line through both centres: with full mediation, the group lines
-      would lie on it;
-    * a bar at the right edge from the unexposed to the exposed centre: the part
-      through the mediator (*a* × *b*, hatched) and the direct part (solid black);
-    * a text box with the total effect, the part through the mediator (with its
-      share of the total) and the direct effect, each with its bootstrap 95% CI
-      when *result* is given.
+    * a dashed line through both centres, over the span of the data: with full
+      mediation, the group lines would lie on it;
+    * a bar in a slim strip next to the y-axis, from the unexposed centre (0) to
+      the exposed centre (the total effect): the part through the mediator (*a* ×
+      *b*, hatched) and the direct part (solid black);
+    * one line under the panel title: the total effect, the part through the
+      mediator (with its share of the total) and the direct effect, from *result*
+      when it is given (its table keeps the CIs).
 
     Under the x-axis, a slim bar for each group shows the middle half and the
-    median of the mediator, so that the overlap of the groups shows. All panels
+    median of the mediator, so that the overlap of the groups shows: x
+    information stands along the x-axis and y information along the y-axis. All panels
     share their axes. The layout is in millimetres, and the file has the size of
     the figure: at most 180 mm wide and 170 mm high for ``page="full"``. The
     panels fill the page width and shrink to fit the height, to 30 mm; then the
@@ -444,7 +451,15 @@ def plot_mediation_geometry(
         The title of each panel (default: the outcome).
     panel_colors : mapping, optional
         A colour for each outcome, as a strip above its panel (for example
-        :func:`~eigenradiomics.module_color_map` for module scores).
+        :func:`~eigenradiomics.module_color_map` for module scores, which gives
+        the grey of the features in no module). A pale strip gets a thin edge.
+    significant : mapping of str to bool, optional
+        A flag for each outcome, for example FDR < 0.05 of its indirect effect.
+        A panel with False gets open centre diamonds and "not significant" at
+        the start of its line of numbers; the others get filled diamonds.
+    effect_bar : {"axis", "inside"}, default="axis"
+        Where the bar of the effects stands: in a strip next to the y-axis, or
+        at the right edge inside the panel.
     group_labels : sequence of two str
         The names of the unexposed and the exposed group.
     mediator_label, y_label : str
@@ -472,7 +487,7 @@ def plot_mediation_geometry(
 
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics.feature_models import _LEGEND_PAD, _block_legend, _move_legend
-    from eigenradiomics.plotting import _wrap_balanced, _wrap_mm, _wrap_to_lines
+    from eigenradiomics.plotting import _wrap_balanced, _wrap_to_lines
 
     outcomes = list(followup.columns) if outcomes is None else list(outcomes)
     absent = [o for o in outcomes if o not in followup.columns]
@@ -482,6 +497,9 @@ def plot_mediation_geometry(
         _check_result(result)
     if isinstance(max_columns, bool) or not isinstance(max_columns, int) or max_columns < 1:
         raise ValueError(f"max_columns must be a positive integer, got {max_columns!r}.")
+    if effect_bar not in ("axis", "inside"):
+        raise ValueError(f"effect_bar must be 'axis' or 'inside', got {effect_bar!r}.")
+    inside = effect_bar == "inside"
     columns = list(adjust_for)
     if columns and covariate_data is None:
         raise ValueError("covariate_data is needed for adjust_for.")
@@ -515,12 +533,12 @@ def plot_mediation_geometry(
                 if (outcome, tier) in rows.index
             }
 
-    # The shared axes, with room at the right for the bars.
+    # The shared axes (with room at the right for a bar inside the panel).
     all_m = np.concatenate([fit["m"] for fit in fits.values()])
     all_y = np.concatenate([fit["y"] for fit in fits.values()])
     m_low, m_high = float(all_m.min()), float(all_m.max())
     span = max(m_high - m_low, 1e-9)
-    x_lim = (m_low - 0.04 * span, m_high + 0.16 * span)
+    x_lim = (m_low - 0.04 * span, m_high + (0.16 if inside else 0.04) * span)
     y_low, y_high = float(all_y.min()), float(all_y.max())
     pad = 0.08 * max(y_high - y_low, 1e-9)
     y_lim = (y_low - pad, y_high + pad)
@@ -538,9 +556,11 @@ def plot_mediation_geometry(
     n_columns = min(max_columns, len(outcomes))
     n_rows = -(-len(outcomes) // n_columns)
     notes: list[list[str]] = []
+    numbers: list[Any] = []  # the line of numbers under each title
     panels: list[Any] = []
     rugs: list[Any] = []
     strips: list[Any] = []
+    ybars: list[Any] = []  # the strips of the effect bars, next to the y-axis
     hatch = "/////"
     for index, outcome in enumerate(outcomes):
         fit = fits[outcome]
@@ -554,8 +574,12 @@ def plot_mediation_geometry(
             strip.set_facecolor(colour)
             strip.set_xticks([])
             strip.set_yticks([])
-        for spine in strip.spines.values():
-            spine.set_visible(False)
+        pale_strip = colour is not None and 1.05 / (luminance(colour) + 0.05) < 1.6
+        for spine in strip.spines.values():  # a pale strip (the grey of no module) gets an edge
+            spine.set_visible(pale_strip)
+            spine.set_linewidth(0.4)
+            spine.set_edgecolor("0.45")
+        open_centre = not (significant or {}).get(outcome, True)
         x, m, y = fit["x"], fit["m"], fit["y"]
         centres = [(m[x == g].mean(), y[x == g].mean()) for g in (0, 1)]
         for g, style in enumerate(_GROUP_STYLE):
@@ -582,7 +606,7 @@ def plot_mediation_geometry(
         (cx0, cy0), (cx1, cy1) = centres
         if abs(cx1 - cx0) > 1e-12:  # full mediation: the group lines on one line
             slope = (cy1 - cy0) / (cx1 - cx0)
-            ends = np.array([m_low, m_high])
+            ends = np.quantile(m, [0.02, 0.98])  # over the span of the data
             ax.plot(
                 ends,
                 cy0 + slope * (ends - cx0),
@@ -591,72 +615,80 @@ def plot_mediation_geometry(
                 linewidth=1.0,
                 zorder=3,
             )
-        for g, style in enumerate(_GROUP_STYLE):
+        for g, style in enumerate(_GROUP_STYLE):  # filled; open in a panel that is not significant
             ax.scatter(
                 *centres[g],
                 s=40,
                 marker="D",
-                facecolor="white",
-                edgecolor=style["line"],
-                linewidth=1.4,
+                facecolor="white" if open_centre else style["line"],
+                edgecolor=style["line"] if open_centre else "white",
+                linewidth=1.4 if open_centre else 0.9,
                 zorder=5,
             )
-        # The bar at the right edge: through the mediator (hatched), then direct (black).
-        right = x_lim[1] - 1.5 * width_bar
+        # The bar from the unexposed to the exposed centre: through the mediator
+        # (hatched), then direct (black); in the strip next to the y-axis, or inside.
         step = cy0 + fit["indirect"]
-        ax.add_patch(
-            Rectangle(
-                (right - width_bar, min(cy0, step)),
-                width_bar,
-                abs(step - cy0),
-                facecolor="white",
-                edgecolor="black",
-                hatch=hatch,
-                linewidth=0.6,
-                zorder=6,
+        holder, bar_x, bar_w = ax, x_lim[1] - 2.5 * width_bar, width_bar
+        if not inside:
+            holder, bar_x, bar_w = fig.add_axes((0.05, 0.5, 0.02, 0.2), sharey=ax), 0.1, 0.4
+            holder.set_xlim(0.0, 1.0)
+            holder.set_xticks([])
+            holder.grid(False)
+            for edge in ("right", "top", "bottom"):
+                holder.spines[edge].set_visible(False)
+            ybars.append(holder)
+        for left_x, low, high, face, pattern in (
+            (bar_x, cy0, step, "white", hatch),
+            (bar_x + bar_w, step, cy1, "black", None),
+        ):
+            holder.add_patch(
+                Rectangle(
+                    (left_x, min(low, high)),
+                    bar_w,
+                    abs(high - low),
+                    facecolor=face,
+                    edgecolor="black",
+                    hatch=pattern,
+                    linewidth=0.6,
+                    zorder=6,
+                )
             )
-        )
-        ax.add_patch(
-            Rectangle(
-                (right, min(step, cy1)),
-                width_bar,
-                abs(cy1 - step),
-                facecolor="black",
-                edgecolor="black",
-                linewidth=0.6,
-                zorder=6,
-            )
-        )
-        for cx, cy in centres:
+        for cx, cy in centres:  # from each centre to the bar
             ax.plot(
-                [cx, right - width_bar],
+                [cx, bar_x if inside else x_lim[0]],
                 [cy, cy],
                 color="0.55",
                 linewidth=0.6,
                 linestyle=":",
-                zorder=3,
+                zorder=3 if inside else 1.5,
             )
         values = estimates.get(outcome, {})
-        lines = []
-        for key, label in (
-            ("total", "total"),
-            ("indirect", "through the mediator"),
-            ("direct", "direct"),
-        ):
-            value, low, high = values.get(key, (fit[key], np.nan, np.nan))
-            text = f"{label} {_signed(value)}"
-            if key == "indirect":
-                total = values.get("total", (fit["total"],))[0]
-                text += f" ({_percent(value / total)})" if total else ""
-            if np.isfinite(low):
-                text += f" ({_number(low)} to {_number(high)})"
-            lines.append(text)
-        notes.append(lines)
+        total, through, direct = (
+            values.get(key, (fit[key],))[0] for key in ("total", "indirect", "direct")
+        )
+        share = f" ({_percent(through / total)})" if total else ""
+        parts = [f"total {_signed(total)} ·", f"through {_signed(through)}{share} ·"]
+        parts.append(f"direct {_signed(direct)}")
+        notes.append(["not significant ·", *parts] if open_centre else parts)
+        numbers.append(
+            ax.annotate(
+                "",
+                xy=(0.5, 1.0),
+                xycoords="axes fraction",
+                xytext=(0.0, 2.0),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=small,
+            )
+        )
         ax.set_xlim(x_lim)
         ax.set_ylim(y_lim)
         ax.tick_params(labelbottom=False)
-        if index % n_columns:
+        if not inside:  # the y ticks stand on the strip next to the y-axis
             ax.tick_params(labelleft=False)
+        if index % n_columns:
+            (ax if inside else holder).tick_params(labelleft=False)
         # The middle half and the median of the mediator in each group.
         for g, style in enumerate(_GROUP_STYLE):
             low, middle, high = np.quantile(m[x == g], [0.25, 0.5, 0.75])
@@ -676,6 +708,7 @@ def plot_mediation_geometry(
     renderer = fig.canvas.get_renderer()
     mm = 25.4 / fig.dpi
     margin, pad, gap_y, strip_h, rug_h, smallest = 2.0, 1.2, 3.0, 2.4, 3.6, 30.0
+    ystrip_w = 0.0 if inside else rug_h  # the strip of the effect bar: the mirror of the rug
     titles = [str((panel_titles or {}).get(outcome, str(outcome))) for outcome in outcomes]
     lowest = [  # a panel with no panel under it gets the x label
         index // n_columns == n_rows - 1 or index + n_columns >= len(outcomes)
@@ -701,24 +734,35 @@ def plot_mediation_geometry(
         """
         room = side + gap_x - pad
         label_size = rugs[0].xaxis.label.get_fontsize()  # the style draws labels larger
-        wrapped = [_wrap_balanced(title, room, fontsize) for title in titles]
+        wrapped = [_wrap_balanced(title, room, fontsize, bold=True) for title in titles]
         for row in range(n_rows):  # the titles of one row: the same number of lines
             members = range(row * n_columns, min((row + 1) * n_columns, len(titles)))
             most = max(len(wrapped[i]) for i in members)
             for i in members:
                 if len(wrapped[i]) < most and len(titles[i].split()) >= 2 * most:
-                    wrapped[i] = _wrap_to_lines(titles[i], most, fontsize)
+                    wrapped[i] = _wrap_to_lines(titles[i], most, fontsize, bold=True)
+        for note, parts in zip(numbers, notes, strict=True):  # within the panel; parts stay whole
+            lines = hl.balanced_wrap(parts, side, small)
+            if hl.text_width(lines, small) > side:  # a part wider than the panel breaks too
+                lines = hl.balanced_wrap(" ".join(parts), side, small)
+            note.set_text("\n".join(lines))
+        fig.canvas.draw()
         for index, (ax, lines) in enumerate(zip(panels, wrapped, strict=True)):
-            ax.set_title("\n".join(lines), fontsize=fontsize, pad=2)
+            # The title baseline over the numbers: their height, the offset, a gap, the descent.
+            lift = numbers[index].get_window_extent(renderer).height * 72 / fig.dpi
+            lift += 3.0 + 0.3 * fontsize
+            ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=lift)
             if index % n_columns == 0:
-                ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)))
+                (ax if inside else ybars[index]).set_ylabel(
+                    "\n".join(_wrap_balanced(y_label, side, label_size))
+                )
         label = "\n".join(_wrap_balanced(mediator_label, room, label_size))
         for rug, low in zip(rugs, lowest, strict=True):
             rug.set_xlabel(label if low else "")
         fig.canvas.draw()
-        left = max(
+        left = ystrip_w + max(  # the y ticks and label stand left of the strip (or the panel)
             (box_of(ax).x0 - (ax.yaxis.get_tightbbox(renderer) or box_of(ax)).x0) * mm
-            for ax in panels
+            for ax in (panels if inside else ybars)
         )
         above = [  # the room of the tallest title of each row
             max(
@@ -745,10 +789,22 @@ def plot_mediation_geometry(
                 [],
                 marker="D",
                 linestyle="",
-                markerfacecolor="white",
-                markeredgecolor="0.3",
+                markerfacecolor="0.3",
+                markeredgecolor="white",
                 label="Group centre",
             ),
+            *[
+                Line2D(
+                    [],
+                    [],
+                    marker="D",
+                    linestyle="",
+                    markerfacecolor="white",
+                    markeredgecolor="0.3",
+                    label="Group centre, not significant",
+                )
+                for _ in range(any(not (significant or {}).get(o, True) for o in outcomes))
+            ],
             Line2D(
                 [],
                 [],
@@ -800,7 +856,7 @@ def plot_mediation_geometry(
     side = 0.0
     for _ in range(4):
         free = width - 2 * margin - left - right_room
-        new = (free - (max_columns - 1) * gap_x) / max_columns
+        new = (free - (max_columns - 1) * (gap_x + ystrip_w)) / max_columns
         while limit is not None and height(new, title_rooms, x_label_h) > limit and new > smallest:
             new = max(new - 1.0, smallest)
         if abs(new - side) < 0.05:
@@ -820,7 +876,7 @@ def plot_mediation_geometry(
             "or a smaller max_columns.",
             stacklevel=2,
         )
-    grid_w = n_columns * side + (n_columns - 1) * gap_x
+    grid_w = n_columns * side + (n_columns - 1) * (gap_x + ystrip_w)
     content_w = left + grid_w + right_room
     figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
     figure_h = max(limit, total_h) if fixed and limit is not None else total_h
@@ -837,11 +893,13 @@ def plot_mediation_geometry(
         tops.append(tops[-1] + strip_h + room + side + rug_h + tick_below + gap_y)
     for index in range(len(outcomes)):
         row, column = divmod(index, n_columns)
-        x0 = start + column * (side + gap_x)
+        x0 = start + column * (side + gap_x + ystrip_w)
         top, title_room = tops[row], title_rooms[row]
         place(strips[index], x0, top, side, strip_h - 0.8)
         place(panels[index], x0, top + strip_h + title_room, side, side)
         place(rugs[index], x0, top + strip_h + title_room + side, side, rug_h)
+        if not inside:
+            place(ybars[index], x0 - ystrip_w, top + strip_h + title_room, ystrip_w, side)
 
     def legend_shift(box: Any, _: Any) -> tuple[float, float]:
         """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
@@ -855,45 +913,6 @@ def plot_mediation_geometry(
         return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
 
     _move_legend(fig, legend, legend_shift, dpi)
-    # The text of each panel, wrapped to the panel: a line that is too wide breaks
-    # before its CI, and a part that is still too wide wraps. A text taller than
-    # 60% of the panel gets a smaller font, down to 5 pt.
-    note_w = 0.94 * side - 1.0
-    indent = "   "
-
-    def wrap_note(lines: list[str], size: float) -> list[str]:
-        wrapped = []
-        for line in lines:
-            head, _, tail = line.rpartition(" (")
-            short = hl.text_width([line], size) <= note_w
-            pieces = [line] if short or not head else [head, f"({tail}"]
-            for k, piece in enumerate(pieces):
-                parts = (
-                    [piece]
-                    if short
-                    else _wrap_mm(piece, note_w - hl.text_width([indent], size), size)
-                )
-                wrapped += [(indent if k or j else "") + part for j, part in enumerate(parts)]
-        return wrapped
-
-    for ax, lines in zip(panels, notes, strict=True):
-        size = small
-        wrapped = wrap_note(lines, size)
-        while size > 5.0 and len(wrapped) * 1.3 * size * 25.4 / 72 + 1.0 > 0.6 * side:
-            size -= 0.5
-            wrapped = wrap_note(lines, size)
-        ax.text(
-            0.03,
-            0.97,
-            "\n".join(wrapped),
-            transform=ax.transAxes,
-            ha="left",
-            va="top",
-            fontsize=size,
-            linespacing=1.3,
-            zorder=7,
-            bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5},
-        )
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 
@@ -958,6 +977,14 @@ def plot_mediation_summary(
         gridspec_kw={"width_ratios": [1.15, 1]},
     )
     small = fontsize - 2
+    groups = sorted(
+        {
+            g
+            for result in results.values()
+            for g in _indirect_rows(result).get("family_group", pd.Series(dtype=str)).dropna()
+        }
+    )
+    shapes = _marker_map(groups, {})  # the shape rule of every feature figure
     for i, (name, result) in enumerate(results.items()):
         table = result.table
         total = table[table["model"] == "Total effect"].set_index("feature")
@@ -1002,7 +1029,7 @@ def plot_mediation_summary(
                     bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1},
                 )
         for group, part in frame.groupby("group"):
-            marker = _FEATURE_MARKERS.get(group, "o")
+            marker = shapes.get(group, "o")
             colour = family_color(group) or "#4D4D4D"
             clear = part["total_fdr"] < fdr_alpha
             ax.scatter(
@@ -1034,7 +1061,7 @@ def plot_mediation_summary(
         ax = axes[i, 1]
         log_p = -np.log10(frame["p"].clip(lower=1e-300))
         for group, part in frame.assign(log_p=log_p).groupby("group"):
-            marker = _FEATURE_MARKERS.get(group, "o")
+            marker = shapes.get(group, "o")
             colour = family_color(group) or "#4D4D4D"
             hit = part["fdr"] < fdr_alpha
             ax.scatter(
@@ -1072,18 +1099,11 @@ def plot_mediation_summary(
         if i == n - 1:
             ax.set_xlabel("Indirect effect")
         _title(ax, 2 * i + 1, "Indirect effects")
-    groups = sorted(
-        {
-            g
-            for result in results.values()
-            for g in _indirect_rows(result).get("family_group", pd.Series(dtype=str)).dropna()
-        }
-    )
     handles = [
         Line2D(
             [],
             [],
-            marker=_FEATURE_MARKERS.get(g, "o"),
+            marker=shapes.get(g, "o"),
             linestyle="",
             markerfacecolor=family_color(g) or "#4D4D4D",
             markeredgecolor=outline_color(family_color(g) or "#4D4D4D"),
@@ -1107,6 +1127,412 @@ def plot_mediation_summary(
     legend = _block_legend(fig, [[handle] for handle in handles], small + 1)  # fits the width
     _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
+    return fig
+
+
+def plot_mediation_map(
+    results: Mapping[str, MediationResult],
+    groups: pd.Series | Mapping[str, Any] | None = None,
+    *,
+    group_colors: Mapping[Any, Any] | None = None,
+    unassigned_label: Any = "grey",
+    marker_by: str | pd.Series | Mapping[Any, Any] | None = "family_group",
+    alpha: float = 0.05,
+    shared_scale: bool = False,
+    x_label: str = "|Total effect|",
+    y_label: str = "Indirect effect × sign of the total effect",
+    max_columns: int = 3,
+    fontsize: float = 8,
+    page: Any = "full",
+    figsize: tuple[float, float] | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> Any:
+    """Map, feature by feature, the share of the total effect that runs through the mediator.
+
+    One square panel per result (for example per mediator). Each feature is a
+    point: x is the size of its total effect, |total|, and y its indirect
+    effect turned the same way, indirect × sign(total). So the slope from the
+    origin to a point is the share of its total effect that runs through the
+    mediator: the dashed line y = x is full mediation, the solid line y = 0 no
+    mediation, and a point under it has an indirect effect against its total
+    effect. The dotted line has the pooled share as its slope (the sum of y
+    over the sum of x), with its value next to it. Both axes of a panel have
+    one scale, so y = x is the diagonal.
+
+    A point has the colour of its group (for example its module) when its
+    indirect effect has FDR < *alpha* (``p_fdr_hc3``, the joint-significance
+    test of :func:`compute_mediation_effects`, as in
+    :func:`plot_mediation_summary`) and is an open grey marker otherwise. Its
+    shape shows *marker_by*, with the shape rule of the volcano and hub
+    figures. The name of each group stands next to its coloured points, so that
+    colour is not the only cue.
+
+    The layout is in millimetres, as in :func:`plot_mediation_geometry`: the
+    panels fill the page width and shrink to fit the height, to 30 mm; then the
+    figure grows and warns. A page with a fixed size keeps that size and
+    centres the content. The legend stands a fixed gap under the panels.
+
+    Parameters
+    ----------
+    results : mapping of str to MediationResult
+        The panel title of each result, and the result.
+    groups : Series or mapping, optional
+        The group of each feature, for example its module. Without it, the
+        points with FDR < *alpha* get one highlight colour and no names.
+    group_colors : mapping, optional
+        The colour of each group (default:
+        :func:`~eigenradiomics.module_color_map`).
+    unassigned_label : default="grey"
+        The group of the features in no module.
+    marker_by : str, Series or mapping, optional
+        The category that sets the marker shape: a column of the result tables
+        (default ``"family_group"``, used when the tables have it) or the
+        category of each feature.
+    alpha : float, default=0.05
+        The FDR threshold of the indirect effect.
+    shared_scale : bool, default=False
+        One scale for all panels; by default each panel has its own.
+    x_label, y_label : str
+        The axis labels.
+    max_columns : int, default=3
+        The most panels in a row.
+    fontsize : float, default=8
+        The base font size in points.
+    page : str, float or (float, float), default="full"
+        A page preset, a width in mm, or a fixed (width, height) in mm.
+    figsize : tuple, optional
+        A fixed figure size in inches, instead of *page*.
+    path, dpi, save_pdf, save_tiff
+        Save the figure, as in :func:`~eigenradiomics.plot_volcano`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    import warnings
+
+    import matplotlib.pyplot as plt
+    from matplotlib import patheffects
+    from matplotlib.lines import Line2D
+
+    from eigenradiomics import _heatmap_layout as hl
+    from eigenradiomics.catalog import IBSI_FAMILY_LABELS
+    from eigenradiomics.feature_models import (
+        _LEGEND_PAD,
+        _NONSIG_EDGE,
+        _SIG_HIGHLIGHT,
+        _move_legend,
+    )
+    from eigenradiomics.plotting import _module_order, _wrap_balanced, module_color_map
+
+    if not results:
+        raise ValueError("results is empty.")
+    for name, result in results.items():
+        _check_result(result, f"results[{name!r}]")
+    if isinstance(max_columns, bool) or not isinstance(max_columns, int) or max_columns < 1:
+        raise ValueError(f"max_columns must be a positive integer, got {max_columns!r}.")
+
+    # The points of each result: x = |total|, y = indirect x sign(total).
+    frames: dict[str, pd.DataFrame] = {}
+    for name, result in results.items():
+        table = result.table
+        total = table[table["model"] == "Total effect"].set_index("feature")
+        indirect = _indirect_rows(result)
+        frame = pd.DataFrame(
+            {
+                "total": total["effect"],
+                "indirect": indirect["effect"],
+                "fdr": indirect["p_fdr_hc3"],
+            }
+        ).dropna(subset=["total", "indirect"])
+        frame["x"] = frame["total"].abs()
+        frame["y"] = frame["indirect"] * np.sign(frame["total"])
+        frames[str(name)] = frame
+    features = list(dict.fromkeys(f for frame in frames.values() for f in frame.index))
+    if groups is None:  # one highlight colour, no names
+        group_of = pd.Series("", index=features, dtype=object)
+        colors: dict[Any, Any] = {"": _SIG_HIGHLIGHT}
+        names: list[Any] = [""]
+    else:
+        group_of = pd.Series(groups).reindex(features).astype(object)
+        group_of = group_of.where(group_of.notna(), unassigned_label)
+        colors = {**module_color_map(group_of, unassigned_label=unassigned_label)}
+        colors.update(group_colors or {})
+        names = _module_order(group_of, unassigned_label)
+    # The shape of each feature, with the shape rule of every feature figure.
+    category: pd.Series | None = None
+    if isinstance(marker_by, str):
+        found = [
+            r.table.drop_duplicates("feature").set_index("feature")[marker_by]
+            for r in results.values()
+            if marker_by in r.table.columns
+        ]
+        category = pd.concat(found).groupby(level=0).first() if found else None
+    elif marker_by is not None:
+        category = pd.Series(marker_by)
+    kinds = [] if category is None else sorted(category.dropna().astype(str).unique())
+    kind_labels = IBSI_FAMILY_LABELS if kinds and set(kinds) <= set(IBSI_FAMILY_LABELS) else {}
+    shapes = _marker_map(kinds, kind_labels)
+    shape_of = pd.Series("o", index=features, dtype=object)
+    if category is not None:
+        known = category.reindex(features).dropna().astype(str)
+        shape_of[known.index] = known.map(shapes)
+
+    def limits(chosen: Sequence[pd.DataFrame]) -> tuple[tuple[float, float], tuple[float, float]]:
+        """One span on both axes, so that y = x is the diagonal of the square panel."""
+        xs = np.concatenate([f["x"].to_numpy() for f in chosen])
+        ys = np.concatenate([f["y"].to_numpy() for f in chosen])
+        low, high = min(float(ys.min(initial=0.0)), 0.0), max(float(ys.max(initial=0.0)), 0.0)
+        span = max(float(xs.max(initial=0.0)), high - low, 1e-9) * 1.12
+        return (-0.04 * span, 0.96 * span), (low - 0.04 * span, low + 0.96 * span)
+
+    together = limits(list(frames.values()))
+    limit: float | None
+    if figsize is not None:
+        width, limit, fixed = figsize[0] * 25.4, figsize[1] * 25.4, True
+    else:
+        width, limit, fixed = hl.page_size(page)
+    apply_science_style(base_size=fontsize)
+    small = fontsize - 1
+    fig: Any = plt.figure(figsize=(width / 25.4, 150 / 25.4))
+    n = len(frames)
+    n_columns = min(max_columns, n)
+    n_rows = -(-n // n_columns)
+    size = float(np.clip(2500.0 / max(len(features), 1), 6.0, 18.0))
+    halo = [patheffects.withStroke(linewidth=2.2, foreground="white")]
+    panels: list[Any] = []
+    shares: list[float] = []
+    for index, frame in enumerate(frames.values()):
+        ax = fig.add_axes((0.1 + 0.3 * (index % n_columns), 0.5, 0.2, 0.2))
+        x_lim, y_lim = together if shared_scale else limits([frame])
+        ends = np.array([0.0, x_lim[1]])
+        share = float(frame["y"].sum() / frame["x"].sum()) if frame["x"].sum() > 0 else 0.0
+        shares.append(share)
+        ax.axhline(0.0, color="0.3", linewidth=0.8, zorder=1)  # no mediation
+        ax.plot(ends, ends, color="0.2", linestyle=(0, (4, 3)), linewidth=0.9, zorder=1)
+        ax.plot(ends, share * ends, color="0.2", linestyle=":", linewidth=1.2, zorder=1)
+        for group in names:
+            members = frame.index[group_of.reindex(frame.index).to_numpy() == group]
+            if not len(members):
+                continue
+            colour = colors.get(group, "lightgrey")
+            x, y = frame.loc[members, "x"].to_numpy(), frame.loc[members, "y"].to_numpy()
+            passed = (frame.loc[members, "fdr"] < alpha).to_numpy()
+            marks = shape_of.loc[members].to_numpy()
+            for shape in dict.fromkeys(marks):
+                own = marks == shape
+                ax.scatter(
+                    x[passed & own],
+                    y[passed & own],
+                    s=size,
+                    marker=shape,
+                    color=colour,
+                    edgecolor=outline_color(colour),
+                    linewidth=0.3,
+                    zorder=3,
+                )
+                ax.scatter(
+                    x[~passed & own],
+                    y[~passed & own],
+                    s=size,
+                    marker=shape,
+                    facecolor="none",
+                    edgecolor=_NONSIG_EDGE,
+                    linewidth=0.4,
+                    zorder=2,
+                )
+        ax.set_xlim(x_lim)
+        ax.set_ylim(y_lim)
+        below = index + n_columns < n
+        if shared_scale and below:  # the x ticks stand under the lowest panel of a column
+            ax.tick_params(labelbottom=False)
+        if shared_scale and index % n_columns:
+            ax.tick_params(labelleft=False)
+        panels.append(ax)
+
+    handles = [
+        [
+            Line2D(
+                [],
+                [],
+                marker="o",
+                linestyle="",
+                markerfacecolor="0.3",
+                markeredgecolor="0.1",
+                label=f"Indirect effect FDR < {alpha:g} (filled, group colour)",
+            ),
+            Line2D(
+                [],
+                [],
+                marker="o",
+                linestyle="",
+                markerfacecolor="none",
+                markeredgecolor=_NONSIG_EDGE,
+                label=f"FDR ≥ {alpha:g} (open)",
+            ),
+        ],
+        [
+            Line2D(
+                [],
+                [],
+                marker=shape,
+                linestyle="",
+                markerfacecolor="0.45",
+                markeredgecolor="0.2",
+                label=str(kind_labels.get(kind, kind)),
+            )
+            for kind, shape in shapes.items()
+        ],
+        [
+            Line2D([], [], color="0.2", linestyle=(0, (4, 3)), label="Full mediation (y = x)"),
+            Line2D([], [], color="0.3", linewidth=0.8, label="No mediation (y = 0)"),
+            Line2D([], [], color="0.2", linestyle=":", linewidth=1.2, label="Pooled share"),
+        ],
+    ]
+    legend = _block_legend(
+        fig, [block for block in handles if block], fontsize, loc="upper center", anchor=(0.5, 0.5)
+    )
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    mm = 25.4 / fig.dpi
+    legend_box = legend.get_window_extent(renderer)
+    legend_h, legend_w = legend_box.height * mm, legend_box.width * mm
+    margin, gap, gap_y, smallest = 2.0, 3.0, 3.0, 30.0
+    titles = list(frames)
+
+    def rooms(side: float) -> tuple[list[float], list[float], list[float], list[float]]:
+        """Set the texts for a panel side of *side* mm; return the room (mm) of each
+        column at the left and the right, and of each row above and under."""
+        label_size = panels[0].xaxis.label.get_fontsize()
+        for index, (ax, title) in enumerate(zip(panels, titles, strict=True)):
+            lines = _wrap_balanced(title, side + gap, fontsize, bold=True)
+            ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=3)
+            lowest = index + n_columns >= n
+            ax.set_xlabel("\n".join(_wrap_balanced(x_label, side, label_size)) if lowest else "")
+            first = index % n_columns == 0
+            ax.set_ylabel("\n".join(_wrap_balanced(y_label, side, label_size)) if first else "")
+        fig.canvas.draw()
+        boxes = [(ax.get_window_extent(renderer), ax.get_tightbbox(renderer)) for ax in panels]
+        left, right = [0.0] * n_columns, [0.0] * n_columns
+        above, under = [0.0] * n_rows, [0.0] * n_rows
+        for index, (frame, tight) in enumerate(boxes):
+            row, column = divmod(index, n_columns)
+            left[column] = max(left[column], (frame.x0 - tight.x0) * mm)
+            right[column] = max(right[column], (tight.x1 - frame.x1) * mm)
+            above[row] = max(above[row], (tight.y1 - frame.y1) * mm)
+            under[row] = max(under[row], (frame.y0 - tight.y0) * mm)
+        return left, right, above, under
+
+    def height(side: float, above: list[float], under: list[float]) -> float:
+        rows = sum(above) + sum(under) + n_rows * side + (n_rows - 1) * gap_y
+        return float(2 * margin + rows + _LEGEND_PAD * 25.4 + legend_h)
+
+    # The panels fill the page width and shrink under a page limit; the titles
+    # wrap to the panels, so a few rounds.
+    left, right, above, under = rooms(50.0)
+    side = 0.0
+    for _ in range(4):
+        free = width - 2 * margin - sum(left) - sum(right) - (n_columns - 1) * gap
+        new = free / n_columns
+        while limit is not None and height(new, above, under) > limit and new > smallest:
+            new = max(new - 1.0, smallest)
+        if abs(new - side) < 0.05:
+            break
+        side = new
+        left, right, above, under = rooms(side)
+    total_h = height(side, above, under)
+    if limit is not None and total_h > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
+            "a larger page, fewer results or a smaller fontsize.",
+            stacklevel=2,
+        )
+    content_w = sum(left) + sum(right) + n_columns * side + (n_columns - 1) * gap
+    figure_w = width if fixed else min(width, max(content_w, legend_w) + 2 * margin)
+    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
+    fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
+    start_x = (figure_w - content_w) / 2
+    top = (figure_h - total_h) / 2 + margin
+    for row in range(n_rows):
+        x = start_x
+        for column in range(n_columns):
+            index = row * n_columns + column
+            x += left[column]
+            if index < n:
+                y = top + above[row]
+                panels[index].set_position(
+                    (x / figure_w, 1 - (y + side) / figure_h, side / figure_w, side / figure_h)
+                )
+            x += side + right[column] + gap
+        top += above[row] + side + under[row] + gap_y
+
+    # The labels inside the panels: the pooled share at the end of its line, and
+    # the name of each group next to its coloured points, moved off the names before it.
+    fig.canvas.draw()
+    for ax, frame, share in zip(panels, frames.values(), shares, strict=True):
+        x1, (y0, y1) = ax.get_xlim()[1], ax.get_ylim()
+        edge = y1 if share >= 0 else y0
+        end_x = min(x1, edge / share if share else x1) * 0.95
+        ax.text(
+            end_x,
+            share * end_x,
+            f"pooled share {_percent(share)}",
+            ha="right",
+            va="bottom" if share >= 0 else "top",
+            fontsize=small,
+            color="0.2",
+            path_effects=halo,
+            zorder=6,
+        ).set_in_layout(False)
+        if groups is None:
+            continue
+        placed: list[Any] = []
+        for group in names:
+            members = frame.index[group_of.reindex(frame.index).to_numpy() == group]
+            hits = frame.loc[members][frame.loc[members, "fdr"] < alpha]
+            if hits.empty:
+                continue
+            spot = (float(hits["x"].median()), float(hits["y"].median()))
+            label = ax.annotate(
+                str(group),
+                xy=spot,
+                xytext=(4.0, 4.0),
+                textcoords="offset points",
+                fontsize=small,
+                fontweight="bold",
+                color="0.1",
+                path_effects=halo,
+                zorder=6,
+            )
+            label.set_in_layout(False)
+            frame_box = ax.get_window_extent(renderer)
+            for _ in range(6):  # off the names before it, inside the panel
+                box = label.get_window_extent(renderer)
+                if box.x1 > frame_box.x1:
+                    label.set_horizontalalignment("right")
+                    label.xyann = (-4.0, label.xyann[1])
+                    box = label.get_window_extent(renderer)
+                if not any(box.overlaps(other) for other in placed):
+                    break
+                label.xyann = (label.xyann[0], label.xyann[1] + box.height * 72 / fig.dpi + 1.0)
+            placed.append(label.get_window_extent(renderer))
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        if box.width > page_w - 2 * edge:
+            dx = page_w / 2 - (box.x0 + box.x1) / 2
+        else:
+            dx = (start_x + content_w / 2) / figure_w * page_w - (box.x0 + box.x1) / 2
+            dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        bottom = min(ax.get_tightbbox().y0 for ax in panels)
+        return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
+
+    _move_legend(fig, legend, legend_shift, dpi)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 
 

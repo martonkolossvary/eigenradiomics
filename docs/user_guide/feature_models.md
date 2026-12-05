@@ -197,11 +197,18 @@ per outcome (for example per module score). Both axes are adjusted for the
 baseline value and the covariates with the models of `compute_mediation_effects`,
 so the picture adds up: the group centres stand *a* apart on the mediator and the
 total effect apart on the outcome, and the points of each group follow a line of
-slope *b*. A bar at the right edge splits the gap between the centres into the
-part through the mediator (hatched) and the direct part (solid black); a dashed
-line through both centres shows where the group lines would lie with full
-mediation, and slim bars under the x-axis show how much the mediator of the two
-groups overlaps:
+slope *b*. A bar in a slim strip next to the y-axis splits the gap between the
+centres (from 0 to the total effect) into the part through the mediator (hatched)
+and the direct part (solid black), the mirror of the slim bars under the x-axis
+that show how much the mediator of the two groups overlaps. A dashed line through
+both centres, over the span of the data, shows where the group lines would lie
+with full mediation. One line under each title gives the total effect, the part
+through the mediator with its share, and the direct effect; the CIs stay in the
+result table. `significant` flags the panels that fail the FDR, for example the
+best feature of a module without a significant lead feature: they get open
+centre diamonds and "not significant" before their numbers. A pale strip colour,
+such as the grey of the features in no module, gets a thin edge.
+`effect_bar="inside"` keeps the bar at the right edge of the panel:
 
 ```python
 from eigenradiomics import module_color_map, plot_mediation_geometry
@@ -209,7 +216,7 @@ from eigenradiomics import module_color_map, plot_mediation_geometry
 plot_mediation_geometry(
     scores_followup, clinical["treated"], clinical["marker_fall"],
     baseline=scores_baseline, adjust_for=["age", "female"], covariate_data=clinical,
-    result=paths,                                   # the text then gives the bootstrap CIs
+    result=paths,                                   # the numbers come from the result
     panel_colors=module_color_map(labels),          # a strip in each module colour
     group_labels=("Control", "Treated"), mediator_label="Marker fall (units)",
 )
@@ -219,10 +226,14 @@ plot_mediation_geometry(
 a Manhattan plot, two a Miami plot (the second mirrored downward), more tracks
 stack. The features stand in module order with a tint of the module colour, and
 inside each module by `order` (for example |kME|, largest first); points have the
-module colour at FDR < 0.05 and are open grey otherwise. A strong line (0.8 pt,
-near black, with a thin white halo) marks each border between two modules in
-every track, as the module edges of the heatmap; `show_module_edges=False` leaves
-only the tints:
+module colour at FDR < 0.05 and are open grey otherwise. `marker_by` sets the
+shape by a category, for example `"family_group"` (a column of the track tables):
+the IBSI family groups keep one shape in every feature figure, a circle for
+Intensity, a triangle for Morphology and a square for Texture. The module names
+stand in near black, each after a small swatch of its colour, so that the text
+keeps its contrast. A strong line (0.8 pt, near black, with a thin white halo)
+marks each border between two modules in every track, as the module edges of the
+heatmap; `show_module_edges=False` leaves only the tints:
 
 ```python
 from eigenradiomics import plot_miami
@@ -232,9 +243,23 @@ path_b = ...  # a table indexed by feature with p_value and p_fdr
 plot_miami({"Total effect": total, "Path b": path_b}, labels, order=kme_own.abs())
 ```
 
-All mediation figures draw the exposure groups in neutral greys (light grey open
-circles for the unexposed, dark filled circles for the exposed), so they clash with
-no family, module or diverging colour.
+`plot_mediation_map` shows, feature by feature, how much of the total effect runs
+through the mediator: x is |total| and y the indirect effect turned the same way,
+so the slope from the origin to a point is its share. The dashed line y = x is
+full mediation, the solid line y = 0 none, and the dotted line has the pooled
+share as its slope. Points have the module colour when the indirect effect has
+FDR < 0.05 and are open grey otherwise, and each module name stands next to its
+points. One square panel per result, for example per mediator:
+
+```python
+from eigenradiomics import plot_mediation_map
+
+plot_mediation_map({"Mediator A": paths_a, "Mediator B": paths_b}, labels)
+```
+
+All mediation figures draw the exposure groups in neutral greys (mid-grey open
+circles for the unexposed, 4.5:1 on white, and dark filled circles for the
+exposed), so they clash with no family, module or diverging colour.
 
 `compute_exposure_linearity` adds a restricted cubic spline of a continuous
 exposure (3 knots by default) to the ANCOVA and tests the spline terms;

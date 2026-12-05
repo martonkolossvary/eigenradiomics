@@ -1217,8 +1217,8 @@ def test_bar_fade_marks_the_features_with_an_fdr_of_alpha_or_more():
     expected = rows["p_fdr"].lt(0.05) & rows["status"].eq("ok")
     pd.testing.assert_series_equal(bar.significant, expected, check_names=False)
     assert bar.significant.any() and not bar.significant.all()
-    assert bar.fade_label == "FDR ≥ 0.05"
-    assert res.bar("Adjusted", fade=True, alpha=0.01).fade_label == "FDR ≥ 0.01"
+    assert bar.fade_label == "Not significant (FDR ≥ 0.05)"
+    assert res.bar("Adjusted", fade=True, alpha=0.01).fade_label == "Not significant (FDR ≥ 0.01)"
     assert res.bar("Adjusted").significant is None
 
 
@@ -1241,7 +1241,13 @@ def test_association_rows_give_the_signed_p_and_the_fdr_mask():
     fitted = rows.data["First"].notna()
     np.testing.assert_allclose(rows.data.loc[fitted, "First"], -rows.data.loc[fitted, "Second"])
     assert rows.significant.any().all() and not rows.significant.all().any()
-    assert (rows.label, rows.fade_label, rows.cap) == ("Signed −log10 p", "FDR ≥ 0.05", 10)
+    assert (rows.label, rows.fade_label, rows.cap, rows.subtitle) == (
+        "Signed −log10 p",
+        "Not significant (FDR ≥ 0.05)",
+        10,
+        None,
+    )
+    assert association_rows(results, subtitle="per 1 SD").subtitle == "per 1 SD"
     kme = pd.Series(1.0, index=X.columns)
     aligned = association_rows(results, "Adjusted", align=kme)
     assert aligned.label == "Aligned signed −log10 p" and aligned.align is kme

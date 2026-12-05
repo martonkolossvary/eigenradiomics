@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.colors import Colormap, Normalize, to_hex, to_rgba, to_rgba_array
+from matplotlib.colors import Colormap, Normalize, to_rgba, to_rgba_array
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
@@ -73,6 +73,8 @@ _CVD_SAFE: list[str] = [*OKABE_ITO[1:], OKABE_ITO[0]]
 
 #: Default bar colour when "by_module" is requested but no modules are available.
 _DEFAULT_BAR_COLOR = "#4477AA"
+#: The bars of the pale swatch of a track coloured by module: one neutral colour.
+_PALE_NEUTRAL = "0.45"
 
 
 @dataclass
@@ -93,11 +95,15 @@ class Strip:
         light colours, and more categories get further light colours that stay
         apart from the module colours (above 5, a warning says that colour alone
         no longer separates them). A feature without a category is white.
+    subtitle : str, optional
+        A second heading of its legend block, in normal weight. A title
+        "Title (unit)" without a subtitle splits into the title and "unit".
     """
 
     data: pd.Series
     title: str | None = None
     colors: Mapping[Any, Any] | None = None
+    subtitle: str | None = None
 
 
 @dataclass
@@ -130,10 +136,18 @@ class Bar:
     significant : Series of bool, optional
         Per-feature flag. A bar where it is False is pale: its own colour (the
         module colour, the grey of no module, or *color*) mixed with 72% white.
-        When a bar is pale, the legend band gets a "Bars" entry, *fade_label*.
-        ``FeatureAssociationResult.bar(fade=True)`` fills it with FDR < alpha.
+        When a bar is pale, the block of the pale marks in the legend band gets
+        a line for the track. ``FeatureAssociationResult.bar(fade=True)`` fills
+        it with FDR < alpha.
     fade_label : str
-        The legend entry of the pale bars, for example ``"FDR ≥ 0.05"``.
+        What a pale bar means, for example ``"Not significant (FDR ≥ 0.05)"``:
+        the title of the block of the pale marks. A label "Title (detail)"
+        splits into the title and the subtitle. When the tracks give one title
+        with other details, each line ends with its detail; when they give other
+        titles, the title is "Pale marks" and each line ends with its label.
+    fade_name : str, optional
+        The name of the track in the block of the pale marks (default: its
+        title).
     """
 
     data: pd.Series
@@ -144,6 +158,7 @@ class Bar:
     align: pd.DataFrame | pd.Series | None = None
     significant: pd.Series | None = None
     fade_label: str = "Not significant"
+    fade_name: str | None = None
 
 
 @dataclass
@@ -164,9 +179,21 @@ class ColorRows:
         pure white: on the black middle of the scale it is light grey, and a
         missing value stays the only white cell.
     label : str
-        The title of the colour bar of the rows in the legend band.
+        The title of the colour bar of the rows in the legend band. A label
+        "Title (unit)" without a *subtitle* splits into the title and "unit".
+    subtitle : str, optional
+        The second heading of the colour bar, in normal weight, for example the
+        unit. Consecutive tracks with one title share it over their colour
+        bars, and each subtitle then also names the rows of its track (see
+        *list_rows*).
     fade_label : str
-        The legend entry of the pale cells, for example ``"FDR ≥ 0.05"``.
+        What a pale cell means, for example ``"Not significant (FDR ≥ 0.05)"``,
+        as for :class:`Bar`.
+    fade_name : str, optional
+        The name of the track in the block of the pale marks (default: its
+        title).
+    list_rows : bool, default=True
+        Under a shared title, name the rows of the track in its subtitle.
     cmap : str or Colormap
         :data:`ROWS_CMAP` by default: lilac to gold with a black middle, apart
         from the scale of the correlation panel and of the heatmap.
@@ -197,6 +224,9 @@ class ColorRows:
     cap: float | None = None
     align: pd.DataFrame | pd.Series | None = None
     join: bool = True
+    subtitle: str | None = None
+    fade_name: str | None = None
+    list_rows: bool = True
 
     def limits(self, values: NDArray) -> tuple[float, float]:
         """Return the limits of the scale for the drawn *values*."""
@@ -225,7 +255,11 @@ class CorrPanel:
     vmin, vmax : float
         Colour limits, symmetric about zero by default (``-1`` / ``1``).
     label : str
-        The title of the panel scale in the legend band.
+        The title of the panel scale in the legend band. A label "Title (unit)"
+        without a *subtitle* splits into the title and "unit".
+    subtitle : str, optional
+        The second heading of the panel scale, in normal weight, for example
+        "at baseline".
     groups : mapping, optional
         ``{title: [columns]}``. The panel shows these columns in this order, with
         an empty column between two groups and the title above each group (for
@@ -249,6 +283,7 @@ class CorrPanel:
     label: str = "Correlation"
     groups: Mapping[str, Sequence[Any]] | None = None
     align: pd.DataFrame | pd.Series | None = None
+    subtitle: str | None = None
 
     def layout(self) -> tuple[list[Any], list[tuple[str, int, int]]]:
         """Return the columns (None for a gap) and each group's title, first and last column."""
@@ -782,6 +817,9 @@ def plot_clustered_heatmap(
     show_module_names: bool = False,
     labels: Any = "auto",
     colorbar_label: str = "Similarity",
+    colorbar_subtitle: str | None = None,
+    module_label: str = "Module",
+    module_subtitle: str | None = None,
     page: str | float | tuple[float, float] = "full",
     title: str | None = None,
     path: str | Path | None = None,
@@ -874,8 +912,16 @@ def plot_clustered_heatmap(
         shows the names of up to 40 features, when the rows are at least 7 pt
         high. A sequence gives one label per feature in the similarity index
         order; a Series aligns by feature name.
-    colorbar_label : str
-        The title of the heatmap scale in the legend band.
+    colorbar_label, colorbar_subtitle : str
+        The title of the heatmap scale in the legend band, and an optional
+        second heading in normal weight, for example ``"|Spearman r|"`` and
+        ``"at baseline"``. Every legend block takes a bold title and an optional
+        subtitle (see :class:`Strip`, :class:`ColorRows`, :class:`CorrPanel`); a
+        title "Title (unit)" without a subtitle splits into the title and
+        "unit". In a band row, all titles end on one line and all subtitles
+        stand under it, so that every bar and swatch starts at one height.
+    module_label, module_subtitle : str
+        The title and the subtitle of the block of the modules.
     page : str, float or (float, float), default="full"
         The page: ``"full"`` (180 mm wide, at most 170 mm high), ``"a4-text"``
         (160 mm, at most 240 mm), ``"one-and-half"`` (120 mm, at most 170 mm),
@@ -1098,7 +1144,12 @@ def plot_clustered_heatmap(
     if show_legend:
         band = width - 2 * hl.MARGIN
         no_value = bool(np.isnan(values).any())
-        blocks.append(hl.colorbar_block(colorbar_label, cmap_obj, vmin, vmax, no_value=no_value))
+        heading, subheading = hl.split_title(colorbar_label, colorbar_subtitle)
+        blocks.append(
+            hl.colorbar_block(
+                heading, cmap_obj, vmin, vmax, subtitle=subheading, no_value=no_value
+            )
+        )
         if lower is not None:
             halves = [(upper_label or "Upper", _UPPER), (lower_label or "Lower", _LOWER)]
             blocks.append(hl.swatch_block("Heatmap halves", halves, band))
@@ -1107,46 +1158,78 @@ def plot_clustered_heatmap(
                 (str(m), module_map[m]) for m in _legend_order(list(module_map), unassigned_label)
             ]
             keep = unassigned_label in module_map
-            blocks.append(hl.swatch_block("Module", entries, band, keep_last=keep))
+            heading, subheading = hl.split_title(module_label, module_subtitle)
+            blocks.append(
+                hl.swatch_block(heading, entries, band, keep_last=keep, subtitle=subheading)
+            )
         for strip, title_text, color_map in zip(strips, strip_titles, strip_maps, strict=True):
             entries = [
                 (str(c), color_map[c]) for c in _strip_legend_order(color_map, strip.colors)
             ]
-            blocks.append(hl.swatch_block(title_text, entries, band))
-        # One "Bars" entry for each rule of pale bars, in the pale colour of the
-        # first module (or of the fixed colour of the track).
-        modules = _legend_order(list(module_map or {}), unassigned_label)
-        first = next(((module_map or {})[m] for m in modules if m != unassigned_label), None)
-        fades: dict[str, str] = {}
-        for track, pale_cells in zip(tracks, faded, strict=True):
-            if isinstance(track, Bar) and pale_cells.any():
-                base = track.color if track.color != "by_module" else first or _DEFAULT_BAR_COLOR
-                fades.setdefault(
-                    track.fade_label, to_hex(cast(Any, pale(to_rgba(base), BAR_FADE)))
+            heading, subheading = hl.split_title(title_text, strip.subtitle)
+            blocks.append(hl.swatch_block(heading, entries, band, subtitle=subheading))
+        # The titles of the colour rows; a run of consecutive tracks with one title
+        # shares it, and each subtitle then names the rows of its track.
+        row_heads: dict[int, tuple[str, str | None]] = {}
+        for index in row_scales:
+            color_rows = cast(ColorRows, tracks[index])
+            aligned = color_rows.align is not None and color_rows.label == "Value"
+            label = "Aligned value" if aligned else color_rows.label
+            row_heads[index] = hl.split_title(label, color_rows.subtitle)
+        # One block of the pale marks: its title says what pale means, and it
+        # has one line for each faded part, with its swatch.
+        pale_parts: dict[tuple[str, str, str], Any] = {}
+        for index, (track, pale_cells) in enumerate(zip(tracks, faded, strict=True)):
+            if not pale_cells.any():
+                continue
+            if isinstance(track, Bar):
+                name = track.fade_name or " ".join(track_titles[index].split())
+                colour = _PALE_NEUTRAL if track.color == "by_module" else track.color
+                swatch: Any = hl.PaleBars(colour, BAR_FADE)
+            else:
+                name = track.fade_name or row_heads[index][0]
+                swatch = hl.PaleCells(row_scales[index][2], ROW_FADE)
+            pale_parts.setdefault((type(swatch).__name__, name, track.fade_label), swatch)
+        if pale_parts:  # "Not significant (FDR ≥ 0.05)": the title and the subtitle
+            meanings = {key: hl.split_title(key[2]) for key in pale_parts}
+            pale_heads = {head for head, _ in meanings.values()}
+            pale_details = {detail for _, detail in meanings.values()}
+            if len(pale_heads) == 1:  # one meaning: the lines name its other details
+                pale_title = pale_heads.pop()
+                pale_subtitle = pale_details.pop() if len(pale_details) == 1 else None
+                detail = {key: meaning[1] for key, meaning in meanings.items()}
+            else:  # pale means other things in other tracks: each line says its rule
+                pale_title, pale_subtitle = "Pale marks", None
+                detail = {key: key[2] for key in pale_parts}
+            entries = [
+                (
+                    f"{key[1]}: {detail[key]}" if detail[key] and not pale_subtitle else key[1],
+                    swatch,
                 )
-        if fades:
-            blocks.append(hl.swatch_block("Bars", list(fades.items()), band))
-        shown_fades: set[str] = set()  # one pale entry for each rule of the colour rows
+                for key, swatch in pale_parts.items()
+            ]
+            blocks.append(hl.swatch_block(pale_title, entries, band, subtitle=pale_subtitle))
         for index, (low, high, row_cmap) in row_scales.items():
             color_rows = cast(ColorRows, tracks[index])
-            fade = color_rows.fade_label if faded[index].any() else None
-            if fade in shown_fades:
-                fade = None
-            shown_fades.add(fade or "")
+            heading, unit = row_heads[index]
+            shared = any(row_heads.get(i, ("",))[0] == heading for i in (index - 1, index + 1))
+            listed = track_rows[index] if shared and color_rows.list_rows else []
+            # The unit and the rows of the track; a row name never breaks.
+            subparts = [f"{unit}:" if listed else unit] if unit else []
+            subparts += [f"{row}," for row in listed[:-1]] + listed[-1:]
             shown = track_values[index]
             finite = shown[np.isfinite(shown)]
-            aligned = color_rows.align is not None and color_rows.label == "Value"
             blocks.append(
                 hl.colorbar_block(
-                    "Aligned value" if aligned else color_rows.label,
+                    "" if shared else heading,
                     row_cmap,
                     low,
                     high,
+                    subtitle=tuple(subparts) or None,
                     no_value=bool(np.isnan(shown).any()),
-                    fade=fade,
-                    fade_white=ROW_FADE,
                     open_ends=(bool((finite < low).any()), bool((finite > high).any())),
                     group="rows",
+                    share=heading if shared else None,
                 )
             )
         if corr_panel is not None and panel_values is not None:
@@ -1156,12 +1239,16 @@ def plot_clustered_heatmap(
                 ).any()
             )
             aligned = corr_panel.align is not None and corr_panel.label == "Correlation"
+            heading, subheading = hl.split_title(
+                "Aligned correlation" if aligned else corr_panel.label, corr_panel.subtitle
+            )
             blocks.append(
                 hl.colorbar_block(
-                    "Aligned correlation" if aligned else corr_panel.label,
+                    heading,
                     panel_cmap,
                     corr_panel.vmin,
                     corr_panel.vmax,
+                    subtitle=subheading,
                     no_value=blank,
                     anchor="panel",
                 )
@@ -1425,7 +1512,16 @@ def plot_clustered_heatmap(
 
     # 11. The legend band, with the blocks at the size that the layout chose.
     for index, block in enumerate(grid.blocks):
-        _draw_block(fig, block, boxes[f"legend{index}"], W, H, cmap_obj, grid.heads[index])
+        box, title_x = boxes[f"legend{index}"], None
+        if block.shared > 1:  # one title centred over the bars of its run in this row
+            run = [
+                j for j in range(index, index + block.shared) if boxes[f"legend{j}"][1] == box[1]
+            ]
+            last = grid.blocks[run[-1]]
+            right = boxes[f"legend{run[-1]}"][0] + last.bar_x + last.length
+            title_x = (box[0] + block.bar_x + right) / 2
+        head, sub = grid.heads[index]
+        _draw_block(fig, block, box, W, H, cmap_obj, head, sub, title_x)
 
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
@@ -1433,6 +1529,29 @@ def plot_clustered_heatmap(
 
 _UPPER = "__upper__"  # the swatch of the part above the diagonal
 _LOWER = "__lower__"
+
+
+def _colorbar_heading(cbar: Any, title: str, subtitles: Sequence[str], fontsize: float) -> None:
+    """Label a colour bar along its long side: a bold title, then subtitles in normal weight.
+
+    The rule of every legend title of the package: the title says what the colour
+    shows, the subtitle the unit, the time point or a rule of the figure.
+    """
+    cbar.set_label(title, fontsize=fontsize, fontweight="bold")
+    if not subtitles:
+        return
+    vertical = cbar.orientation == "vertical"
+    cbar.ax.annotate(
+        "\n".join(subtitles),
+        xy=(1.0, 0.5) if vertical else (0.5, 0.0),
+        xycoords=cbar.ax.yaxis.label if vertical else cbar.ax.xaxis.label,
+        xytext=(1.0, 0.0) if vertical else (0.0, -1.0),
+        textcoords="offset points",
+        rotation=90 if vertical else 0,
+        ha="left" if vertical else "center",
+        va="center" if vertical else "top",
+        fontsize=fontsize,
+    )
 
 
 def _draw_block(
@@ -1443,30 +1562,37 @@ def _draw_block(
     H: float,
     heat_cmap: Colormap,
     head: int = 1,
+    sub: int = 0,
+    title_x: float | None = None,
 ) -> None:
-    """Draw one legend block: a bold title, then a colour bar or swatches.
+    """Draw one legend block: a bold title, a subtitle, then a colour bar or swatches.
 
     The titles of one legend row end on one line, *head* lines under the top of
-    the row, so that the bars and the swatches of the row start at one height.
+    the row; the subtitles stand on the *sub* lines under it, so that the bars
+    and the swatches of the row start at one height. *title_x* places a title
+    shared by a run of colour bars.
     """
     from matplotlib.patches import Polygon, Rectangle
 
     x, y, _, _ = box
-    lines = block.lines or [block.title]
-    head = max(head, len(lines))
-    centred = block.kind == "colorbar"  # a colour bar title stands centred over its bar
-    for k, line in enumerate(lines):  # each line on the grid of the row: one baseline
-        baseline = y + (head - len(lines) + k) * hl.line_height() + hl.ascent(bold=True)
+    step = hl.line_height()
+    head, sub = max(head, block.title_lines), max(sub, block.subtitle_lines)
+    centred = block.kind == "colorbar"  # the headings of a colour bar stand over its bar
+    centre = x + block.bar_x + block.length / 2 if centred else x
+    headings = [(line, head - block.title_lines + k, "bold") for k, line in enumerate(block.lines)]
+    headings += [(line, head + k, "normal") for k, line in enumerate(block.sublines)]
+    for line, slot, weight in headings:  # each line on the grid of the row: one baseline
+        text_x = title_x if title_x is not None and weight == "bold" else centre
         fig.text(
-            (x + block.bar_x + block.length / 2 if centred else x) / W,
-            1 - baseline / H,
+            text_x / W,
+            1 - (y + slot * step + hl.ascent(bold=True)) / H,
             line,
             ha="center" if centred else "left",
             va="baseline",
             fontsize=hl.FONT,
-            weight="bold",
+            weight=weight,
         )
-    body = y + head * hl.line_height() + 0.6
+    body = y + (head + sub) * step + 0.6
     q = hl.SWATCH
 
     def square(sx: float, sy: float, color: Any) -> None:
@@ -1511,18 +1637,6 @@ def _draw_block(
         for spine in cax.spines.values():
             spine.set_linewidth(0.4)
         sx, sy = bar_x, body + hl.CBAR_THICKNESS + 0.6 + hl.line_height() + 0.4
-        if block.fade:  # a swatch of the pale scale
-            sax = fig.add_axes((sx / W, 1 - (sy + q) / H, q / W, q / H))
-            scale = pale(block.cmap(np.linspace(0.0, 1.0, 64))[None, :, :], block.fade_white)
-            sax.imshow(scale, aspect="auto", interpolation="nearest")
-            sax.set_xticks([])
-            sax.set_yticks([])
-            sax.grid(False)
-            for spine in sax.spines.values():
-                spine.set_linewidth(0.3)
-                spine.set_edgecolor("0.3")
-            label(sx + q + 1.0, sy + q / 2, block.fade)
-            sy += hl.ROW_PITCH
         if block.no_value:
             square(sx, sy, NO_VALUE_COLOR)
             label(sx + q + 1.0, sy + q / 2, "No value")
@@ -1546,6 +1660,32 @@ def _draw_block(
                 )
             )
             square(sx, sy, "none")
+            label(sx + q + 1.0, sy + q / 2, name)
+        elif isinstance(color, hl.PaleBars):  # a full bar and a pale bar of one colour
+            full = to_rgba(color.color)
+            for dx, height, face in ((0.0, 1.0, full), (0.55, 0.65, pale(full, color.white))):
+                fig.patches.append(
+                    Rectangle(
+                        ((sx + dx * q) / W, 1 - (sy + q) / H),
+                        0.45 * q / W,
+                        height * q / H,
+                        transform=fig.transFigure,
+                        facecolor=face,
+                        edgecolor="0.3",
+                        linewidth=0.3,
+                    )
+                )
+            label(sx + q + 1.0, sy + q / 2, name)
+        elif isinstance(color, hl.PaleCells):  # the pale scale of a track of colour rows
+            sax = fig.add_axes((sx / W, 1 - (sy + q) / H, q / W, q / H))
+            scale = pale(color.cmap(np.linspace(0.0, 1.0, 64))[None, :, :], color.white)
+            sax.imshow(scale, aspect="auto", interpolation="nearest")
+            sax.set_xticks([])
+            sax.set_yticks([])
+            sax.grid(False)
+            for spine in sax.spines.values():
+                spine.set_linewidth(0.3)
+                spine.set_edgecolor("0.3")
             label(sx + q + 1.0, sy + q / 2, name)
         elif color is not None:
             square(sx, sy, color)
@@ -1786,6 +1926,7 @@ def plot_module_trait_heatmap(
     module_colors: Mapping[Any, Any] | str | None = None,
     unassigned_label: Any = "grey",
     colorbar_label: str = "Correlation",
+    colorbar_subtitle: str | None = None,
     title: str | None = None,
     ax: Axes | None = None,
     figsize: tuple[float, float] | None = None,
@@ -1832,8 +1973,11 @@ def plot_module_trait_heatmap(
         and the mapping can also use the module names; a row name wins.
     unassigned_label : default="grey"
         The module of the features in no module: a light grey swatch.
-    colorbar_label : str, default="Correlation"
-        The label of the colourbar; the FDR threshold is added to it.
+    colorbar_label, colorbar_subtitle : str
+        The bold title of the colour bar (default "Correlation") and an optional
+        subtitle in normal weight; the box rule ("box: FDR < alpha") follows as
+        a further subtitle line. A label "Title (unit)" without a subtitle
+        splits into the title and "unit".
     title : str, optional
         Axes title.
     ax : matplotlib.axes.Axes, optional
@@ -1969,10 +2113,14 @@ def plot_module_trait_heatmap(
 
     def colour_bar(rect: tuple[float, float, float, float]) -> Any:
         bar = fig.colorbar(image, cax=fig.add_axes(rect))
-        bar.set_label(f"{colorbar_label}\n(box: FDR < {alpha:g})", fontsize=7)
+        heading, subtitle = hl.split_title(colorbar_label, colorbar_subtitle)
+        rules = [*([subtitle] if subtitle else []), f"box: FDR < {alpha:g}"]
+        _colorbar_heading(bar, heading, rules, 7)
         bar.ax.tick_params(labelsize=7)
         return bar
 
+    if own_figure and figsize is None and hl.split_title(colorbar_label, colorbar_subtitle)[1]:
+        fig.set_figwidth(fig.get_figwidth() + 1.2 * 7 / 72)  # a subtitle: one line more by the bar
     if own_figure:  # room at the right for the colour bar, its ticks and its label
         trial = colour_bar((0.4, 0.4, bar_w / fig.get_figwidth(), 0.2))
         fig.canvas.draw()

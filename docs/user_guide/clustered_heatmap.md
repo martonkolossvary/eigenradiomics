@@ -169,8 +169,10 @@ line, and the reference line on both sides.
 
 `Bar(..., significant=...)` (True or False for each feature) makes a bar pale
 where it is False: its own colour mixed with 72% white, also the grey bar of a
-feature in no module. `result.bar(..., fade=True)` fills it with FDR < `alpha`,
-and the legend band then gets one "Bars" entry, "FDR ≥ 0.05".
+feature in no module. `result.bar(..., fade=True)` fills it with FDR < `alpha`.
+The legend band then gets one block of the pale marks: its title says what pale
+means, "Not significant" over "FDR ≥ 0.05" (from `fade_label`, split as
+"Title (detail)"), with a line for each faded track and a full and a pale bar.
 
 ## Colour rows
 
@@ -205,12 +207,16 @@ fig = plot_clustered_heatmap(
 - A pale cell is its colour mixed with 80% white. It keeps a fifth of its
   colour, so it is never white: on the black middle of the scale it is light
   grey. White is a missing value ("No value").
-- The rows get their own colour bar in the legend band, with the pale scale and
-  "No value" when the rows have them. The scale is symmetric about zero; `cap`
+- The rows get their own colour bar in the legend band, with "No value" when
+  the rows have a missing value. The scale is symmetric about zero; `cap`
   ends it, so that a larger value gets the end colour and the end tick reads
   "≥10". `vmin` and `vmax` set the limits yourself. The scales of all colour
-  rows stand side by side, in the order of the tracks, and the pale entry shows
-  once for each rule.
+  rows stand side by side, in the order of the tracks. Their pale cells get a
+  line with the pale scale in the block of the pale marks.
+- `label` is the title of the colour bar, and `subtitle` its second heading,
+  for example the unit. Consecutive tracks with one title share it over their
+  colour bars, and the subtitle of each scale gives its unit and its rows
+  (`list_rows=False` leaves the rows out).
 - `align` turns each cell to its module's direction, as `Bar` does. A row name
   follows the rules of a track title.
 - Consecutive tracks of colour rows join into one block: no gap, one frame, one
@@ -289,7 +295,7 @@ text stays editable. 180 mm fits the full width of most journals (Nature 183 mm,
 
 All legends sit in one band at the bottom, from the left edge of the tree (or of
 the row titles, when they reach further) to the right edge of the plots: the
-heatmap scale, the heatmap halves, the modules, each top strip, the pale bars,
+heatmap scale, the heatmap halves, the modules, each top strip, the pale marks,
 the scale of each set of colour rows and the panel scale. The band takes one
 row: when the blocks do not fit, the colour bars get shorter (from 32 mm down to
 18 mm, with fewer ticks on a short bar), and then the swatch blocks take fewer
@@ -297,10 +303,15 @@ columns. Only when one row cannot hold them at the smallest size, a second row
 follows, and a warning says so. The blocks share the free room of the row
 evenly; the scales of the colour rows stay together, 4 mm apart.
 
-Each colour bar title stands centred over its bar. A title wider than its bar
-takes two lines: a unit in brackets takes the second line, and a term between
-bars, such as `|Spearman r|`, stays whole. All the titles of a row end on one
-line, so that the bars and the swatches start at one height. The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
+Every block has a bold title and an optional subtitle in normal weight:
+`colorbar_label` and `colorbar_subtitle` for the heatmap scale, `module_label`
+and `module_subtitle` for the modules, and `title`, `label` and `subtitle` on
+`Strip`, `ColorRows` and `CorrPanel`. A title "Title (unit)" without a subtitle
+splits into the title and the unit; a subtitle you give wins. In one row of the
+band, all the titles end on one baseline and the subtitles start on the next
+line, so that the bars and the swatches start at one height. A long title or
+subtitle wraps, and a term between bars, such as `|Spearman r|`, stays whole. A
+colour bar heading stands centred over its bar. The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
 in R order) with the unassigned label last, and more than 12 entries end with
 "+ k more".
 
@@ -366,6 +377,7 @@ on the module strip, when the name fits there.
 | `top`, `bottom`, `right` | categorical strips, numeric tracks (bars or colour rows), correlation panel |
 | `lower`, `upper_label`, `lower_label` | a second matrix below the diagonal, and the names of the halves |
 | `cmap`, `vmin`, `vmax`, `below_cutoff_color` | the heatmap scale (by default from the sign of the matrix) |
+| `colorbar_label`, `colorbar_subtitle`, `module_label`, `module_subtitle` | the titles and subtitles of the heatmap scale and the Module block |
 | `page` | the page size (default `"full"`, 180 mm wide) |
 | `show_dendrogram`, `show_cluster_strip`, `show_legend` | draw the tree, the module strip and the legend band |
 | `show_module_edges`, `show_module_names` | module edge lines (`True` or `"parts"`, or `"through"`) and names on the strip |

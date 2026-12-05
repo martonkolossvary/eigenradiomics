@@ -143,7 +143,13 @@ def _figure(
     p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
     effect = pd.Series(rng.normal(0, 0.2, n), index=names)
     tracks: list[Bar | ColorRows] = [
-        Bar(p, title="−log10 p", reference=1.3, significant=p > 1.3, fade_label="FDR ≥ 0.05"),
+        Bar(
+            p,
+            title="−log10 p",
+            reference=1.3,
+            significant=p > 1.3,
+            fade_label="Not significant (FDR ≥ 0.05)",
+        ),
         Bar(effect, title="Aligned\neffect (SD)", symmetric=True),
     ][:n_tracks]
     if n_rows:  # colour rows of signed -log10 p: some, all or no cells significant
@@ -162,7 +168,7 @@ def _figure(
                 values,
                 significant=mask,
                 label="Signed −log10 p",
-                fade_label="FDR ≥ 0.05",
+                fade_label="Not significant (FDR ≥ 0.05)",
                 cap=10,
             )
         )
@@ -263,6 +269,23 @@ def test_every_shape_keeps_the_layout_rules(name: str) -> None:
             assert h_mm == pytest.approx(limit)
     assert _problems(fig) == []
     plt.close(fig)
+
+
+def test_a_unit_in_brackets_splits_from_the_title_unless_a_subtitle_is_given() -> None:
+    from eigenradiomics._heatmap_layout import split_title
+
+    assert split_title("Aligned effect (SD)") == ("Aligned effect", "SD")
+    assert split_title("Effect (SD per 1 unit (A))") == ("Effect", "SD per 1 unit (A)")
+    assert split_title("f(x)") == ("f(x)", None)  # no space before the brackets
+    assert split_title("Effect (a))") == ("Effect (a))", None)  # brackets that do not match
+    assert split_title("Aligned effect (SD)", "per 1 unit") == (
+        "Aligned effect (SD)",
+        "per 1 unit",
+    )
+    assert split_title("Spearman r") == ("Spearman r", None)
+    assert split_title("(SD)") == ("(SD)", None)  # nothing before the brackets
+    assert split_title("Effect ( )") == ("Effect ( )", None)  # nothing in them
+    assert split_title("Effect (SD) of A") == ("Effect (SD) of A", None)  # not at the end
 
 
 def test_group_titles_of_any_length_never_overlap() -> None:

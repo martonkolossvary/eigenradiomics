@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+from dataclasses import replace
 
 import matplotlib
 
@@ -41,7 +42,7 @@ from eigenradiomics._colors import (  # noqa: E402
     pale,
 )
 from eigenradiomics._r_colors import STANDARD_COLORS  # noqa: E402
-from eigenradiomics.plotting import _module_color_map, _module_keys  # noqa: E402
+from eigenradiomics.plotting import _PALE_NEUTRAL, _module_color_map, _module_keys  # noqa: E402
 
 
 def _values(n: int) -> np.ndarray:
@@ -1129,7 +1130,7 @@ def test_invalid_bottom_type_raises():
         plot_clustered_heatmap(df, bottom=[ColorRows(pd.DataFrame(index=df.index))])
 
 
-def test_pale_bars_fade_their_own_colour_with_one_legend_entry():
+def test_pale_bars_fade_their_own_colour_with_one_pale_block():
     df, z, lab = _blocks()
     lab = lab.replace({"block2": "grey"})
     names = list(df.index)
@@ -1144,23 +1145,32 @@ def test_pale_bars_fade_their_own_colour_with_one_legend_entry():
         return fig, colours
 
     plain, full = faces()
-    assert "Bars" not in _legend_titles(plain)
-    fig, shown = faces(significant=significant, fade_label="FDR ≥ 0.05")
+    assert not {"Not significant", "Pale marks"} & set(_legend_titles(plain))
+    fig, shown = faces(significant=significant, fade_label="Not significant (FDR ≥ 0.05)")
     off = ~significant.reindex(order).to_numpy()
     np.testing.assert_allclose(shown[off], pale(full[off], BAR_FADE))
     np.testing.assert_allclose(shown[~off], full[~off])
     assert (off & (lab.reindex(order) == "grey").to_numpy()).any()  # grey bars fade too
-    assert _legend_entries(fig, "Bars") == ["FDR ≥ 0.05"]
+    assert _legend_entries(fig, "Not significant") == ["FDR ≥ 0.05", "p"]  # subtitle, line
+    neutral = to_rgba(_PALE_NEUTRAL)  # a track coloured by module: a grey full bar
+    assert any(np.allclose(p.get_facecolor(), neutral) for p in fig.patches)
     for other in (plain, fig):
         plt.close(other)
-    fig, _ = faces(significant=pd.Series(True, index=names))  # no pale bar: no entry
-    assert "Bars" not in _legend_titles(fig)
+    fig, _ = faces(significant=pd.Series(True, index=names))  # no pale bar: no block
+    assert "Not significant" not in _legend_titles(fig)
     plt.close(fig)
     rule = Bar(values, title="q", color="#336699", significant=significant, fade_label="q ≥ 0.1")
     fig = plot_clustered_heatmap(df, bottom=[Bar(values, significant=significant), rule])
-    assert _legend_entries(fig, "Bars") == ["Not significant", "q ≥ 0.1"]
+    assert _legend_entries(fig, "Pale marks") == ["bar 1: Not significant", "q: q ≥ 0.1"]
     swatch = to_hex(pale(to_rgba("#336699"), BAR_FADE))
     assert swatch in {to_hex(p.get_facecolor()) for p in fig.patches}
+    plt.close(fig)
+    one = Bar(
+        values, title="p", significant=significant, fade_label="Not significant (FDR ≥ 0.05)"
+    )
+    two = Bar(values, title="q", significant=significant, fade_label="Not significant (FDR ≥ 0.1)")
+    fig = plot_clustered_heatmap(df, bottom=[one, replace(two, fade_name="Short")])
+    assert _legend_entries(fig, "Not significant") == ["p: FDR ≥ 0.05", "Short: FDR ≥ 0.1"]
     plt.close(fig)
 
 
@@ -1174,7 +1184,7 @@ def test_color_rows_draw_one_thin_row_per_column():
     )
     data.iloc[0, 2] = np.nan
     significant = data.abs() > 2
-    rows = ColorRows(data, significant=significant, label="Score", fade_label="FDR ≥ 0.05", cap=10)
+    rows = ColorRows(data, significant=significant, label="Score", fade_label="q ≥ 0.05", cap=10)
     fig = plot_clustered_heatmap(df, linkage=z, cluster_labels=lab, bottom=[rows])
     ax = _image_axes(fig, (3, 30))[0]
     values = data.reindex(order).to_numpy().T
@@ -1189,7 +1199,10 @@ def test_color_rows_draw_one_thin_row_per_column():
     assert len([line for line in ax.get_lines() if line.get_color() == "white"]) == 2
     assert {"First", "Second", "Third"} <= {t.get_text() for t in fig.texts}
     assert len(ax.get_xticklabels()) == 30  # the feature names under the last track
-    assert _legend_entries(fig, "Score") == ["FDR ≥ 0.05", "No value"]
+    assert _legend_entries(fig, "Score") == ["No value"]
+    assert _legend_entries(fig, "q ≥ 0.05") == ["Score"]  # the pale cells: a line of their own
+    pale_scale = _image_axes(fig, (1, 64))[0].images[0].get_array()
+    np.testing.assert_allclose(pale_scale[0, [0, -1]], pale(ROWS_CMAP([0.0, 1.0]), ROW_FADE))
     ticks = {t.get_text() for a in fig.axes for t in a.get_xticklabels()}
     assert {"≤−10", "≥10"} <= ticks  # values past the cap get the end colours
     plt.close(fig)

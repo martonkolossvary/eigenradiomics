@@ -216,6 +216,8 @@ def plot_score_correlations(
     order: str = "given",
     score_block: str = "halves",
     score_title: str = "Scores",
+    colorbar_label: str | None = None,
+    colorbar_subtitle: str | None = None,
     fontsize: float = 8,
     page: Any = "full",
     figsize: tuple[float, float] | None = None,
@@ -271,6 +273,11 @@ def plot_score_correlations(
         baseline or of the score changes. The variable blocks stay the same.
     score_title : str, default="Scores"
         The title of the score block, for example "Module scores".
+    colorbar_label, colorbar_subtitle : str, optional
+        The bold title of the colour bar (default: the method, for example
+        "Spearman r") and an optional subtitle in normal weight under it, for
+        example "at baseline". A label "Title (unit)" without a subtitle splits
+        into the title and "unit".
     fontsize : float, default=8
         The base font size in points.
     page : str, float or (float, float), default="full"
@@ -368,7 +375,9 @@ def plot_score_correlations(
         )
     colors = module_color_map(names) if colors is None else colors
     method = table.attrs.get("method")
-    bar_label = f"{str(method).capitalize()} r" if method else "r"
+    bar_label, bar_subtitle = hl.split_title(
+        colorbar_label or (f"{str(method).capitalize()} r" if method else "r"), colorbar_subtitle
+    )
 
     # The layout, in millimetres. The style comes first: it sets the font of each measure.
     apply_science_style(base_size=fontsize)
@@ -407,7 +416,21 @@ def plot_score_correlations(
         fig.colorbar(
             ScalarMappable(norm=norm, cmap=DIVERGING_CMAP), cax=bar, orientation="horizontal"
         )
-        bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="center", pad=2)
+        if bar_subtitle:  # the subtitle over the bar, the bold title over the subtitle
+            bar.set_title(bar_subtitle, fontsize=fontsize, loc="center", pad=2)
+            bar.annotate(
+                bar_label,
+                xy=(0.5, 1.0),
+                xycoords=bar.title,
+                xytext=(0.0, 1.0),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=fontsize,
+                fontweight="bold",
+            )
+        else:
+            bar.set_title(bar_label, fontsize=fontsize, fontweight="bold", loc="center", pad=2)
         bar.tick_params(labelsize=small, length=2)
         return bar
 

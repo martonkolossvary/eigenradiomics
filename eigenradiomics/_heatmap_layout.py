@@ -18,9 +18,15 @@ Rules:
   ticks) and the swatch blocks take fewer columns until the row fits. Only
   then a second row follows, with a warning. The blocks share the free room
   of the row evenly; the scales of the colour rows stay together, 4 mm apart.
-- A colour bar title stands centred over its bar. A title wider than the bar
-  takes two lines (a unit in brackets on the second); a longer line widens
-  its block.
+- Every legend block has a bold title and an optional subtitle in normal
+  weight. A title "Title (unit)" without a subtitle splits into the two. In a
+  row of the band, the titles end on one baseline and the subtitles start on
+  the next line, so the bars and the swatches start at one height. A long
+  title or subtitle wraps. A colour bar heading stands centred over its bar;
+  a line longer than the bar widens its block.
+- Consecutive scales of colour rows with one title share it, centred over
+  their bars. One block shows the pale marks: one line for each faded track,
+  with a full and a pale bar, or with the pale scale of the rows.
 - Two gaps: 0.8 mm between the heatmap and the parts that annotate its rows or
   columns (tree, module strip, top strips), and 2 mm between two plots (the
   panel, the bottom tracks) and under the title.
@@ -35,7 +41,7 @@ import math
 import re
 import warnings
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from typing import Any
 
@@ -140,11 +146,16 @@ def _line_width(line: str, points: float, bold: bool, font: tuple[Any, ...]) -> 
     return float(width) * MM_PER_PT
 
 
-def balanced_wrap(text: str, room: float, points: float = FONT, bold: bool = False) -> list[str]:
-    """Wrap *text* into lines of at most *room* mm and of about equal length."""
+def balanced_wrap(
+    text: str | Sequence[str], room: float, points: float = FONT, bold: bool = False
+) -> list[str]:
+    """Wrap *text* into lines of at most *room* mm and of about equal length.
+
+    A sequence of parts wraps only between the parts, so each part stays whole.
+    """
     lines = wrap(text, room, points, bold)
     if len(lines) > 1:  # the narrowest width with the same number of lines
-        low = text_width(_words(str(text)), points, bold)
+        low = text_width(_words(text) if isinstance(text, str) else list(text), points, bold)
         for _ in range(12):
             middle = (low + room) / 2
             fits = len(wrap(text, middle, points, bold)) <= len(lines)
@@ -158,12 +169,17 @@ def _words(text: str) -> list[str]:
     return re.findall(r"\|[^|\n]*\||\S+", text)
 
 
-def wrap(text: str, width: float, points: float = FONT, bold: bool = False) -> list[str]:
-    """Wrap *text* at spaces into lines of at most *width* mm (a long word keeps its line)."""
+def wrap(
+    text: str | Sequence[str], width: float, points: float = FONT, bold: bool = False
+) -> list[str]:
+    """Wrap *text* at spaces into lines of at most *width* mm (a long word keeps its line).
+
+    A sequence of parts wraps only between the parts.
+    """
     lines: list[str] = []
-    for part in str(text).split("\n"):
+    for part in str(text).split("\n") if isinstance(text, str) else [None]:
         current = ""
-        for word in _words(part):
+        for word in _words(part) if part is not None else list(text):
             trial = f"{current} {word}".strip()
             if current and text_width([trial], points, bold) > width:
                 lines.append(current)
@@ -215,22 +231,61 @@ def track_scale(
 
 
 @dataclass
+class PaleBars:
+    """The swatch of pale bars: a full bar and a pale bar of one colour, side by side."""
+
+    color: Any
+    white: float  # the share of white in the pale bar
+
+
+@dataclass
+class PaleCells:
+    """The swatch of pale cells: the scale of a track of colour rows, mixed with white."""
+
+    cmap: Any
+    white: float
+
+
+def split_title(label: Any, subtitle: str | None = None) -> tuple[str, str | None]:
+    """Return the title and the subtitle of a legend block.
+
+    A label "Title (unit)" without a subtitle splits into the title and the
+    subtitle "unit" (the brackets that close the label, which may hold more
+    brackets); a given subtitle wins.
+    """
+    text = str(label)
+    if subtitle is None and text.endswith(")"):
+        depth = 0
+        for start in range(len(text) - 1, -1, -1):  # the bracket that opens the last one
+            depth += (text[start] == ")") - (text[start] == "(")
+            if depth == 0:
+                break
+        head, unit = text[:start], text[start + 1 : -1]
+        if depth == 0 and head.endswith(" ") and head.strip() and unit.strip():
+            return head.rstrip(), unit
+    return text, subtitle
+
+
+@dataclass
 class Block:
-    """One legend block: a colour bar or a list of swatches."""
+    """One legend block: a bold title, a subtitle, then a colour bar or a list of swatches."""
 
     kind: str  # "colorbar" or "swatches"
     title: str
+    # The subtitle, in normal weight: a unit or the rows (a tuple: parts that stay whole).
+    subtitle: str | tuple[str, ...] | None = None
     items: list[tuple[str, Any]] = field(default_factory=list)  # swatches: (label, colour)
     cmap: Any = None
     ticks: list[float] = field(default_factory=list)
     tick_labels: list[str] = field(default_factory=list)
     vmin: float = 0.0
     vmax: float = 1.0
-    lines: list[str] = field(default_factory=list)  # a colour bar: the lines of the title
+    lines: list[str] = field(default_factory=list)  # the lines of the title
+    sublines: list[str] = field(default_factory=list)  # the lines of the subtitle
+    share: str | None = None  # consecutive blocks with one share key get one title over them
+    shared: int = 0  # the first block of a shared title: its number of blocks; -1: under one
     group: str | None = None  # the blocks of one group stay together in one row
     no_value: bool = False  # a colour bar: add a "No value" swatch
-    fade: str | None = None  # a colour bar: add a swatch of the pale scale with this label
-    fade_white: float = 0.0  # the share of white in the pale scale
     anchor: str | None = None  # "panel": a lone block in its row stands under the panel
     open_ends: tuple[bool, bool] = (False, False)
     length: float = CBAR_LENGTH  # a colour bar: the length of the bar
@@ -240,11 +295,20 @@ class Block:
     col_x: list[float] = field(default_factory=list)  # swatches: the left edge of each column
     bar_x: float = 0.0  # colour bar: the left end of the bar, from the block edge
     w: float = 0.0
-    h: float = 0.0
+    body_h: float = 0.0  # the height under the title and the subtitle
 
     @property
     def title_lines(self) -> int:
-        return len(self.lines) if self.lines else 1
+        return len(self.lines)
+
+    @property
+    def subtitle_lines(self) -> int:
+        return len(self.sublines)
+
+    @property
+    def h(self) -> float:
+        """The height of the block alone: its title, its subtitle and its body."""
+        return (self.title_lines + self.subtitle_lines) * line_height() + 0.6 + self.body_h
 
     def resized(self, length: float, per_column: int) -> Block:
         """Return this block with a colour bar of *length* mm, or *per_column* swatch rows."""
@@ -254,15 +318,17 @@ class Block:
                 self.cmap,
                 self.vmin,
                 self.vmax,
+                subtitle=self.subtitle,
                 no_value=self.no_value,
                 anchor=self.anchor,
-                fade=self.fade,
-                fade_white=self.fade_white,
                 open_ends=self.open_ends,
                 group=self.group,
+                share=self.share,
                 length=length,
             )
-        return swatch_block(self.title, self.items, self.max_width, per_column=per_column)
+        return swatch_block(
+            self.title, self.items, self.max_width, per_column=per_column, subtitle=self.subtitle
+        )
 
 
 def _bar_ticks(
@@ -295,22 +361,22 @@ def colorbar_block(
     vmin: float,
     vmax: float,
     *,
+    subtitle: str | tuple[str, ...] | None = None,
     no_value: bool = False,
     anchor: str | None = None,
-    fade: str | None = None,
-    fade_white: float = 0.0,
     open_ends: tuple[bool, bool] = (False, False),
     group: str | None = None,
+    share: str | None = None,
     length: float = CBAR_LENGTH,
 ) -> Block:
     """Return a colour bar block of *length* mm, with up to five ticks.
 
     The tick text may reach past the bar ends; a short bar gets fewer ticks, so
-    that they never touch. The title stands centred over the bar: a title wider
-    than the bar and its end ticks takes two lines (see :func:`_title_lines`),
-    and a longer line widens the block. *fade* adds a swatch of the scale mixed with a
-    share *fade_white* of white, with this label. An open end (values past it
-    get the end colour) writes "≤" or "≥" before its end tick.
+    that they never touch. The title and the subtitle stand centred over the
+    bar: a title wider than the bar and its end ticks takes two lines (see
+    :func:`_title_lines`), a subtitle wider than the block wraps, and a longer
+    line widens the block. An open end (values past it get the end colour)
+    writes "≤" or "≥" before its end tick.
     """
     ticks, labels = _bar_ticks(vmin, vmax, length, open_ends)
 
@@ -320,19 +386,22 @@ def colorbar_block(
 
     left = overhang(labels[0], ticks[0], vmin) if ticks else 0.0
     right = overhang(labels[-1], ticks[-1], vmax) if ticks else 0.0
-    lines = _title_lines(title, left + length + right)
+    room = left + length + right
+    lines = _title_lines(title, room) if title else []
     title_w = text_width(lines, bold=True)
-    centre = max(title_w / 2, left + length / 2)  # the bar centre, from the block edge
+    sublines = balanced_wrap(subtitle, max(room, title_w)) if subtitle else []
+    head_w = max(title_w, text_width(sublines))
+    centre = max(head_w / 2, left + length / 2)  # the bar centre, from the block edge
     bar_x = centre - length / 2
-    width = max(centre + title_w / 2, bar_x + length + right)
-    height = len(lines) * line_height() + 0.6 + CBAR_THICKNESS + 0.6 + line_height()
-    for entry in [fade, "No value" if no_value else None]:  # swatch rows under the bar
-        if entry:
-            width = max(width, bar_x + SWATCH + 1.0 + text_width([entry]))
-            height += ROW_PITCH
+    width = max(centre + head_w / 2, bar_x + length + right)
+    body_h = CBAR_THICKNESS + 0.6 + line_height()
+    if no_value:  # a swatch row under the bar
+        width = max(width, bar_x + SWATCH + 1.0 + text_width(["No value"]))
+        body_h += ROW_PITCH
     return Block(
         "colorbar",
         title,
+        subtitle=subtitle,
         cmap=cmap,
         ticks=ticks,
         tick_labels=labels,
@@ -340,15 +409,15 @@ def colorbar_block(
         vmax=vmax,
         no_value=no_value,
         lines=lines,
+        sublines=sublines,
+        share=share,
         group=group,
-        fade=fade,
-        fade_white=fade_white,
         anchor=anchor,
         open_ends=open_ends,
         length=length,
         bar_x=bar_x,
         w=width,
-        h=height,
+        body_h=body_h,
     )
 
 
@@ -369,18 +438,43 @@ def _title_lines(title: str, room: float) -> list[str]:
     return min(splits, key=lambda pair: text_width(pair, bold=True)) if splits else [title]
 
 
+def _share_titles(blocks: Sequence[Block]) -> list[Block]:
+    """Give each run of consecutive blocks with one share key one title over them.
+
+    The title stands centred over the run; it may take two lines, and a title
+    wider than the run widens its last block.
+    """
+    out = [replace(block) for block in blocks]
+    start = 0
+    while start < len(out):
+        key, stop = out[start].share, start + 1
+        while key is not None and stop < len(out) and out[stop].share == key:
+            stop += 1
+        if key is not None:
+            run = out[start:stop]
+            span = sum(block.w for block in run) + BLOCK_GAP * (len(run) - 1)
+            lines = _title_lines(key, span)
+            run[-1].w += max(0.0, text_width(lines, bold=True) - span)
+            run[0].lines, run[0].shared = lines, len(run)
+            for block in run[1:]:
+                block.lines, block.shared = [], -1
+        start = stop
+    return out
+
+
 def swatch_block(
     title: str,
     items: list[tuple[str, Any]],
     max_width: float,
     keep_last: bool = False,
     per_column: int = LEGEND_ROWS,
+    subtitle: str | tuple[str, ...] | None = None,
 ) -> Block:
     """Return a block of swatches in balanced columns (6 items: 2 columns of 3).
 
     A column holds up to *per_column* rows. More than ``LEGEND_ITEMS`` entries
     end with "+ k more"; with *keep_last*, the last entry (the unassigned label)
-    stays after it.
+    stays after it. A subtitle wider than the block wraps.
     """
     if len(items) > LEGEND_ITEMS:
         tail = items[-1:] if keep_last else []
@@ -400,18 +494,22 @@ def swatch_block(
             for label, color in entries
         )
         x += COLUMN_GAP
-    width = max(x - COLUMN_GAP, text_width([title], bold=True))
-    height = line_height() + 0.6 + rows * ROW_PITCH
+    lines = [title] if title else []
+    room = max(x - COLUMN_GAP, text_width(lines, bold=True))
+    sublines = balanced_wrap(subtitle, room) if subtitle else []
     return Block(
         "swatches",
         title,
+        subtitle=subtitle,
         items=items,
+        lines=lines,
+        sublines=sublines,
         rows=rows,
         col_x=col_x,
         per_column=per_column,
         max_width=max_width,
-        w=width,
-        h=height,
+        w=max(room, text_width(sublines)),
+        body_h=rows * ROW_PITCH,
     )
 
 
@@ -554,9 +652,8 @@ class Parts:
         take 5 and then 6 rows in a column (fewer columns).
         """
         lengths = np.arange(CBAR_LENGTH, CBAR_MIN - 1e-9, -CBAR_STEP)
-        levels = [[b.resized(float(n), LEGEND_ROWS) for b in self.blocks] for n in lengths]
-        levels += [[b.resized(CBAR_MIN, k) for b in self.blocks] for k in (5, 6)]
-        return levels
+        sizes = [(float(n), LEGEND_ROWS) for n in lengths] + [(CBAR_MIN, k) for k in (5, 6)]
+        return [_share_titles([b.resized(*size) for b in self.blocks]) for size in sizes]
 
     @property
     def panel_w(self) -> float:
@@ -586,7 +683,7 @@ class Layout:
     content_right: float
     blocks: list[Block] = field(default_factory=list)  # the legend blocks at their size
     legend_rows: int = 0
-    heads: dict[int, int] = field(default_factory=dict)  # the title lines of each block's row
+    heads: dict[int, tuple[int, int]] = field(default_factory=dict)  # title, subtitle lines
 
 
 def compute_layout(
@@ -698,7 +795,9 @@ def compute_layout(
     def unit_width(unit: list[int]) -> float:
         return sum(blocks[i].w for i in unit) + BLOCK_GAP * (len(unit) - 1)
 
-    heads: dict[int, int] = {}  # the title lines of each legend row: all titles end on one line
+    # All titles of a legend row end on one line, and all subtitles stand on the
+    # lines under it, so that every bar and swatch of the row starts at one height.
+    heads: dict[int, tuple[int, int]] = {}
     for row in rows:
         spread = (x_max - x0 - sum(map(unit_width, row))) / (len(row) - 1) if len(row) > 1 else 0.0
         x = x0
@@ -706,12 +805,13 @@ def compute_layout(
             x = max(x0, x_max - blocks[row[0][0]].w)  # a lone panel scale under the panel
         members = [i for unit in row for i in unit]
         head = max(blocks[i].title_lines for i in members)
+        sub = max(blocks[i].subtitle_lines for i in members)
         row_h = 0.0
         for unit in row:
             for i in unit:
-                h = blocks[i].h + (head - blocks[i].title_lines) * line
+                h = (head + sub) * line + 0.6 + blocks[i].body_h
                 boxes[f"legend{i}"] = (x, y, blocks[i].w, h)
-                heads[i] = head
+                heads[i] = (head, sub)
                 x += blocks[i].w + BLOCK_GAP
                 row_h = max(row_h, h)
             x += max(BLOCK_GAP, spread) - BLOCK_GAP

@@ -189,7 +189,8 @@ class FeatureAssociationResult:
         membership gives the aligned effect, which shows the direction, so the
         unsigned ``-log10 p`` track next to it does not need a sign.
         ``fade=True`` makes the bars with an FDR of *alpha* or more pale, and the
-        legend band says "FDR ≥ alpha" (see :class:`~eigenradiomics.Bar`).
+        block of the pale marks in the legend band reads "Not significant" over
+        "FDR ≥ alpha" (see :class:`~eigenradiomics.Bar`).
         A row whose status is not ``"ok"`` (e.g. ``"not_converged"``) gives NaN.
         ``"log2_effect"`` is log2 of the odds or hazard ratio; it is NaN for a
         linear (continuous-outcome) beta. A p-value of 0 is clipped to the smallest
@@ -221,7 +222,7 @@ class FeatureAssociationResult:
             symmetric=symmetric,
             align=align,
             significant=self._tier_significant(tier, alpha) if fade else None,
-            fade_label=f"FDR ≥ {alpha:g}",
+            fade_label=f"Not significant (FDR ≥ {alpha:g})",
         )
 
     def matrix(self, *, value: str = "coef", tiers: Sequence[str] | None = None) -> pd.DataFrame:
@@ -1454,6 +1455,7 @@ def association_rows(
     alpha: float = 0.05,
     cap: float | None = None,
     label: str | None = None,
+    subtitle: str | None = None,
     align: pd.DataFrame | pd.Series | None = None,
 ) -> ColorRows:
     """Return heatmap :class:`~eigenradiomics.ColorRows` of several results, one row each.
@@ -1481,6 +1483,9 @@ def association_rows(
     label : str, optional
         The title of the colour bar (default: "Signed −log10 p", or "Aligned
         signed −log10 p" with *align*; the value name for another value).
+    subtitle : str, optional
+        The second heading of the colour bar, in normal weight (see
+        :class:`~eigenradiomics.ColorRows`).
     align : DataFrame or Series, optional
         The module membership (or the own kME) of the features: each cell turns
         to its module's direction, as with :class:`~eigenradiomics.Bar`.
@@ -1500,7 +1505,8 @@ def association_rows(
         data,
         significant=significant,
         label=label,
-        fade_label=f"FDR ≥ {alpha:g}",
+        subtitle=subtitle,
+        fade_label=f"Not significant (FDR ≥ {alpha:g})",
         cap=cap,
         align=align,
     )
@@ -3208,12 +3214,12 @@ def plot_rwas_manhattan(
         cbar_row = len(height_ratios) - 1
         corr_cbar_host = grid[cbar_row, 0].subgridspec(1, 3, width_ratios=[0.4, 0.2, 0.4])
         ax_corr_cbar = fig.add_subplot(corr_cbar_host[0, 1])
-        fig.colorbar(
-            corr_image,
-            cax=ax_corr_cbar,
-            orientation="horizontal",
-            label=corr_panel.label,
-        )
+        from eigenradiomics import _heatmap_layout as hl
+        from eigenradiomics.plotting import _colorbar_heading
+
+        corr_bar = fig.colorbar(corr_image, cax=ax_corr_cbar, orientation="horizontal")
+        heading, subtitle = hl.split_title(corr_panel.label, corr_panel.subtitle)
+        _colorbar_heading(corr_bar, heading, [subtitle] if subtitle else [], 7)
 
     # 5. Right-side stacked legend column
     if has_legend:

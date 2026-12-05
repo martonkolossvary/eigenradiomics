@@ -84,6 +84,10 @@ from eigenradiomics import plot_module_trait_heatmap
 fig = plot_module_trait_heatmap(mtr, alpha=0.05, title="Module-trait relationships")
 ```
 
+`colorbar_label` is the bold title of the colour bar ("Correlation") and
+`colorbar_subtitle` a second heading in normal weight, for example
+"at baseline"; the box rule follows it.
+
 `compute_score_correlations` and `plot_score_correlations` put the scores of
 any reducer (module eigenfeatures, PCA components, factor scores) into one
 table and one figure: the correlations of the scores with each other (the
@@ -116,7 +120,10 @@ does. `order="cluster"` orders the scores by the tree of their correlations.
 `score_block="baseline"` or `"change"` fills the score block with one full
 symmetric matrix, of the scores at baseline or of their changes, instead of the
 two halves; a dense block reads better this way. The note under the figure
-names the matrix, and the variable blocks stay the same.
+names the matrix, and the variable blocks stay the same. `colorbar_label` and
+`colorbar_subtitle` give the heading of the colour bar: a bold title and a
+subtitle in normal weight. A label "Title (unit)" without a subtitle splits into
+the two, as in the legend band of the clustered heatmap.
 
 ---
 

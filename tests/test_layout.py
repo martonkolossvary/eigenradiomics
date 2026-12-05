@@ -39,7 +39,7 @@ from tests.layout_checks import measure
 from tests.test_feature_models import _volcano_result
 from tests.test_mediation_figures import _modules, _trial
 from tests.test_module_hubs import _case
-from tests.test_plotting import _blocks, _legend_titles
+from tests.test_plotting import _blocks, _legend_entries, _legend_titles
 
 GAP = 0.12 * 25.4  # the gap of every legend to its content, in mm
 
@@ -298,9 +298,9 @@ def test_clustered_heatmap_with_colour_rows_keeps_the_gap_and_the_page(
     _clean(fig, (width, limit))
     assert _heatmap_gap(fig) == pytest.approx(GAP, abs=0.12)
     titles = " ".join(_legend_titles(fig))  # a title may wrap into lines
-    assert "Bars" in titles and "Signed" in titles and "log10 p" in titles
-    rules = [t.get_text() for t in fig.texts].count("FDR ≥ 0.05")
-    assert rules == (1 if significant == "all" else 2)  # the bars, and the cells when pale
+    assert "Signed" in titles and "log10 p" in titles
+    lines = ["−log10 p"] + ([] if significant == "all" else ["Signed −log10 p"])
+    assert _legend_entries(fig, "Not significant") == ["FDR ≥ 0.05", *lines]  # one pale block
     plt.close(fig)
 
 
@@ -366,11 +366,11 @@ def test_every_colour_bar_title_is_centred_on_its_bar() -> None:
         plt.close(fig)
 
 
-def test_two_row_tracks_keep_their_scales_together_with_one_pale_entry() -> None:
+def test_two_row_tracks_keep_their_scales_together_with_one_pale_block() -> None:
     from tests.test_heatmap_layout import _network
 
     rng = np.random.default_rng(11)
-    n, rule = 540, "FDR ≥ 0.05"
+    n, rule = 540, "Not significant (FDR ≥ 0.05)"
     sim, z, labels = _network(rng, n, 6, 0.1, False)
     names = list(sim.index)
     p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
@@ -408,8 +408,112 @@ def test_two_row_tracks_keep_their_scales_together_with_one_pale_entry() -> None
     assert first.y0 == pytest.approx(second.y0)  # the scales of the rows: one band row
     assert _mm(fig, second.x0 - first.x1) <= 12  # side by side, no block between them
     assert panel.y1 < second.y0 or panel.x0 > second.x1  # the panel scale after them
-    assert [t.get_text() for t in fig.texts].count(rule) == 2  # one for bars, one for cells
+    assert _legend_entries(fig, "Not significant") == ["FDR ≥ 0.05", "−log10 p", "Aligned effect"]
+    assert _legend_titles(fig).count("Aligned effect") == 1  # one title over both scales
     plt.close(fig)
+
+
+def test_legend_titles_end_on_one_baseline_and_the_subtitles_follow() -> None:
+    from matplotlib.patches import Rectangle
+
+    from eigenradiomics._heatmap_layout import line_height
+    from tests.test_heatmap_layout import _network
+
+    rng = np.random.default_rng(5)
+    n = 200
+    sim, z, labels = _network(rng, n, 5, 0.1, False)
+    names = list(sim.index)
+    p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
+    two = pd.DataFrame(rng.normal(0, 0.3, (n, 2)), index=names, columns=["Row 1", "Row 2"])
+    one = pd.DataFrame(rng.normal(0, 0.2, (n, 1)), index=names, columns=["Row 3"])
+    corr = pd.DataFrame(rng.uniform(-0.6, 0.6, (n, 4)), index=names, columns=list("ABCD"))
+    rule = "Not significant (FDR ≥ 0.05)"
+    long_title = "A long title of the scale of the panel"
+    long_subtitle = "a long subtitle that has to wrap into lines of about equal length"
+    fig = _quiet(
+        lambda: plot_clustered_heatmap(
+            sim.abs(),
+            linkage=z,
+            cluster_labels=labels,
+            bottom=[
+                Bar(p, title="−log10 p", significant=p > 1.3, fade_label=rule),
+                ColorRows(
+                    two, significant=two.abs() > 0.3, label="Aligned effect (SD)", fade_label=rule
+                ),
+                ColorRows(
+                    one,
+                    significant=one.abs() > 0.2,
+                    label="Aligned effect",
+                    subtitle="SD per 1 unit",
+                    fade_label=rule,
+                ),
+            ],  # fmt: skip
+            right=CorrPanel(corr, label=long_title, subtitle=long_subtitle),
+            colorbar_label="|Spearman r| (at baseline)",
+        )
+    )
+    _clean(fig, (180.0, 170.0))
+    width, height = fig.get_size_inches() * 25.4
+
+    def depth(text) -> float:  # its baseline, in mm under the top edge
+        return (1 - text.get_position()[1]) * height
+
+    def lines(whole: str, weight: str) -> list:  # the lines of a heading, top first
+        found = [
+            t
+            for t in fig.texts
+            if t.get_va() == "baseline" and t.get_fontweight() == weight and t.get_text()
+        ]
+        return sorted([t for t in found if t.get_text() in whole], key=depth)
+
+    titles = lines(long_title, "bold")
+    assert len(titles) >= 2  # a long title wraps
+    for title in ("|Spearman r|", "Module", "Not significant", "Aligned effect"):
+        assert [depth(t) for t in lines(title, "bold")] == pytest.approx([depth(titles[-1])])
+    subtitles = lines(long_subtitle, "normal")
+    assert len(subtitles) >= 2  # a long subtitle wraps
+    first = [t for t in fig.texts if t.get_text().startswith(("at baseline", "FDR ≥", "SD"))]
+    first = [t for t in first if t.get_va() == "baseline"] + subtitles[:1]
+    assert len(first) == 5  # the heatmap, the pale marks, the two scales of rows, the panel
+    below = depth(titles[-1]) + line_height()  # the subtitles: on the next line
+    assert [depth(t) for t in first] == pytest.approx([below] * 5)
+    bars = _legend_bars(fig)
+    tops = [(1 - ax.get_position().y1) * height for ax in bars]
+    swatches = [r for r in fig.patches if isinstance(r, Rectangle)]
+    tops.append(min((1 - r.get_y() - r.get_height()) * height for r in swatches))
+    assert tops == pytest.approx([tops[0]] * len(tops))  # bars and swatches start at one height
+    shared = lines("Aligned effect", "bold")[0].get_position()[0] * width
+    rows = (bars[1].get_position().x0 + bars[2].get_position().x1) / 2 * width
+    assert shared == pytest.approx(rows, abs=0.05)  # one title over both scales of rows
+    plt.close(fig)
+
+
+def test_colour_bar_headings_take_a_subtitle_in_every_figure() -> None:
+    rng = np.random.default_rng(6)
+    r = pd.DataFrame(rng.uniform(-0.6, 0.6, (4, 3)), index=[f"M{i}" for i in range(4)])
+    trait = _quiet(
+        lambda: plot_module_trait_heatmap(
+            {"r": r, "p": r.abs(), "p_fdr": r.abs()}, colorbar_subtitle="at baseline"
+        )
+    )
+    result = _volcano_result(n_tiers=1)
+    names = result.table["feature"].unique()
+    frame = pd.DataFrame(rng.uniform(-1, 1, (len(names), 2)), index=names)
+    corr = CorrPanel(frame, label="Spearman r (at baseline)")
+    rwas = _quiet(lambda: plot_rwas_manhattan(result, corr_panel=corr))
+    scores = _quiet(
+        lambda: plot_score_correlations(_scores(6, 4), colorbar_label="Spearman r (at baseline)")
+    )
+    for fig in (trait, rwas, scores):
+        texts = [
+            t for ax in fig.axes for t in (*ax.texts, ax.title, ax.xaxis.label, ax.yaxis.label)
+        ]
+        bold = {t.get_text() for t in texts if t.get_fontweight() == "bold" and t.get_text()}
+        normal = [t.get_text() for t in texts if t.get_fontweight() == "normal"]
+        assert any("at baseline" in text for text in normal), normal
+        assert fig is trait or "Spearman r" in bold, bold
+        _clean(fig)
+        plt.close(fig)
 
 
 def _heatmap_case(
@@ -441,7 +545,7 @@ def _heatmap_case(
         groups = {f"{head} {k + 1}": [variables[i] for i in cut] for k, cut in enumerate(cuts)}
         right = CorrPanel(corr, groups=groups, label="Aligned Spearman r")
     p = pd.Series(np.abs(rng.normal(0, 2.5, n)), index=names)
-    rule = "FDR ≥ 0.05"
+    rule = "Not significant (FDR ≥ 0.05)"
     tracks: list = [
         Bar(p * (k + 1), title=f"−log10 p {k + 1}", significant=p > 1.3, fade_label=rule)
         for k in range(n_bars)

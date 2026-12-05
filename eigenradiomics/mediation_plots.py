@@ -461,8 +461,9 @@ def plot_mediation_geometry(
         the grey of the features in no module). A pale strip gets a thin edge.
     significant : mapping of str to bool, optional
         A flag for each outcome, for example FDR < 0.05 of its indirect effect.
-        A panel with False gets open centre diamonds and "not significant" at
-        the start of its line of numbers; the others get filled diamonds.
+        A panel with False gets open centre diamonds, "not significant" at
+        the start of its line of numbers and no share of the indirect effect
+        (the share of a total near 0 is noise); the others get filled diamonds.
     effect_bar : {"axis", "inside"}, default="axis"
         Where the bar of the effects stands: in a strip next to the y-axis, or
         at the right edge inside the panel.
@@ -673,7 +674,8 @@ def plot_mediation_geometry(
         total, indirect, direct = (
             values.get(key, (fit[key],))[0] for key in ("total", "indirect", "direct")
         )
-        share = f" ({_percent(indirect / total)})" if total else ""
+        # The share, not in a panel that is not significant: there it is mostly noise.
+        share = f" ({_percent(indirect / total)})" if total and not open_centre else ""
         parts = [f"total {_signed(total)}", f"indirect {_signed(indirect)}{share}"]
         parts.append(f"direct {_signed(direct)}")
         notes.append(["not significant", *parts] if open_centre else parts)

@@ -207,7 +207,8 @@ with full mediation. One line under each title gives the total, the indirect
 effect with its share, and the direct effect, with the true minus sign; a wrapped
 line never ends with the separator, and the CIs stay in the result table. `significant` flags the panels that fail the FDR, for example the
 best feature of a module without a significant lead feature: they get open
-centre diamonds and "not significant" before their numbers. A pale strip colour,
+centre diamonds, "not significant" before their numbers and no share (the share of
+a total near 0 is noise). A pale strip colour,
 such as the grey of the features in no module, gets a thin edge.
 `effect_bar="inside"` keeps the bar at the right edge of the panel:
 

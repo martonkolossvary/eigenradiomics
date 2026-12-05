@@ -219,10 +219,11 @@ def test_flags_the_full_mediation_line_the_bar_inside_and_a_pale_strip() -> None
         centres = [c for c in ax.collections if c.get_paths() and len(c.get_offsets()) == 1]
         faces = {to_hex(c.get_facecolors()[0], keep_alpha=False) for c in centres}
         note = next(t.get_text() for t in ax.texts if t.get_text().startswith(("total", "not")))
-        if outcome == "flat":  # open diamonds and "not significant"
+        if outcome == "flat":  # open diamonds, "not significant" and no share
             assert faces == {"#ffffff"} and note.startswith("not significant")
+            assert "%" not in note
         else:
-            assert "#ffffff" not in faces and note.startswith("total")
+            assert "#ffffff" not in faces and note.startswith("total") and "%" in note
         dashed = next(line for line in ax.get_lines() if line.get_linestyle() == "--")
         m = mediator.loc[followup[outcome].dropna().index]
         low, high = np.quantile(m, [0.0, 1.0])

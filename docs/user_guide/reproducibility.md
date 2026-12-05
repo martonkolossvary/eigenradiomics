@@ -214,7 +214,7 @@ features, each with summary statistics and the retention threshold:
 * **Color Independence**: High-contrast, colorblind-friendly colors (Steel Blue, Indian Red, Muted Teal) assigned to each metric.
 * **Dark Outlines**: Distinct outlines around histogram bars (`edgecolor='0.25'`) to ensure a contrast ratio $> 3:1$ against the background.
 * **Direct Labeling**: The 0.80 cutoff threshold line is directly labeled with a contrasting bounding box, avoiding convoluted legends.
-* **Sans-serif Typography**: Uses clear sans-serif typography (Arial/Helvetica) sized between 10 pt and 12 pt for reading accessibility.
+* **Sans-serif Typography**: Uses clear sans-serif typography (Arial/Helvetica) on the type scale of the package: 7 pt tick labels and legends, 8 pt axis labels and titles, 9 pt figure titles.
 
 ---
 

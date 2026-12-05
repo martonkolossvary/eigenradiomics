@@ -1242,7 +1242,7 @@ def test_association_rows_give_the_signed_p_and_the_fdr_mask():
     np.testing.assert_allclose(rows.data.loc[fitted, "First"], -rows.data.loc[fitted, "Second"])
     assert rows.significant.any().all() and not rows.significant.all().any()
     assert (rows.label, rows.fade_label, rows.cap, rows.subtitle) == (
-        "Signed −log10 p",
+        r"Signed $-\log_{10}$ p",
         "Not significant (FDR ≥ 0.05)",
         10,
         None,
@@ -1250,7 +1250,7 @@ def test_association_rows_give_the_signed_p_and_the_fdr_mask():
     assert association_rows(results, subtitle="per 1 SD").subtitle == "per 1 SD"
     kme = pd.Series(1.0, index=X.columns)
     aligned = association_rows(results, "Adjusted", align=kme)
-    assert aligned.label == "Aligned signed −log10 p" and aligned.align is kme
+    assert aligned.label == r"Aligned signed $-\log_{10}$ p" and aligned.align is kme
     assert association_rows(results, value="coef").label == "coef"
     with pytest.raises(ValueError, match="empty"):
         association_rows({})

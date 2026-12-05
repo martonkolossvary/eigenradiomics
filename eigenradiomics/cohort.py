@@ -176,7 +176,7 @@ def plot_flow_diagram(
     *,
     box_width: float = 2.6,
     side_width: float = 2.4,
-    fontsize: float = 11,
+    fontsize: float = 8,
     title: str | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -201,8 +201,8 @@ def plot_flow_diagram(
         box of the column.
     box_width, side_width : float
         The width of the step boxes and of the side boxes, in inches.
-    fontsize : float
-        The font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points (the title is 1 pt larger).
     title, path, dpi, save_pdf, save_tiff
         The title and the saving options, as in :func:`~eigenradiomics.plot_volcano`.
 
@@ -295,8 +295,8 @@ def plot_flow_diagram(
     width = (len(centres) - 1) * pitch + box_width + side_gap + side_width
     margin = 0.15
     if title:  # a title wider than the diagram wraps
-        title = "\n".join(_wrap_balanced(title, width * 25.4, fontsize + 2, bold=True))
-    title_space = 0.45 + title.count("\n") * (fontsize + 2) * 1.3 / 72 if title else 0.0
+        title = "\n".join(_wrap_balanced(title, width * 25.4, fontsize + 1, bold=True))
+    title_space = 0.45 + title.count("\n") * (fontsize + 1) * 1.3 / 72 if title else 0.0
     fig = plt.figure(figsize=(width + 2 * margin, -lowest + 2 * margin + title_space))
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set_xlim(-margin, width + margin)
@@ -350,7 +350,7 @@ def plot_flow_diagram(
             title,
             ha="center",
             va="center",
-            fontsize=fontsize + 2,
+            fontsize=fontsize + 1,
             weight="bold",
         )
     _save_figure(fig, path, dpi, save_pdf, save_tiff)

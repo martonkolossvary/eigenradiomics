@@ -379,7 +379,7 @@ def test_one_tier_titles_name_the_pair_and_several_tiers_keep_the_tier():
 
 def test_a_volcano_grid_with_an_empty_row_label_has_only_the_axis_label():
     fig = plot_volcano_grid(_results(), TIERS[:1], row_labels={TIERS[0]: ""})
-    assert fig.axes[0].get_ylabel() == r"$-\log_{10}$(p-value)"
+    assert fig.axes[0].get_ylabel() == r"$-\log_{10}$ p"
     plt.close(fig)
 
 
@@ -427,7 +427,9 @@ def test_the_legend_goes_right_of_the_upset_chart_when_it_fits():
 
 def test_a_wide_legend_goes_into_the_bottom_band():
     results = _synthetic(n_results=3, n_families=3)
-    labels = {name: f"A long category name for {name}" for name in GROUPS}
+    labels = {
+        name: f"A long category name for {name} that needs a wide legend block" for name in GROUPS
+    }
     fig = plot_agreement_overview(results, "M3", page="one-and-half", category_labels=labels)
     legend_box = _box(fig, fig.legends[0])
     lowest = min(_box(fig, ax).y0 for ax in fig.axes[2:])

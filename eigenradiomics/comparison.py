@@ -460,7 +460,7 @@ def plot_volcano_grid(
     outlier_strategy: str = "include",
     core_percentile: float = 99.0,
     panel_letters: bool = True,
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -496,8 +496,9 @@ def plot_volcano_grid(
         Percentile of \\|effect\\| used for the "clip" x-limit.
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel, row by row.
-    fontsize : float
-        The base font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     figsize : tuple, optional
         Figure size in inches.
     path, dpi, save_pdf, save_tiff
@@ -557,7 +558,7 @@ def plot_volcano_grid(
                 ax.set_xlabel("")
             if col == 0:
                 label = row_labels.get(tier, tier)
-                ax.set_ylabel((f"{label}\n" if label else "") + r"$-\log_{10}$(p-value)")
+                ax.set_ylabel((f"{label}\n" if label else "") + r"$-\log_{10}$ p")
             else:
                 ax.tick_params(labelleft=False)
     legend = _volcano_legend(
@@ -580,7 +581,7 @@ def plot_significance_upset(
     fdr_alpha: float = 0.05,
     show_empty: bool = True,
     panel_letters: bool = True,
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -622,8 +623,9 @@ def plot_significance_upset(
         Show the bar of the features that pass in no result.
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel.
-    fontsize : float
-        The base font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     figsize : tuple, optional
         Figure size in inches.
     path, dpi, save_pdf, save_tiff
@@ -727,7 +729,7 @@ def plot_effect_agreement(
     fdr_alpha: float = 0.05,
     panel_letters: bool = True,
     legend_columns: int | None = None,
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -780,8 +782,9 @@ def plot_effect_agreement(
         groups, or when the legend is wider than the figure. The default puts
         all entries in one row when they fit the figure, else one group in each
         column.
-    fontsize : float
-        The base font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     figsize : tuple, optional
         Figure size in inches.
     path, dpi, save_pdf, save_tiff
@@ -880,7 +883,7 @@ def plot_agreement_overview(
     show_empty: bool = True,
     max_columns: int = 3,
     panel_letters: bool = True,
-    fontsize: float = 10,
+    fontsize: float = 8,
     page: Any = "full",
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
@@ -930,8 +933,9 @@ def plot_agreement_overview(
         The most pair panels in one row.
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel.
-    fontsize : float
-        The base font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     page : str, float or (float, float)
         A page preset of the clustered heatmap ("full": 180 mm wide, at most
         170 mm high; "one-and-half", "a4-text", "a5-landscape"), a width in mm,
@@ -1017,7 +1021,7 @@ def plot_agreement_overview(
     renderer = fig.canvas.get_renderer()
     mm = 25.4 / fig.dpi
     margin, pad, smallest = 2.0, 1.5, 30.0
-    letter_w = text_width(["M"], fontsize + 2, bold=True) if panel_letters else 0.0
+    letter_w = text_width(["M"], fontsize, bold=True) if panel_letters else 0.0
     bars_h = 34.0 * fontsize / 11.0
     dots_h = len(names) * 1.2 * (fontsize - 1) * 1.25 * 25.4 / 72.0
 

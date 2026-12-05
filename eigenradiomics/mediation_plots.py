@@ -121,7 +121,7 @@ def plot_mediation_example(
     mediator_label: str = "Mediator",
     feature_label: str | None = None,
     central: float = 0.5,
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -195,7 +195,7 @@ def plot_mediation_example(
     fig = plt.figure(figsize=figsize or (11.0, 7.5))
     grid = fig.add_gridspec(2, 2, height_ratios=[1.25, 1])
     axes = [fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1]), fig.add_subplot(grid[1, :])]
-    small = fontsize - 2
+    small = fontsize - 1
 
     # A. Overlap of the mediator.
     ax = axes[0]
@@ -331,7 +331,7 @@ def plot_mediation_example(
         _group_handle(style, f"{name}: units and line within the group")
         for style, name in zip(_GROUP_STYLE, group_labels, strict=True)
     ] + [Line2D([], [], color="black", linestyle="--", label="One line over both groups")]
-    legend = _block_legend(fig, [[handle] for handle in handles], small + 1)  # fits the width
+    legend = _block_legend(fig, [[handle] for handle in handles], fontsize)  # fits the width
     if feature_label:
         fig.suptitle(feature_label, fontsize=fontsize + 1)
     _place_legend(fig, legend, dpi)
@@ -467,7 +467,8 @@ def plot_mediation_geometry(
     max_columns : int, default=3
         The most panels in a row.
     fontsize : float, default=8
-        The base font size in points.
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     page : str, float or (float, float), default="full"
         A page preset, a width in mm, or a fixed (width, height) in mm.
     figsize : tuple, optional
@@ -923,7 +924,7 @@ def plot_mediation_summary(
     summary_group: str | None = None,
     fdr_alpha: float = 0.05,
     effect_label: str = "Total effect",
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -976,7 +977,7 @@ def plot_mediation_summary(
         squeeze=False,
         gridspec_kw={"width_ratios": [1.15, 1]},
     )
-    small = fontsize - 2
+    small = fontsize - 1
     groups = sorted(
         {
             g
@@ -1124,7 +1125,7 @@ def plot_mediation_summary(
         Line2D([], [], color="black", linestyle=":", label="All of the effect indirect"),
         Line2D([], [], color="black", linestyle="--", label="Median share (grey: 95% CI)"),
     ]
-    legend = _block_legend(fig, [[handle] for handle in handles], small + 1)  # fits the width
+    legend = _block_legend(fig, [[handle] for handle in handles], fontsize)  # fits the width
     _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
@@ -1200,7 +1201,8 @@ def plot_mediation_map(
     max_columns : int, default=3
         The most panels in a row.
     fontsize : float, default=8
-        The base font size in points.
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     page : str, float or (float, float), default="full"
         A page preset, a width in mm, or a fixed (width, height) in mm.
     figsize : tuple, optional
@@ -1542,7 +1544,7 @@ def plot_mediation_groups(
     groups: Sequence[str] | None = None,
     group_labels: Mapping[str, str] | None = None,
     x_label: str = "Median effect, in the direction of the total effect",
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,
@@ -1627,7 +1629,7 @@ def plot_mediation_groups(
         Line2D([], [], marker=marker, color="black", linestyle="-", label=f"{label} (95% CI)")
         for _, marker, label in _EFFECTS
     ]
-    legend = _block_legend(fig, [[handle] for handle in handles], fontsize - 1)  # fits the width
+    legend = _block_legend(fig, [[handle] for handle in handles], fontsize)  # fits the width
     _place_legend(fig, legend, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
@@ -1639,7 +1641,7 @@ def plot_mediation_qq(
     column: str = "mediator_to_feature_p",
     ci_level: float = 0.95,
     label: str = "path b (mediator → feature)",
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
     dpi: int = 300,

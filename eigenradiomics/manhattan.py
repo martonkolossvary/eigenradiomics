@@ -99,7 +99,8 @@ def plot_miami(
         :func:`~eigenradiomics.plot_clustered_heatmap`. False leaves only the
         tints.
     fontsize : float, default=8
-        The base font size in points.
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     page : str, float or (float, float), default="full"
         A page preset, a width in mm, or a fixed (width, height) in mm.
     figsize : tuple, optional
@@ -277,7 +278,8 @@ def plot_miami(
         x_label = "Features, grouped" + (f" by {by}" if by else "")
         x_label += f" and ordered by {sort} (largest first)" if sort else ""
     swatch = 2.0  # the swatch of the group colour before each group name (mm)
-    widths_mm = {n: swatch + 0.8 + hl.text_width([str(n)], fontsize, bold=True) for n in names}
+    name_size = fontsize - 1  # the group names: the step of the tick labels
+    widths_mm = {n: swatch + 0.8 + hl.text_width([str(n)], name_size, bold=True) for n in names}
 
     def layout(track_h: float) -> SimpleNamespace:
         """The sizes (mm) at a track height of *track_h* mm.
@@ -287,7 +289,9 @@ def plot_miami(
         page; a name that would touch the one before goes to a lower row.
         """
         labels = {
-            name: "\n".join([*_wrap_balanced(str(name), track_h - 2.0, fontsize), "−log10 p"])
+            name: "\n".join(
+                [*_wrap_balanced(str(name), track_h - 2.0, fontsize), r"$-\log_{10}$ p"]
+            )
             for name in tracks
         }
         label_w = max(label.count("\n") + 1 for label in labels.values()) * line_h + 1.0
@@ -450,7 +454,7 @@ def plot_miami(
             str(group),
             ha="left",
             va="center",
-            fontsize=fontsize,
+            fontsize=name_size,
             fontweight="bold",
             color="0.1",
         )

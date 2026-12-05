@@ -158,7 +158,7 @@ fig = plot_clustered_heatmap(
     X[names].corr(method="spearman").abs(),
     linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
     bottom=[
-        result.bar("Adjusted", title="−log10 p"),                      # with the FDR cut
+        result.bar("Adjusted", title=r"$-\log_{10}$ p"),                      # with the FDR cut
         result.bar("Adjusted", value="coef", align=kme, title="Aligned\neffect (SD)"),
     ],
 )
@@ -195,7 +195,7 @@ fig = plot_clustered_heatmap(
     X[names].corr(method="spearman").abs(),
     linkage=artifacts.linkage, cluster_labels=artifacts.cluster_labels,
     colorbar_label="|Spearman r| at baseline",
-    bottom=[res_a.bar("Adjusted", title="−log10 p", fade=True), rows],
+    bottom=[res_a.bar("Adjusted", title=r"$-\log_{10}$ p", fade=True), rows],
 )
 ```
 
@@ -257,7 +257,7 @@ fig = plot_clustered_heatmap(sim, linkage=z, cluster_labels=labels, right=panel)
 
 ## The page and the legend band
 
-Every part has a fixed place in millimetres, and all text is 7 pt (the title 8 pt)
+Every part has a fixed place in millimetres, and all text is 7 pt (the title 9 pt)
 on every page. The heatmap is square; the tree takes 14% of its side, a bottom
 track 11% (10 to 16 mm) and a colour row 2.5 mm. All row titles end on one
 vertical line. Feature names (up to 40 features, when the rows are at least 7 pt

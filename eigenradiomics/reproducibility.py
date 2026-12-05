@@ -595,7 +595,7 @@ def plot_reproducibility_histograms(
     #    styling. Skip when drawing into caller-supplied axes (the caller has
     #    already applied the style) to avoid redundant global rcParam churn.
     if axes is None:
-        apply_science_style(figure_titlesize=13)
+        apply_science_style()
 
     # 2. Check which sheets exist and extract data
     sheets_to_plot = []
@@ -715,7 +715,7 @@ def plot_reproducibility_histograms(
             0.95,
             stats_str,
             transform=ax.transAxes,
-            fontsize=9.5,
+            fontsize=7,
             verticalalignment="top",
             bbox=text_bbox,
         )
@@ -731,7 +731,7 @@ def plot_reproducibility_histograms(
                 f"Threshold ({primary_threshold:.2f})",
                 color="#CC3311",
                 weight="bold",
-                fontsize=9,
+                fontsize=7,
                 horizontalalignment="right",
                 bbox=dict(
                     facecolor="white",
@@ -758,7 +758,7 @@ def plot_reproducibility_histograms(
                 handles=legend_handles,
                 loc="upper right",
                 frameon=True,
-                fontsize=8.5,
+                fontsize=7,
                 framealpha=0.9,
             )
 
@@ -770,7 +770,7 @@ def plot_reproducibility_histograms(
         )
 
         if title is not None:
-            fig.suptitle(title, weight="bold", fontsize=12)
+            fig.suptitle(title, weight="bold", fontsize=9)
         fig.tight_layout()
         if _wrap_wide_text(fig):  # long titles and axis titles
             fig.tight_layout()
@@ -1028,7 +1028,7 @@ def plot_reproducibility(
             xycoords="axes fraction",
             xytext=(0.0, 6.0) if is_synteny else (-2.0, 6.0),
             textcoords="offset points",
-            fontsize=14,
+            fontsize=8,
             fontweight="bold",
             va="bottom",
             ha="left" if is_synteny else "right",
@@ -1038,7 +1038,7 @@ def plot_reproducibility(
 
     # Overall title
     if title:
-        fig.suptitle(title, weight="bold", fontsize=14)
+        fig.suptitle(title, weight="bold", fontsize=9)
 
     # Draw a single black border tight around the legend block. Finalise the
     # constrained-layout positions first (so the box matches the rendered legend

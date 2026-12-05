@@ -918,7 +918,7 @@ def plot_batch_effects(
     fig : matplotlib.pyplot.Figure
         The created figure object.
     """
-    apply_science_style(figure_titlesize=14)
+    apply_science_style()
 
     pca_results = results.get("_pca_results", {})
     batch_series = results.get("_batch_series", pd.Series(dtype=float))
@@ -973,7 +973,7 @@ def plot_batch_effects(
             pca_results[("raw_transformed", "pca")],
             "Before",
         )
-        ax.legend(frameon=True, facecolor="white", fontsize=8, edgecolor="0.8")
+        ax.legend(frameon=True, facecolor="white", fontsize=7, edgecolor="0.8")
         ax_idx += 1
 
     # 2. Embedding After ComBat
@@ -1017,7 +1017,7 @@ def plot_batch_effects(
         0.95,
         summary_str,
         transform=ax.transAxes,
-        fontsize=9,
+        fontsize=7,
         verticalalignment="top",
         horizontalalignment="right",
         bbox=text_bbox,
@@ -1032,7 +1032,7 @@ def plot_batch_effects(
         f"q = {primary_alpha}",
         color="#D32F2F",
         weight="bold",
-        fontsize=9,
+        fontsize=7,
         bbox=dict(facecolor="white", edgecolor="#D32F2F", boxstyle="round,pad=0.2", alpha=0.9),
     )
 
@@ -1044,7 +1044,7 @@ def plot_batch_effects(
             xycoords="axes fraction",
             xytext=(-2.0, 6.0),
             textcoords="offset points",
-            fontsize=14,
+            fontsize=8,
             fontweight="bold",
             va="bottom",
             ha="right",
@@ -1052,7 +1052,7 @@ def plot_batch_effects(
         )
 
     if title is not None:
-        fig.suptitle(title, weight="bold", fontsize=12)
+        fig.suptitle(title, weight="bold", fontsize=9)
 
     from eigenradiomics.feature_models import _wrap_wide_text
 

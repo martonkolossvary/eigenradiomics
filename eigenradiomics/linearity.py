@@ -239,7 +239,7 @@ def plot_exposure_curves(
     ncols: int = 4,
     x_label: str = "exposure",
     y_label: str = "difference in the feature",
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
     path: str | Path | None = None,
@@ -265,8 +265,9 @@ def plot_exposure_curves(
         The number of panels in a row.
     x_label, y_label : str
         The axis labels (shown on the outer panels).
-    fontsize : float
-        The base font size in points.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     figsize, title, path, dpi, save_pdf, save_tiff
         Figure size, title and saving, as in :func:`~eigenradiomics.plot_volcano`.
 

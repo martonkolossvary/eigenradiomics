@@ -68,21 +68,30 @@ def apply_fonts() -> None:
     plt.rcParams.update(_font_settings())
 
 
-def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> None:
+#: The base size (pt) of the type scale of every figure, at its final size.
+BASE_SIZE = 8.0
+
+
+def apply_science_style(
+    figure_titlesize: float | None = None, base_size: float = BASE_SIZE
+) -> None:
     """Apply the SciencePlots accessible style with a safe sans-serif fallback.
 
     Uses the ``["science", "no-latex"]`` style when available and falls back to
     a clean built-in style otherwise, then forces high-readability sans-serif
     typography.
 
+    The type scale of every figure, at its final size: tick labels, legends and
+    notes at *base_size* - 1 (7 pt), axis labels and panel titles at
+    *base_size* (8 pt, titles bold), and a figure title at *base_size* + 1
+    (9 pt, bold). At the default base no text is under 7 pt.
+
     Parameters
     ----------
-    figure_titlesize : int
-        Font size for figure suptitles (differs slightly between plot types).
-    base_size : float
-        Font size of normal text. Axis labels get 1 point more, axis titles 2 points
-        more and tick labels 1 point less. The default 10 keeps the earlier sizes;
-        use 12 for figures read at their printed size.
+    figure_titlesize : float, optional
+        The size of a figure title (default: *base_size* + 1).
+    base_size : float, default=8
+        The size of axis labels and panel titles.
     """
     try:
         plt.style.use(["science", "no-latex"])
@@ -96,11 +105,15 @@ def apply_science_style(figure_titlesize: int = 13, base_size: float = 10) -> No
     plt.rcParams.update(
         {
             **_font_settings(),  # one family, math text included
-            "font.size": base_size,
-            "axes.labelsize": base_size + 1,
-            "axes.titlesize": base_size + 2,
+            "font.size": base_size - 1,
+            "axes.labelsize": base_size,
+            "axes.titlesize": base_size,
             "xtick.labelsize": base_size - 1,
             "ytick.labelsize": base_size - 1,
-            "figure.titlesize": max(figure_titlesize, base_size + 2),
+            "legend.fontsize": base_size - 1,
+            "legend.title_fontsize": base_size - 1,
+            "axes.titleweight": "bold",
+            "figure.titlesize": figure_titlesize or base_size + 1,
+            "figure.titleweight": "bold",
         }
     )

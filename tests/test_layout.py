@@ -1084,12 +1084,14 @@ def _font_families(path) -> set[str]:
 def _figures(data) -> dict:
     from eigenradiomics import (
         plot_forest,
+        plot_mediation_map,
         plot_mediation_qq,
         plot_mediation_summary,
         plot_significance_upset,
         plot_volcano_grid,
     )
     from tests.test_comparison import _synthetic
+    from tests.test_mediation_figures import _map_case
 
     many, exposure, mediator, covariates, result = data
     groups, kme, track = _modules()
@@ -1123,6 +1125,7 @@ def _figures(data) -> dict:
         "trait heatmap": lambda: plot_module_trait_heatmap(
             {"r": r, "p": r.abs(), "p_fdr": r.abs()}
         ),
+        "mediation map": lambda: plot_mediation_map(*_map_case()[:2]),
     }
 
 
@@ -1140,7 +1143,37 @@ FIGURE_NAMES = [
     "clustered heatmap",
     "composition",
     "trait heatmap",
+    "mediation map",
 ]
+
+
+@pytest.mark.parametrize("name", FIGURE_NAMES)
+def test_every_figure_keeps_the_type_scale_at_its_defaults(mediation, name) -> None:
+    from tests.layout_checks import text_boxes
+
+    fig = _quiet(_figures(mediation)[name])
+    sizes = {round(text.get_fontsize(), 2) for text, _, _ in text_boxes(fig)}
+    assert sizes and min(sizes) >= 7.0 and max(sizes) <= 9.0, sizes  # 7, 8 and 9 pt only
+    plt.close(fig)
+
+
+def test_every_figure_labels_minus_log10_p_the_same_way(mediation) -> None:
+    from eigenradiomics import plot_volcano_grid
+    from tests.test_comparison import _synthetic
+
+    groups, kme, track = _modules()
+    result = _volcano_result(n_tiers=1)
+    figures = [
+        _quiet(lambda: plot_volcano(result)),
+        _quiet(lambda: plot_volcano_grid(_synthetic(n_results=2), ["M3"])),
+        _quiet(lambda: plot_module_hubs(*_case(n_modules=3))),
+        _quiet(lambda: plot_miami({"Track": track(4.0)}, groups, order=kme)),
+        _quiet(lambda: plot_rwas_manhattan(result)),
+    ]
+    for fig in figures:
+        labels = {ax.get_ylabel().split("\n")[-1] for ax in fig.axes if "log" in ax.get_ylabel()}
+        assert labels == {r"$-\log_{10}$ p"}, labels
+        plt.close(fig)
 
 
 @pytest.mark.parametrize("name", FIGURE_NAMES)

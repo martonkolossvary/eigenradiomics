@@ -561,8 +561,8 @@ def test_module_composition_of_families_shows_the_groups_and_the_family_codes():
         "#5fecd4",
     ]
     codes = {t.get_text(): t for t in ax.texts if not t.get_text().startswith(" ")}
-    assert sorted(codes) == ["GLCM", "GLRLM", "IH", "MORPH", "NGTDM"]
-    assert codes["NGTDM"].get_rotation() == 90  # 1 of 30: too narrow flat, upright in the bar
+    assert sorted(codes) == ["GLCM", "GLRLM", "IH", "MORPH"]  # 1 of 30 (NGTDM): too narrow
+    assert {t.get_fontsize() for t in codes.values()} == {7.0}  # never under 7 pt
     plt.close(fig)
     fig = plot_module_composition(labels, families, colors={"glcm": "red"})
     legend = fig.axes[0].get_legend()  # explicit colours win: the categories, not the groups
@@ -681,7 +681,7 @@ def test_text_is_7_pt_and_the_heatmap_is_square():
     sizes = {
         t.get_fontsize() for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()
     }
-    assert sizes == {7.0, 8.0}  # the title is 8 pt
+    assert sizes == {7.0, 9.0}  # the title is 9 pt, the figure title of the type scale
     plt.close(fig)
 
 

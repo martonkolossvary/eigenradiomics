@@ -70,6 +70,7 @@ a small utility, so you can use one piece in isolation or chain the whole thing.
 - **⚙️ Scikit-learn-native**: Works out of the box with `sklearn.pipeline.Pipeline`, `GridSearchCV`, and cross-validation; every parameter is exposed for tuning.
 - **🛡️ Safe handling of wide tables**: Validates DataFrame feature names and order across `fit` and `transform`, so column misalignment is caught instead of silently producing wrong results.
 - **📊 Publication-ready diagnostics**: Every analysis step ships formatted Excel reports and accessible figures (see the [Reproducibility](user_guide/reproducibility.md) and [Batch Effects](user_guide/batch_effects.md) guides).
+- **🔤 One type scale**: Every figure draws its text at its final size on one scale: 7 pt tick labels, legends and notes, 8 pt axis labels and panel titles (bold), 9 pt figure titles, and one label for −log₁₀ p. A figure's `fontsize` moves the whole scale.
 - **🚀 Reproducible by design**: A fitted reducer maps new data deterministically, giving identical outputs across runs and evaluation splits.
 
 ## A 30-second taste

@@ -1814,7 +1814,7 @@ def plot_module_composition(
     if shares:
         ax.xaxis.set_major_formatter(PercentFormatter(1.0))
         ax.spines["bottom"].set_bounds(0.0, 1.0)
-    ax.set_xlabel("Share of features" if shares else "Features", fontsize=7)
+    ax.set_xlabel("Share of features" if shares else "Features", fontsize=8)
     ax.tick_params(labelsize=7)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -1888,7 +1888,7 @@ def plot_module_composition(
                 (
                     (size, angle)
                     for angle in (0, 90)
-                    for size in (6.0, 5.0)
+                    for size in (7.0,)  # never under 7 pt; a narrow segment shows no code
                     if code
                     and (
                         room >= hl.text_width([code], size) + 1.0
@@ -2297,7 +2297,7 @@ def plot_hub_significance(
                 xy=(k_me_series.loc[feat], sig_series.loc[feat]),
                 xytext=(6, 6),
                 textcoords="offset points",  # the same offset at any data scale
-                fontsize=8,
+                fontsize=7,
                 fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8, ec="0.7"),
                 arrowprops=dict(arrowstyle="->", color="#333333", lw=0.6),
@@ -2312,21 +2312,21 @@ def plot_hub_significance(
             0.95,
             f"Module Hub-Significance:\nSpearman $\\rho$ = {r:.2f} (p = {p:.1e})",
             transform=ax.transAxes,
-            fontsize=9,
+            fontsize=7,
             verticalalignment="top",
             bbox=dict(boxstyle="square", fc="white", alpha=0.9, ec="0.8"),
         )
 
-    ax.set_xlabel(f"Module Membership ($k_{{ME}}$) for {target_cluster}", fontsize=11)
-    ax.set_ylabel("Feature-Trait Significance", fontsize=11)
+    ax.set_xlabel(f"Module Membership ($k_{{ME}}$) for {target_cluster}", fontsize=8)
+    ax.set_ylabel("Feature-Trait Significance", fontsize=8)
 
     if title:
-        ax.set_title(title, fontsize=12, pad=10)
+        ax.set_title(title, fontsize=8, pad=10)
     else:
         # Avoid long line E501
         ax.set_title(
             f"Hub Features & Significance in Module {target_cluster}",
-            fontsize=12,
+            fontsize=8,
             pad=10,
         )
 
@@ -2662,11 +2662,10 @@ def plot_module_hubs(
         The colours of the strips, as in :func:`module_color_map`; pass the map
         of the heatmap so that a module keeps its colour.
     y_label : str, optional
-        The label of the y-axis (default: "-log10(p-value)").
+        The label of the y-axis (default: "−log₁₀ p", as math text).
     fontsize : float, optional
-        The base font size in points. By default 10, or 9 or 8 when the figure
-        passes the height of the page at 10 pt, or when the smaller font gives
-        panels more than 2 mm larger; a given size stays.
+        The base of the type scale in points (default 8: axis labels and panel
+        titles; tick labels and the legend are 1 pt smaller).
     page : str, float or (float, float), default="full"
         A page preset ("full": 180 mm wide, at most 170 mm high), a width in mm,
         or a fixed (width, height) in mm.
@@ -2679,7 +2678,7 @@ def plot_module_hubs(
     -------
     matplotlib.figure.Figure
     """
-    sizes = [float(fontsize)] if fontsize is not None else [10.0, 9.0, 8.0]
+    sizes = [float(fontsize) if fontsize is not None else 8.0]
     tries = [(size, 3 if max_columns is None else max_columns) for size in sizes]
     if max_columns is None:
         tries += [(sizes[-1], columns) for columns in (4, 5)]
@@ -2771,7 +2770,7 @@ def _module_hubs(
     unassigned_label: Any = "grey",
     module_colors: Mapping[Any, Any] | str | None = None,
     y_label: str | None = None,
-    fontsize: float = 10,
+    fontsize: float = 8,
     page: Any = "full",
     figsize: tuple[float, float] | None = None,
     path: str | Path | None = None,
@@ -2932,7 +2931,7 @@ def _module_hubs(
         for axis in (ax.xaxis, ax.yaxis):  # the same ticks at any panel size
             axis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
         if index % columns == 0:
-            ax.set_ylabel(y_label or r"$-\log_{10}$(p-value)")
+            ax.set_ylabel(y_label or r"$-\log_{10}$ p")
         else:
             ax.tick_params(labelleft=False)
         axes.append(ax)
@@ -3304,8 +3303,8 @@ def plot_eigengene_profiles(
             )
 
         ax.set_xticks(range(1, len(categories) + 1))
-        ax.set_xticklabels([str(cat) for cat in categories], fontsize=10)
-        ax.set_xlabel(trait_name, fontsize=11)
+        ax.set_xticklabels([str(cat) for cat in categories], fontsize=7)
+        ax.set_xlabel(trait_name, fontsize=8)
     else:
         valid_mask = ~(np.isnan(x_vals) | np.isnan(y_vals))
         x_clean = x_vals[valid_mask].astype(float)
@@ -3340,20 +3339,20 @@ def plot_eigengene_profiles(
             0.95,
             f"Fit Summary:\nr = {r_val:.2f}\np = {p_val:.1e}",
             transform=ax.transAxes,
-            fontsize=9.5,
+            fontsize=7,
             verticalalignment="top",
             bbox=dict(boxstyle="round", fc="white", alpha=0.9, ec="0.8"),
         )
-        ax.set_xlabel(trait_name, fontsize=11)
+        ax.set_xlabel(trait_name, fontsize=8)
         ax.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="0.8")
 
-    ax.set_ylabel(f"{comp_name} Score", fontsize=11)
+    ax.set_ylabel(f"{comp_name} Score", fontsize=8)
     ax.grid(True, linestyle=":", alpha=0.5)
 
     if title:
-        ax.set_title(title, fontsize=12, pad=10)
+        ax.set_title(title, fontsize=8, pad=10)
     else:
-        ax.set_title(f"Profile: {comp_name} across {trait_name}", fontsize=12, pad=10)
+        ax.set_title(f"Profile: {comp_name} across {trait_name}", fontsize=8, pad=10)
 
     _wrap_wide_text(fig)  # a long title or axis title
     _fit_category_labels(fig, ax)
@@ -3498,25 +3497,25 @@ def plot_batch_distributions(
                 density=True,
             )
 
-    ax1.set_title("Before Harmonization", fontsize=11)
-    ax1.set_xlabel(f"Value of {feat_label}", fontsize=10)
-    ax1.set_ylabel("Probability Density", fontsize=11)
+    ax1.set_title("Before Harmonization", fontsize=8)
+    ax1.set_xlabel(f"Value of {feat_label}", fontsize=8)
+    ax1.set_ylabel("Probability Density", fontsize=8)
     ax1.grid(True, linestyle=":", alpha=0.5)
 
-    ax2.set_title("After Harmonization", fontsize=11)
-    ax2.set_xlabel(f"Value of {feat_label}", fontsize=10)
+    ax2.set_title("After Harmonization", fontsize=8)
+    ax2.set_xlabel(f"Value of {feat_label}", fontsize=8)
     ax2.grid(True, linestyle=":", alpha=0.5)
 
     legend = ax1.legend(
-        loc="upper right", frameon=True, facecolor="white", edgecolor="0.8", fontsize=9
+        loc="upper right", frameon=True, facecolor="white", edgecolor="0.8", fontsize=7
     )
 
     if title:
-        fig.suptitle(title, fontsize=12, fontweight="bold")
+        fig.suptitle(title, fontsize=9, fontweight="bold")
     else:
         fig.suptitle(
             f"Batch Effect Harmonization Diagnostics for {feat_label}",
-            fontsize=12,
+            fontsize=9,
             fontweight="bold",
         )
     from eigenradiomics.feature_models import (
@@ -3540,7 +3539,7 @@ def plot_batch_distributions(
         legend.remove()
         for handle, label in zip(handles, labels, strict=True):
             handle.set_label(label)
-        below = _block_legend(fig, [[h] for h in handles], 10, loc="outside lower center")
+        below = _block_legend(fig, [[h] for h in handles], 8, loc="outside lower center")
         _hold_legend_under(fig, below, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
 
@@ -4148,18 +4147,18 @@ def plot_reproducibility_synteny(
         ticks = np.arange(n)
         labels = df["feature"].values[::-1]
         main_ax.set_yticks(ticks)
-        main_ax.set_yticklabels(labels, fontsize=8)
+        main_ax.set_yticklabels(labels, fontsize=7)
         ax2 = main_ax.twinx()
         ax2.set_ylim(main_ax.get_ylim())
         ax2.set_yticks(ticks)
-        ax2.set_yticklabels(labels, fontsize=8)
+        ax2.set_yticklabels(labels, fontsize=7)
     else:
         main_ax.set_yticks([])
         ax2 = main_ax.twinx()
         ax2.set_yticks([])
 
     main_ax.set_xticks([0, 1])
-    names = main_ax.set_xticklabels(observer_labels, fontsize=10, weight="bold")
+    names = main_ax.set_xticklabels(observer_labels, fontsize=7, weight="bold")
     if len(names) == 2:  # the two observers align inward, so neither passes the panel edge
         names[0].set_horizontalalignment("left")
         names[1].set_horizontalalignment("right")
@@ -4242,8 +4241,8 @@ def plot_reproducibility_synteny(
             loc="upper center",
             frameon=False,
             ncol=1,
-            fontsize=8.5,
-            title_fontsize=9.5,
+            fontsize=7,
+            title_fontsize=7,
         )
 
         # Column 2: Families
@@ -4256,8 +4255,8 @@ def plot_reproducibility_synteny(
                 loc="upper center",
                 frameon=False,
                 ncol=family_cols,
-                fontsize=8.5,
-                title_fontsize=9.5,
+                fontsize=7,
+                title_fontsize=7,
             )
 
         # Column 3: Discretization
@@ -4269,13 +4268,13 @@ def plot_reproducibility_synteny(
                 loc="upper center",
                 frameon=False,
                 ncol=1,
-                fontsize=8.5,
-                title_fontsize=9.5,
+                fontsize=7,
+                title_fontsize=7,
             )
 
     if not is_custom_ax:
         if title:
-            fig.suptitle(title, weight="bold", fontsize=12)
+            fig.suptitle(title, weight="bold", fontsize=9)
         if show_legend:  # the legend row as high as its tallest legend, each as wide as its own
             holders = [h for h in (ax_leg_cutoffs, ax_leg_families, ax_leg_discs) if h is not None]
             _fit_legend_row(fig, gs, gs_leg, holders)

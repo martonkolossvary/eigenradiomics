@@ -32,7 +32,7 @@ Rules:
   panel, the bottom tracks) and under the title.
 - The page width is fixed. Above the height limit of the page, the heatmap
   shrinks and the parts are centred across the width. A fixed page also
-  centres them down the height. The text stays 7 pt on every page.
+  centres them down the height. The text stays 7 pt (the title 9 pt) on every page.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ PAGES: dict[str, tuple[float, float, bool]] = {
 
 MARGIN = 2.0
 FONT = 7.0  # every text except the title (pt)
-TITLE_FONT = 8.0
+TITLE_FONT = 9.0
 STRIP = 2.5  # module strip width = top strip height
 GAP = 0.8  # tree to strip, strip to heatmap, strip to strip
 PLOT_GAP = 2.0  # between two plots: heatmap and panel, heatmap and tracks, two tracks
@@ -142,7 +142,8 @@ def _line_width(line: str, points: float, bold: bool, font: tuple[Any, ...]) -> 
     from matplotlib.textpath import TextToPath
 
     properties = FontProperties(size=points, weight="bold" if bold else "normal")
-    width = TextToPath().get_text_width_height_descent(line, properties, ismath=False)[0]
+    ismath = line.count("$") >= 2 and line.count("$") % 2 == 0  # math text, such as -log10 p
+    width = TextToPath().get_text_width_height_descent(line, properties, ismath=ismath)[0]
     return float(width) * MM_PER_PT
 
 

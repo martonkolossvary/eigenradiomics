@@ -136,7 +136,6 @@ plot_forest(
     one_per="feature_name",           # the best bin setting of each base feature
     group_by="family_group",          # a bold section per large IBSI group
     label_by=lambda row: f"{row['feature_name']} ({row['family']})",
-    fontsize=12,
 )
 ```
 
@@ -300,7 +299,7 @@ for each family; `category_labels` replaces the names.
 from eigenradiomics import plot_volcano
 
 fig = plot_volcano(result, color_by="family_group", marker_by="family",
-                   x_label="Difference at follow-up (SD)", fontsize=12)
+                   x_label="Difference at follow-up (SD)")
 ```
 
 ![Volcano plot](../assets/figures/volcano.png)
@@ -320,7 +319,7 @@ from eigenradiomics import association_rows, compute_module_membership, plot_clu
 # coef * sign(kME), the effect in the direction of the feature's module
 kme = compute_module_membership(X[names], reducer=reducer)
 tracks = [
-    result.bar("Adjusted", title="−log10 p"),
+    result.bar("Adjusted", title=r"$-\log_{10}$ p"),
     result.bar("Adjusted", value="coef", align=kme, title="Aligned\neffect (SD)"),
 ]
 plot_clustered_heatmap(X[names].corr(method="spearman").abs(), linkage=artifacts.linkage,
@@ -330,7 +329,7 @@ plot_clustered_heatmap(X[names].corr(method="spearman").abs(), linkage=artifacts
 signed = result.bar("Adjusted", value="signed_neg_log10_p", symmetric=True)
 
 # pale bars where the FDR is 0.05 or more, and thin colour rows, one for each result
-faded = result.bar("Adjusted", title="−log10 p", fade=True)
+faded = result.bar("Adjusted", title=r"$-\log_{10}$ p", fade=True)
 rows = association_rows({"Model A": result, "Model B": other_result}, "Adjusted", cap=10)
 
 # a feature × tier effect matrix for the right correlation panel

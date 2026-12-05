@@ -279,7 +279,8 @@ def plot_score_correlations(
         example "at baseline". A label "Title (unit)" without a subtitle splits
         into the title and "unit".
     fontsize : float, default=8
-        The base font size in points.
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     page : str, float or (float, float), default="full"
         A page preset ("full": 180 mm wide, at most 170 mm high), a width in mm,
         or a fixed (width, height) in mm.
@@ -417,7 +418,9 @@ def plot_score_correlations(
             ScalarMappable(norm=norm, cmap=DIVERGING_CMAP), cax=bar, orientation="horizontal"
         )
         if bar_subtitle:  # the subtitle over the bar, the bold title over the subtitle
-            bar.set_title(bar_subtitle, fontsize=fontsize, loc="center", pad=2)
+            bar.set_title(
+                bar_subtitle, fontsize=fontsize, fontweight="normal", loc="center", pad=2
+            )
             bar.annotate(
                 bar_label,
                 xy=(0.5, 1.0),

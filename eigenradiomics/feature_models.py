@@ -1481,8 +1481,9 @@ def association_rows(
         The largest absolute value of the scale (for example 10). A larger
         value gets the end colour, and the end tick reads "≥ cap".
     label : str, optional
-        The title of the colour bar (default: "Signed −log10 p", or "Aligned
-        signed −log10 p" with *align*; the value name for another value).
+        The title of the colour bar (default: "Signed −log₁₀ p", or "Aligned
+        signed −log₁₀ p" with *align*, as math text; the value name for another
+        value).
     subtitle : str, optional
         The second heading of the colour bar, in normal weight (see
         :class:`~eigenradiomics.ColorRows`).
@@ -1499,7 +1500,7 @@ def association_rows(
         {name: res._tier_significant(tier, alpha) for name, res in results.items()}
     ).reindex(index=data.index, columns=data.columns)
     if label is None:
-        label = "Signed −log10 p" if value == "signed_neg_log10_p" else value
+        label = r"Signed $-\log_{10}$ p" if value == "signed_neg_log10_p" else value
         label = f"Aligned {label[0].lower()}{label[1:]}" if align is not None else label
     return ColorRows(
         data,
@@ -1633,7 +1634,7 @@ def plot_volcano(
     outlier_strategy: str = "clip",
     core_percentile: float = 99.0,
     x_label: str | None = None,
-    fontsize: float = 10,
+    fontsize: float = 8,
     square: bool = False,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
@@ -1701,8 +1702,9 @@ def plot_volcano(
         Percentile of \\|x\\| used for the "clip" x-limit.
     x_label : str, optional
         The x-axis label (default: from the outcome type, for example "coefficient").
-    fontsize : float
-        The base font size in points. Use 12 for a figure read at its printed size.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     square : bool, default=False
         Square plot areas. The legend then goes right of the panels when it fits
         in the room that they leave free, and else below them. The default
@@ -1778,7 +1780,7 @@ def plot_volcano(
             threshold_lines,
         )
         if index % cols == 0:
-            ax.set_ylabel(r"$-\log_{10}$(p-value)")
+            ax.set_ylabel(r"$-\log_{10}$ p")
         if square:
             ax.set_box_aspect(1)
     for hidden in flat[len(panels) :]:
@@ -2002,7 +2004,7 @@ def _volcano_legend(
     return _block_legend(
         fig,
         blocks,
-        fontsize,
+        fontsize,  # the legend text is 1 pt smaller: the type scale
         columns=columns,
         one_row=not nested,
         loc=loc,
@@ -2571,11 +2573,20 @@ def _hold_legend_under(fig: Any, legend: Any, dpi: float | None = None) -> None:
     """
     fig.canvas.draw()
     fig.set_layout_engine("none")
+    shown = fig.dpi
+    fig.set_dpi(dpi or shown)  # the sizes of the file: text heights change with the dpi
+    fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     grid = _panel_extent(fig, renderer)
     box = legend.get_window_extent(renderer)
-    extra = max(_LEGEND_PAD * fig.dpi - (grid.y0 - box.y1), 0.0) / fig.bbox.height
-    low = box.y1 / fig.bbox.height  # the top of the legend, as a share of the figure
+    # The room under the panels, as shares of the figure: the gap, the legend and a
+    # margin of 1.5 mm, so that the legend stays inside the figure.
+    margin = 1.5 / 25.4 * fig.dpi / fig.bbox.height
+    legend_h = box.height / fig.bbox.height
+    need = _LEGEND_PAD * fig.dpi / fig.bbox.height + legend_h + margin
+    extra = max(need - grid.y0 / fig.bbox.height, 0.0)
+    low = margin + legend_h  # the top of the legend at the bottom of the figure
+    fig.set_dpi(shown)
     if extra > 0 and low + extra < 1:
         scale = (1 - low - extra) / (1 - low)
         for ax in fig.axes:
@@ -2761,7 +2772,7 @@ def _draw_volcano_panel(
     xlim: tuple[float, float],
     ylim: tuple[float, float],
     x_label: str,
-    fontsize: float = 10,
+    fontsize: float = 8,
     threshold_lines: bool = True,
 ) -> None:
     ax.set_title(tier)
@@ -2779,7 +2790,7 @@ def _draw_volcano_panel(
     nominal = -np.log10(fdr_alpha)
     ax.axhline(nominal, color=_NONSIG_EDGE, linestyle=":", linewidth=1.0, zorder=1)
     significant_p = data.loc[data["_sig"], "p_value"]
-    label_size = fontsize - 2
+    label_size = fontsize - 1
     labels = []
     if len(significant_p):
         cut = -np.log10(max(float(significant_p.max()), np.nextafter(0, 1)))
@@ -3199,13 +3210,13 @@ def plot_rwas_manhattan(
     # Decoration
     ax_main.set_xlim(-0.5, n - 0.5)
     ax_main.set_ylim(0, max(1.5, float(df_ordered["_y"].max()) * 1.1))
-    ax_main.set_ylabel(r"$-\log_{10}$(p-value)")
+    ax_main.set_ylabel(r"$-\log_{10}$ p")
 
     # Ticks for families (centered on each block)
     tick_positions = [(start + end) / 2 for _, start, end in boundaries]
     tick_labels_main = [_format_family_name(str(fam)) for fam, _, _ in boundaries]
     ax_main.set_xticks(tick_positions)
-    ax_main.set_xticklabels(tick_labels_main, fontsize=8)
+    ax_main.set_xticklabels(tick_labels_main, fontsize=7)
 
     # Hide ticks and bottom spine if there are bottom tracks to avoid overlap
     if n_strips > 0 or n_bars > 0 or has_corr:
@@ -3264,7 +3275,7 @@ def plot_rwas_manhattan(
 
         if tick_labels is not None:
             ax_corr.set_xticks(range(n))
-            ax_corr.set_xticklabels(tick_labels, rotation=90, fontsize=6)
+            ax_corr.set_xticklabels(tick_labels, rotation=90, fontsize=7)
         else:
             ax_corr.set_xticks([])
 
@@ -3298,7 +3309,7 @@ def plot_rwas_manhattan(
                 loc="center left",
                 frameon=False,
                 fontsize=7,
-                title_fontsize=8,
+                title_fontsize=7,
                 handlelength=1.0,
             )
             ax_legend.axis("off")
@@ -3338,7 +3349,7 @@ def plot_forest(
     group_order: Sequence[str] | None = None,
     fdr_alpha: float = 0.05,
     x_label: str | None = None,
-    fontsize: float = 10,
+    fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
     path: str | Path | None = None,
@@ -3380,8 +3391,9 @@ def plot_forest(
         The FDR threshold for a filled marker.
     x_label : str, optional
         The x-axis label (default ``"effect (95% CI)"``).
-    fontsize : float
-        The base font size in points. Use 12 for a figure read at its printed size.
+    fontsize : float, default=8
+        The base of the type scale in points: axis labels and panel titles;
+        tick labels, legends and notes are 1 pt smaller.
     figsize, title, path, dpi, save_pdf, save_tiff
         Figure size, title and saving, as in :func:`plot_volcano`.
 

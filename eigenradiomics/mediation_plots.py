@@ -16,6 +16,8 @@ of the opposite sign:
 * :func:`plot_mediation_map`: the share of each feature's total effect that runs
   through the mediator: the indirect against the total effect, both turned so
   that the total is positive, in the colours of the feature groups.
+* :func:`plot_mediation_forest`: the total, direct and indirect effect of a few
+  outcomes (for example module scores), one panel per mediator.
 * :func:`plot_mediation_groups`: the median total, direct and indirect effect of
   groups of features (for example families), with bootstrap CIs.
 * :func:`plot_mediation_qq`: q-q plots of the p-values of a path against the uniform
@@ -42,7 +44,14 @@ from eigenradiomics._colors import family_color, luminance, outline_color
 from eigenradiomics._plotting import apply_science_style, minus
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.comparison import _LETTERS, _place_legend
-from eigenradiomics.feature_models import _block_legend, _marker_map, _shrink_crowded_texts
+from eigenradiomics.feature_models import (
+    _FEW,
+    _block_legend,
+    _crowd,
+    _marker_map,
+    _name_points,
+    _shrink_crowded_texts,
+)
 from eigenradiomics.mediation import MediationResult, describe_mediator_overlap
 
 #: The two exposure groups (unexposed, exposed): mid-grey open circles with a mid-grey
@@ -55,10 +64,6 @@ _GROUP_STYLE = (
 )
 _OPEN_EDGE = "#767676"
 _SEPARATOR_ENDS = re.compile(r"^\s*·\s*|\s*·\s*$")  # a separator at a line end
-#: The places of a label around its point, nearest first, and their text alignment.
-_AROUND = [(1, 1), (1, -1), (-1, 1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)]
-_ALIGN_X = {1.0: "left", -1.0: "right", 0.0: "center"}
-_ALIGN_Y = {1.0: "bottom", -1.0: "top", 0.0: "center"}
 _EFFECTS = (
     ("total", "o", "Total effect"),
     ("direct", "s", "Direct effect"),
@@ -1140,21 +1145,6 @@ def plot_mediation_summary(
     return fig
 
 
-def _crowd(box: Any, frame_box: Any, placed: Sequence[Any], points: np.ndarray) -> float:
-    """The points under a label box; inf when it leaves the frame or meets a placed label."""
-    if (
-        box.x0 < frame_box.x0
-        or box.x1 > frame_box.x1
-        or box.y0 < frame_box.y0
-        or box.y1 > frame_box.y1
-        or any(box.overlaps(other) for other in placed)
-    ):
-        return float(np.inf)
-    inside = (points[:, 0] > box.x0) & (points[:, 0] < box.x1)
-    inside &= (points[:, 1] > box.y0) & (points[:, 1] < box.y1)
-    return float(inside.sum())
-
-
 def plot_mediation_map(
     results: Mapping[str, MediationResult],
     groups: pd.Series | Mapping[str, Any] | None = None,
@@ -1164,6 +1154,7 @@ def plot_mediation_map(
     marker_by: str | pd.Series | Mapping[Any, Any] | None = "family_group",
     alpha: float = 0.05,
     shared_scale: bool = False,
+    label_points: bool | None = None,
     x_label: str = "|Total effect|",
     y_label: str = "Indirect effect × sign of the total effect",
     max_columns: int = 3,
@@ -1220,6 +1211,10 @@ def plot_mediation_map(
         The FDR threshold of the indirect effect.
     shared_scale : bool, default=False
         One scale for all panels; by default each panel has its own.
+    label_points : bool, optional
+        Name each point (an outcome), instead of the groups. By default the
+        points of a panel get names when it has 15 or fewer, as for module
+        scores; True or False forces the names on or off.
     x_label, y_label : str
         The axis labels.
     max_columns : int, default=3
@@ -1504,7 +1499,6 @@ def plot_mediation_map(
     # fewest points under it.
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
-    rings = [(r * dx, r * dy) for r in (4, 10, 18, 28) for dx, dy in _AROUND]
     for ax, frame, share in zip(panels, frames.values(), shares, strict=True):
         points = ax.transData.transform(frame[["x", "y"]].to_numpy(dtype=float))
         frame_box = ax.get_window_extent(renderer)
@@ -1516,6 +1510,7 @@ def plot_mediation_map(
         label = ax.annotate(
             f"pooled share {_percent(share)}",
             xy=(end_x, share * end_x),
+            xytext=(0.0, 2.0),
             textcoords="offset points",
             ha="right",
             fontsize=small,
@@ -1537,6 +1532,10 @@ def plot_mediation_map(
         label.xyann = (0.0, lift)
         label.set_verticalalignment("bottom" if lift > 0 else "top")
         placed.append(label.get_window_extent(renderer))
+        if label_points if label_points is not None else len(frame) <= _FEW:  # name each point
+            spots = list(zip(frame["x"], frame["y"], strict=True))
+            _name_points(ax, spots, list(frame.index), renderer, fontsize, placed, points)
+            continue
         if groups is None:
             continue
         hits_of = {
@@ -1544,38 +1543,9 @@ def plot_mediation_map(
             for group in names
             if len(members := frame.index[group_of.reindex(frame.index).to_numpy() == group])
         }
-        for group in sorted(hits_of, key=lambda g: -len(hits_of[g])):  # large clusters first
-            hits = hits_of[group]
-            if hits.empty:
-                continue
-            spot = (float(hits["x"].median()), float(hits["y"].median()))
-            style = {"fontsize": small, "fontweight": "bold", "color": "0.1", "zorder": 6}
-            probe = ax.annotate(str(group), xy=spot, textcoords="offset points", **style)
-            spots: list[tuple[float, tuple[int, int]]] = []
-            for offset in rings:
-                probe.xyann = offset
-                probe.set_horizontalalignment(_ALIGN_X[np.sign(offset[0])])
-                probe.set_verticalalignment(_ALIGN_Y[np.sign(offset[1])])
-                box = probe.get_window_extent(renderer)
-                spots.append((_crowd(box, frame_box, placed, points), offset))
-                if spots[-1][0] == 0:
-                    break  # the first clear place, the closest to the points
-            probe.remove()
-            offset = min(spots, key=lambda t: t[0])[1]
-            far = max(abs(v) for v in offset) >= 18  # far from its points: a thin leader line
-            name = ax.annotate(
-                str(group),
-                xy=spot,
-                xytext=offset,
-                textcoords="offset points",
-                ha=_ALIGN_X[np.sign(offset[0])],
-                va=_ALIGN_Y[np.sign(offset[1])],
-                path_effects=halo,
-                arrowprops={"arrowstyle": "-", "color": "0.3", "linewidth": 0.5} if far else None,
-                **style,
-            )
-            name.set_in_layout(False)
-            placed.append(name.get_window_extent(renderer))
+        order = [g for g in sorted(hits_of, key=lambda g: -len(hits_of[g])) if len(hits_of[g])]
+        spots = [(float(hits_of[g]["x"].median()), float(hits_of[g]["y"].median())) for g in order]
+        _name_points(ax, spots, order, renderer, fontsize, placed, points, bold=True)
 
     def legend_shift(box: Any, _: Any) -> tuple[float, float]:
         """The top of the legend a fixed gap under the lowest x label, centred, inside the page."""
@@ -1589,6 +1559,169 @@ def plot_mediation_map(
         return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
 
     _move_legend(fig, legend, legend_shift, dpi)
+    _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
+    return fig
+
+
+def plot_mediation_forest(
+    results: Mapping[str, MediationResult],
+    *,
+    outcomes: Sequence[str] | None = None,
+    groups: pd.Series | Mapping[Any, Any] | None = None,
+    group_colors: Mapping[Any, Any] | None = None,
+    subtitles: Mapping[Any, str] | None = None,
+    alpha: float = 0.05,
+    show_share: bool = False,
+    x_label: str | Mapping[str, str] = "Effect (95% CI)",
+    fontsize: float = 8,
+    page: Any = "full",
+    title: str | None = None,
+    path: str | Path | None = None,
+    dpi: int = 300,
+    save_pdf: bool = False,
+    save_tiff: bool = False,
+) -> Any:
+    """Show the total, direct and indirect effect of a few outcomes, one panel per mediator.
+
+    The counterpart of :func:`~eigenradiomics.plot_miami` for a few outcomes, such
+    as module scores. Each outcome is a row; in it, the total effect (circle, top),
+    the direct effect (square) and the indirect effect (triangle, bottom), each
+    with its bootstrap 95% CI. A marker is filled in the group colour when its
+    effect has FDR < *alpha* (``p_fdr_hc3``: the HC3 test of the total and the
+    direct effect, the joint-significance test of the indirect effect, as in
+    :func:`plot_mediation_map`) and is open grey otherwise. The rows have the
+    names, swatches and subtitles of :func:`~eigenradiomics.plot_forest`, and each
+    panel its own x scale.
+
+    Parameters
+    ----------
+    results : mapping of str to MediationResult
+        The panel title of each result (for example per mediator), and the result.
+    outcomes : sequence of str, optional
+        The outcomes, in this order (default: all, in the order of the table).
+    groups : Series or mapping, optional
+        The group of each outcome (for example its module): the colour of its
+        swatch and of its filled markers.
+    group_colors : mapping, optional
+        The colour of each group (default: :func:`~eigenradiomics.module_color_map`).
+    subtitles : mapping, optional
+        A second line under the name of an outcome, in normal weight.
+    alpha : float, default=0.05
+        The FDR threshold of a filled marker.
+    show_share : bool, default=False
+        Write the share of the total effect that runs through the mediator, with
+        its bootstrap 95% CI, right of each panel; only where the total effect has
+        FDR < *alpha* (the share of a total near 0 is noise).
+    x_label : str or mapping, default="Effect (95% CI)"
+        The x label, or a mapping of panel title to label.
+    fontsize : float, default=8
+        The base of the type scale in points.
+    page : str, float or (float, float), default="full"
+        A page preset, a width in mm, or a fixed (width, height) in mm.
+    title : str, optional
+        The figure title.
+    path, dpi, save_pdf, save_tiff
+        Save the figure, as in :func:`~eigenradiomics.plot_volcano`.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+    """
+    from eigenradiomics.feature_models import _forest_panels, _forest_point, _Mark
+    from eigenradiomics.plotting import module_color_map
+
+    if not results:
+        raise ValueError("results is empty.")
+    for name, result in results.items():
+        _check_result(result, f"results[{name!r}]")
+    tables = {
+        name: result.table[result.table["status"] == "ok"].set_index(["model", "feature"])
+        for name, result in results.items()
+    }
+    first = next(iter(results.values())).table
+    rows = list(outcomes) if outcomes is not None else list(dict.fromkeys(first["feature"]))
+    if not rows:
+        raise ValueError("no outcomes to draw.")
+    swatches: dict[Any, Any] = {}
+    if groups is not None:
+        group_of = pd.Series(groups).reindex(rows)
+        colours = {**module_color_map(group_of.dropna()), **(group_colors or {})}
+        swatches = {row: colours[group_of[row]] for row in rows if pd.notna(group_of[row])}
+    labels = x_label if isinstance(x_label, Mapping) else {}
+    panels = []
+    shares: list[dict[Any, str]] = []
+    for name, table in tables.items():
+        marks = []
+        texts: dict[Any, str] = {}
+        for row in rows:
+            for (key, marker, _), offset in zip(_EFFECTS, (0.27, 0.0, -0.27), strict=True):
+                tier = {"total": "Total effect", "direct": "Direct effect"}.get(
+                    key, "Indirect effect"
+                )
+                if (tier, row) not in table.index:
+                    continue
+                record = table.loc[(tier, row)]
+                marks.append(
+                    _Mark(
+                        row,
+                        offset,
+                        float(record["effect"]),
+                        float(record["ci_low"]),
+                        float(record["ci_high"]),
+                        bool(record.get("p_fdr_hc3", np.nan) < alpha),
+                        swatches.get(row, "0.2"),
+                        marker,
+                    )
+                )
+            if show_share and ("Indirect effect", row) in table.index:
+                total = (
+                    table.loc[("Total effect", row)]
+                    if ("Total effect", row) in table.index
+                    else None
+                )
+                record = table.loc[("Indirect effect", row)]
+                if total is not None and total.get("p_fdr_hc3", np.nan) < alpha:
+                    low = record.get("proportion_mediated_ci_low", np.nan)
+                    high = record.get("proportion_mediated_ci_high", np.nan)
+                    text = f"share {_percent(float(record['proportion_mediated']))}"
+                    if np.isfinite(low) and np.isfinite(high):
+                        text += f" ({_percent(float(low))} to {_percent(float(high))})"
+                    texts[row] = text
+        panels.append(
+            (
+                str(name),
+                labels.get(str(name), x_label if isinstance(x_label, str) else "Effect (95% CI)"),
+                marks,
+            )
+        )
+        shares.append(texts)
+    blocks = [
+        [_forest_point(marker, "0.45", "0.2", label, fontsize) for _, marker, label in _EFFECTS],
+        [
+            _forest_point(
+                "o",
+                "0.3",
+                "0.1",
+                f"FDR < {alpha:g} (filled{', group colour' if swatches else ''})",
+                fontsize,
+            ),
+            _forest_point("o", "white", _OPEN_EDGE, f"FDR ≥ {alpha:g} (open)", fontsize),
+        ],
+    ]
+    fig = _forest_panels(
+        rows,
+        {row: str(row) for row in rows},
+        panels,
+        subtitles=subtitles,
+        swatches=swatches or None,
+        legend_blocks=blocks,
+        fontsize=fontsize,
+        page=page,
+        title=title,
+        side_texts=shares if show_share else None,
+        marks_per_row=3,
+        dpi=dpi,
+    )
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
     return fig
 

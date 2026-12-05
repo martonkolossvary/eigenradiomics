@@ -20,6 +20,8 @@ continuous exposure acts in a straight line. See the
 
 ::: eigenradiomics.mediation_plots.plot_mediation_map
 
+::: eigenradiomics.mediation_plots.plot_mediation_forest
+
 ::: eigenradiomics.mediation_plots.plot_mediation_groups
 
 ::: eigenradiomics.mediation_plots.plot_mediation_qq

@@ -281,6 +281,62 @@ plot_exposure_curves(shape, x_label="Marker fall (units)")
 Three knots find a bend (for example a plateau); four or five knots also find an
 S shape.
 
+## A few outcomes, such as module scores
+
+A module reducer turns hundreds of features into a few module scores, and the
+scores go into the same analyses as the features. `module_scores` scores every
+visit in one call, in SD units of a reference visit (the baseline by default),
+with the names M1, M2, ... of `rename_modules`, and orients each score so that a
+higher score means a higher value of its hub feature. Its module table gives the
+number of features, the variance the score explains at baseline, the hub feature
+(the largest |kME|), the sign rule and, with a catalog, the family mix:
+
+```python
+import pandas as pd
+from eigenradiomics import (compute_exposure_effects, joint_exposure_test, module_scores,
+                            plot_forest, plot_mediation_forest)
+
+scores, modules = module_scores(reducer, {"baseline": X0, "followup": X1}, catalog=catalog)
+result = compute_exposure_effects(scores["followup"], clinical["treated"],
+                                  baseline=scores["baseline"], model_tiers=models,
+                                  covariate_data=clinical)
+joint_exposure_test(scores["followup"], clinical["treated"], baseline=scores["baseline"],
+                    model_tiers=models, covariate_data=clinical, tier="Model 3")
+groups = pd.Series(list(modules["module"]), index=modules["module"])
+subtitles = {row.module: f"hub {row.hub_feature} · {row.n_features} features"
+             for row in modules.itertuples()}
+plot_forest(result, panels="tiers", groups=groups, subtitles=subtitles)
+plot_forest({"Treated vs control": result, "Per 1 unit": result_dose}, tier="Model 3",
+            groups=groups, x_label={"Treated vs control": "Difference (SD)",
+                                    "Per 1 unit": "SD per 1 unit"})
+plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=groups,
+                      show_share=True)
+```
+
+- `joint_exposure_test` tests that the exposure changes none of the outcomes, in
+  one robust Wald test of one tier: each outcome keeps its own design (its own
+  baseline value), and the covariance across the outcomes is a sandwich of the
+  HC3 contributions of each patient, as in seemingly unrelated regressions. It
+  gives the chi-square statistic, its df, p and n, and an F version for small
+  samples; for one outcome it equals the HC3 t test.
+- `plot_forest` draws one panel per tier of one result (`panels="tiers"`) or one
+  panel per result for one tier (a mapping of results). Each panel has its own x
+  scale and x label; the rows are all outcomes in the given order, each name after
+  a swatch of its group colour, with an optional subtitle. A filled marker in the
+  group colour means FDR < 0.05, an open grey marker FDR ≥ 0.05. The layout is in
+  millimetres on the page. One result without `panels` keeps the feature forest.
+- `plot_mediation_forest` replaces the Miami plot for a few outcomes: the total,
+  direct and indirect effect of each outcome with their 95% CIs, one panel per
+  mediator, filled by FDR (`p_fdr_hc3`). `show_share=True` writes the share with
+  its bootstrap CI, only where the total effect has FDR < 0.05; the mediation
+  table now holds that CI (`proportion_mediated_ci_low`, `proportion_mediated_ci_high`).
+- With 15 or fewer points, `plot_volcano`, `plot_effect_agreement` and
+  `plot_mediation_map` name each point, at places that never meet, with a thin
+  leader line where a name stands far; `label_points=True` or `False` forces it.
+  `color_by` (and `groups` in the map) takes a mapping of outcome to group, in
+  the module colours, and outcomes without a family get one marker shape. With
+  few points, `plot_effect_agreement` also draws each 95% CI on both axes.
+
 ## Volcano plots (1 → 3×3)
 
 `plot_volcano` draws one panel per model tier; the grid is chosen from the panel

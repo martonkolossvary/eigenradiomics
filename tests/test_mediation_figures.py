@@ -579,3 +579,15 @@ def test_the_map_height_fits_its_content_and_fills_the_page_width(titles) -> Non
     assert width <= 180.05 and height <= 170.05
     assert width == pytest.approx(180.0) or height == pytest.approx(170.0, abs=1.0)  # page full
     plt.close(fig)
+
+
+def test_the_map_raises_no_annotation_warning() -> None:
+    import warnings
+
+    results, groups, _ = _map_case(seed=10)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="You have used the textcoords")
+        fig = plot_mediation_map(results, groups)
+        plt.close(fig)
+        fig = plot_mediation_map(results, groups, label_points=True)
+        plt.close(fig)

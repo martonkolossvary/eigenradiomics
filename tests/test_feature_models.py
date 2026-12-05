@@ -792,7 +792,9 @@ def test_log2_effect_nan_for_linear_beta():
 def test_volcano_without_threshold_lines():
     res = _volcano_result(n_tiers=1)
     res.table.loc[0, ["p_value", "p_fdr"]] = [1e-4, 1e-3]  # one significant feature
-    fig = plot_volcano(res, color_by=None, marker_by="family_group", threshold_lines=False)
+    fig = plot_volcano(
+        res, color_by=None, marker_by="family_group", threshold_lines=False, label_points=False
+    )
     ax = fig.axes[0]
     assert len(ax.texts) == 0  # no line labels
     horizontal = [
@@ -911,7 +913,7 @@ def test_the_volcano_legend_fits_the_figure(n_tiers, color_by, marker_by):
 
 
 def test_volcano_reference_line_labelled_nominal():
-    fig = plot_volcano(_volcano_result(n_tiers=1), fdr_alpha=0.05)
+    fig = plot_volcano(_volcano_result(n_tiers=1), fdr_alpha=0.05, label_points=False)
     labels = [text.get_text() for text in fig.axes[0].texts]  # direct labels on the lines
     assert labels == ["p = 0.05 "]  # no significant feature, so no FDR cut line
     plt.close(fig)

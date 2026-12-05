@@ -46,6 +46,7 @@ from eigenradiomics.feature_models import (
     plot_rwas_manhattan,
     plot_volcano,
 )
+from eigenradiomics.few_outcomes import joint_exposure_test, module_scores
 from eigenradiomics.ingest import (
     MergeResult,
     PairResult,
@@ -68,6 +69,7 @@ from eigenradiomics.mediation import (
 )
 from eigenradiomics.mediation_plots import (
     plot_mediation_example,
+    plot_mediation_forest,
     plot_mediation_geometry,
     plot_mediation_groups,
     plot_mediation_map,
@@ -233,6 +235,8 @@ __all__ = [
     "association_rows",
     "plot_volcano",
     "plot_forest",
+    "module_scores",
+    "joint_exposure_test",
     "plot_volcano_grid",
     "plot_significance_upset",
     "plot_effect_agreement",
@@ -246,6 +250,7 @@ __all__ = [
     "plot_mediation_example",
     "plot_mediation_geometry",
     "plot_miami",
+    "plot_mediation_forest",
     "plot_mediation_map",
     "plot_mediation_summary",
     "plot_mediation_groups",

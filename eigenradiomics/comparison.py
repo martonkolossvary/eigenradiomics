@@ -34,16 +34,20 @@ from eigenradiomics._colors import outline_color
 from eigenradiomics._plotting import minus
 from eigenradiomics._utils import _save_figure
 from eigenradiomics.feature_models import (
+    _FEW,
     _LEGEND_PAD,
     _NONSIG_COLOR,
     _NONSIG_EDGE,
+    _SIG_HIGHLIGHT,
     _X_LABELS,
     FeatureAssociationResult,
     _block_legend,
     _check_outlier_strategy,
     _draw_volcano_panel,
+    _group_colouring,
     _hold_legend_under,
     _move_legend,
+    _name_few,
     _place_legend,
     _symmetric_xlim,
     _text_wrapper,
@@ -309,6 +313,40 @@ def _agreement_frames(
                 frame[column] = table[column]
         frames[a, b] = frame
     return frames
+
+
+def _intervals(result: FeatureAssociationResult, tier: str) -> pd.DataFrame:
+    """The 95% CI of each feature in *tier*, on the plot scale (log2 for ratios)."""
+    table = result.table
+    rows = table[(table["model"] == tier) & (table["status"] == "ok")]
+    rows = rows.drop_duplicates("feature").set_index("feature")
+    if not {"ci_low", "ci_high"} <= set(rows.columns):  # a table without CIs: no crosses
+        return pd.DataFrame({"low": np.nan, "high": np.nan}, index=rows.index)
+    return pd.DataFrame(
+        {
+            "low": _on_plot_scale(result, rows["ci_low"]),
+            "high": _on_plot_scale(result, rows["ci_high"]),
+        }
+    )
+
+
+def _draw_crosses(
+    ax: Any, frame: pd.DataFrame, color_by: str | None, color_map: Mapping[str, Any]
+) -> None:
+    """The 95% CI of each point on both axes, in its colour (grey when not significant)."""
+    for _, row in frame.iterrows():
+        if not np.isfinite(row["_x"]) or not np.isfinite(row["_y"]):
+            continue
+        colour = _NONSIG_EDGE
+        if row["_sig"]:
+            group = row[color_by] if color_by and color_by in frame else None
+            colour = outline_color(color_map.get(str(group), _SIG_HIGHLIGHT))
+        for xs, ys in (
+            ([row.get("_xlo", np.nan), row.get("_xhi", np.nan)], [row["_y"]] * 2),
+            ([row["_x"]] * 2, [row.get("_ylo", np.nan), row.get("_yhi", np.nan)]),
+        ):
+            if np.all(np.isfinite(xs + ys)):
+                ax.plot(xs, ys, color=colour, linewidth=0.7, zorder=2)
 
 
 def _agreement_limits(
@@ -723,11 +761,12 @@ def plot_effect_agreement(
     axis_labels: Mapping[str, str] | None = None,
     units: Mapping[str, str] | None = None,
     tier_labels: Mapping[str, str] | None = None,
-    color_by: str | None = "family_group",
+    color_by: str | pd.Series | Mapping[Any, Any] | None = "family_group",
     marker_by: str | None = "family_group",
     palette: Mapping[str, Any] | None = None,
     category_labels: Mapping[str, str] | None = None,
     fdr_alpha: float = 0.05,
+    label_points: bool | None = None,
     panel_letters: bool = True,
     legend_columns: int | None = None,
     fontsize: float = 8,
@@ -770,9 +809,15 @@ def plot_effect_agreement(
     tier_labels : mapping, optional
         A panel title for each tier (default: the tier name), with several tiers.
     color_by, marker_by, palette, category_labels
-        As in :func:`~eigenradiomics.feature_models.plot_volcano`.
+        As in :func:`~eigenradiomics.feature_models.plot_volcano`; *color_by* may
+        also be a Series or mapping of feature to group (for example modules,
+        in the module colours).
     fdr_alpha : float
         The FDR threshold.
+    label_points : bool, optional
+        Name each point and draw its 95% CI on both axes as a cross. By default
+        a panel with 15 or fewer points does (for example module scores); True
+        or False forces it.
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel, row by row.
     legend_columns : int, optional
@@ -807,17 +852,43 @@ def plot_effect_agreement(
     axis_labels = {**{name: name for name in names}, **(axis_labels or {})}
     units = units or {}
     tier_labels = tier_labels or {}
+    group_map = None if color_by is None or isinstance(color_by, str) else color_by
+    column = color_by if isinstance(color_by, str) else None  # the colour column
     panels = {
         (tier, a, b): frame
         for tier in tiers
         for (a, b), frame in _agreement_frames(
-            results, tier, pairs, color_by, marker_by, fdr_alpha
+            results, tier, pairs, column, marker_by, fdr_alpha
         ).items()
     }
-    limits = _agreement_limits(panels)
+    if group_map is not None:  # colour by a mapping of feature to group
+        chosen = palette
+        for key, frame in panels.items():
+            panels[key], column, chosen = _group_colouring(frame, frame.index, group_map, palette)
+        palette = chosen
+    crosses = {  # few points: the 95% CI on both axes
+        (tier, a, b): label_points if label_points is not None else len(frame) <= _FEW
+        for (tier, a, b), frame in panels.items()
+    }
+    for (tier, a, b), frame in panels.items():
+        if crosses[tier, a, b]:
+            for axis, name in (("x", a), ("y", b)):
+                bounds = _intervals(results[name], tier).reindex(frame.index)
+                frame[f"_{axis}lo"], frame[f"_{axis}hi"] = bounds["low"], bounds["high"]
+    limits = _agreement_limits(
+        {
+            key: pd.DataFrame(
+                {
+                    "_x": pd.concat([frame[c] for c in ("_x", "_xlo", "_xhi") if c in frame]),
+                    "_y": pd.concat([frame[c] for c in ("_y", "_ylo", "_yhi") if c in frame]),
+                }
+            )
+            for key, frame in panels.items()
+        }
+    )
     everything = pd.concat(panels.values(), ignore_index=True)
     color_map, marker_map, labels = _volcano_encodings(
-        everything, color_by, marker_by, palette, category_labels
+        everything, column, marker_by, palette, category_labels
     )
 
     rows, cols = len(tiers), len(pairs)
@@ -841,17 +912,19 @@ def plot_effect_agreement(
                     title,
                     axis_labels[a] if row == rows - 1 else "",
                     axis_labels[b],
-                    (color_by, marker_by, color_map, marker_map),
+                    (column, marker_by, color_map, marker_map),
                     fdr_alpha,
                     fontsize,
                 )
             )
+            if crosses[tier, a, b]:
+                _draw_crosses(axes[row, col], panels[tier, a, b], column, color_map)
             if panel_letters:
                 _letter(axes[row, col], row * cols + col)
     legend = _volcano_legend(
         fig,
         everything,
-        color_by,
+        column,
         marker_by,
         color_map,
         marker_map,
@@ -864,6 +937,12 @@ def plot_effect_agreement(
     )
     _place_legend(fig, legend, dpi)
     _clear_tick_labels(fig, list(axes.ravel()))
+    for row, tier in enumerate(tiers):  # few points: each gets its name
+        for col, (a, b) in enumerate(pairs):
+            frame = panels[tier, a, b]
+            _name_few(
+                axes[row, col], frame["_x"], frame["_y"], frame.index, label_points, fontsize
+            )
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 

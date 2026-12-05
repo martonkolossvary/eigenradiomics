@@ -1623,7 +1623,7 @@ def plot_volcano(
     result: FeatureAssociationResult,
     *,
     tiers: Sequence[str] | None = None,
-    color_by: str | None = "family_group",
+    color_by: str | pd.Series | Mapping[Any, Any] | None = "family_group",
     marker_by: str | None = None,
     palette: Mapping[str, Any] | None = None,
     category_labels: Mapping[str, str] | None = None,
@@ -1634,6 +1634,7 @@ def plot_volcano(
     outlier_strategy: str = "clip",
     core_percentile: float = 99.0,
     x_label: str | None = None,
+    label_points: bool | None = None,
     fontsize: float = 8,
     square: bool = False,
     figsize: tuple[float, float] | None = None,
@@ -1700,6 +1701,10 @@ def plot_volcano(
         points pinned to the edge); ``"include"`` shows the full range.
     core_percentile : float
         Percentile of \\|x\\| used for the "clip" x-limit.
+    label_points : bool, optional
+        Name each point. By default a panel with 15 or fewer points names them
+        (for example module scores), at places that never meet, with a thin
+        leader line where a name stands far; True or False forces it.
     x_label : str, optional
         The x-axis label (default: from the outcome type, for example "coefficient").
     fontsize : float, default=8
@@ -1742,6 +1747,7 @@ def plot_volcano(
         raise ValueError(f"plot_volcano supports 1-9 panels, got {len(panels)}.")
 
     shown = _volcano_points(result, panels, fdr_alpha)
+    shown, color_by, palette = _group_colouring(shown, shown["feature"], color_by, palette)
     color_map, marker_map, labels = _volcano_encodings(
         shown, color_by, marker_by, palette, category_labels
     )
@@ -1806,6 +1812,9 @@ def plot_volcano(
         _place_legend_beside(fig, list(flat[: len(panels)]), make_legend, dpi)
     else:
         _place_legend(fig, make_legend(), dpi)
+    for ax, tier in zip(flat, panels, strict=False):  # few points: each gets its name
+        data = shown[shown["model"].eq(tier)]
+        _name_few(ax, data["_x"], data["_y"], data["feature"], label_points, fontsize)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
 
@@ -2705,6 +2714,134 @@ def _is_nested(table: pd.DataFrame, inner: str, outer: str) -> bool:
     return bool(len(pairs)) and not pairs[inner].duplicated().any()
 
 
+#: The places of a label around its point, nearest first, and their text alignment.
+_AROUND = [(1, 1), (1, -1), (-1, 1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)]
+_ALIGN_X = {1.0: "left", -1.0: "right", 0.0: "center"}
+_ALIGN_Y = {1.0: "bottom", -1.0: "top", 0.0: "center"}
+_RINGS = [(r * dx, r * dy) for r in (4, 10, 18, 28) for dx, dy in _AROUND]
+_FEW = 15  # the most points that get a name each by default
+
+
+def _crowd(box: Any, frame_box: Any, placed: Sequence[Any], points: np.ndarray) -> float:
+    """The points under a label box; inf when it leaves the frame or meets a placed label."""
+    if (
+        box.x0 < frame_box.x0
+        or box.x1 > frame_box.x1
+        or box.y0 < frame_box.y0
+        or box.y1 > frame_box.y1
+        or any(box.overlaps(other) for other in placed)
+    ):
+        return float(np.inf)
+    inside = (points[:, 0] > box.x0) & (points[:, 0] < box.x1)
+    inside &= (points[:, 1] > box.y0) & (points[:, 1] < box.y1)
+    return float(inside.sum())
+
+
+def _name_points(
+    ax: Any,
+    spots: Sequence[tuple[float, float]],
+    names: Sequence[Any],
+    renderer: Any,
+    fontsize: float,
+    placed: list[Any],
+    points: np.ndarray,
+    *,
+    bold: bool = False,
+) -> None:
+    """Name points in data units, in order, so that no two labels meet.
+
+    Each name takes the nearest of 32 places around its point (4 rings of 8
+    directions) that stays inside the axes and clear of the boxes in *placed*,
+    with no point of *points* (display units) under it; else the least crowded
+    place. A name 18 pt or more from its point gets a thin leader line. The text
+    is 1 pt under *fontsize*, near black with a white halo; *placed* grows.
+    """
+    from matplotlib import patheffects
+
+    frame_box = ax.get_window_extent(renderer)
+    halo = [patheffects.withStroke(linewidth=2.2, foreground="white")]
+    style = {
+        "fontsize": fontsize - 1,
+        "fontweight": "bold" if bold else "normal",
+        "color": "0.1",
+        "zorder": 6,
+    }
+    for name, spot in zip(names, spots, strict=True):
+        probe = ax.annotate(
+            str(name), xy=spot, xytext=_RINGS[0], textcoords="offset points", **style
+        )
+        tries: list[tuple[float, tuple[int, int]]] = []
+        for offset in _RINGS:
+            probe.xyann = offset
+            probe.set_horizontalalignment(_ALIGN_X[np.sign(offset[0])])
+            probe.set_verticalalignment(_ALIGN_Y[np.sign(offset[1])])
+            tries.append(
+                (_crowd(probe.get_window_extent(renderer), frame_box, placed, points), offset)
+            )
+            if tries[-1][0] == 0:
+                break  # the first clear place, the closest to the point
+        probe.remove()
+        offset = min(tries, key=lambda t: t[0])[1]
+        far = max(abs(v) for v in offset) >= 18
+        label = ax.annotate(
+            str(name),
+            xy=spot,
+            xytext=offset,
+            textcoords="offset points",
+            ha=_ALIGN_X[np.sign(offset[0])],
+            va=_ALIGN_Y[np.sign(offset[1])],
+            path_effects=halo,
+            arrowprops={"arrowstyle": "-", "color": "0.3", "linewidth": 0.5} if far else None,
+            **style,
+        )
+        label.set_in_layout(False)
+        placed.append(label.get_window_extent(renderer))
+
+
+def _group_colouring(
+    frame: pd.DataFrame,
+    keys: pd.Series | pd.Index,
+    color_by: str | pd.Series | Mapping[Any, Any] | None,
+    palette: Mapping[str, Any] | None,
+) -> tuple[pd.DataFrame, str | None, Mapping[str, Any] | None]:
+    """Colour by a mapping of outcome to group (for example modules), not only by a column.
+
+    A Series or mapping as *color_by* adds the group of each row (by *keys*) as the
+    column ``_group``, with the module colours as the default palette. A column
+    name or None stays as it is.
+    """
+    if color_by is None or isinstance(color_by, str):
+        return frame, color_by, palette
+    from eigenradiomics.plotting import module_color_map
+
+    group_of = pd.Series(color_by)
+    groups = pd.Series(np.asarray(keys), index=frame.index).map(group_of)
+    frame = frame.assign(_group=groups.astype(object).where(groups.notna(), None))
+    if palette is None:
+        palette = {str(k): v for k, v in module_color_map(group_of.dropna()).items()}
+    return frame, "_group", palette
+
+
+def _name_few(
+    ax: Any,
+    xs: pd.Series,
+    ys: pd.Series,
+    names: pd.Series | Sequence[Any],
+    label_points: bool | None,
+    fontsize: float,
+) -> None:
+    """Name the points of a panel: by default when it has 15 or fewer (see _name_points)."""
+    if not len(xs) or not (label_points if label_points is not None else len(xs) <= _FEW):
+        return
+    fig = ax.figure
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    x = np.clip(np.asarray(xs, dtype=float), *ax.get_xlim())
+    y = np.asarray(ys, dtype=float)
+    points = ax.transData.transform(np.column_stack([x, y]))
+    _name_points(ax, list(zip(x, y, strict=True)), list(names), renderer, fontsize, [], points)
+
+
 def _draw_points(
     ax: Any,
     frame: pd.DataFrame,
@@ -3336,8 +3473,346 @@ def plot_rwas_manhattan(
     return fig
 
 
+@dataclass
+class _Mark:
+    """One effect with its CI in a forest panel."""
+
+    row: Any
+    offset: float  # the place in its row: 0 in the middle, +0.3 higher, -0.3 lower
+    effect: float
+    low: float
+    high: float
+    filled: bool
+    colour: Any
+    marker: str = "o"
+
+
+def _forest_panels(
+    rows: Sequence[Any],
+    names: Mapping[Any, str],
+    panels: Sequence[tuple[str, str, Sequence[_Mark]]],
+    *,
+    subtitles: Mapping[Any, str] | None,
+    swatches: Mapping[Any, Any] | None,
+    legend_blocks: Sequence[Sequence[Any]],
+    fontsize: float,
+    page: Any,
+    title: str | None = None,
+    side_texts: Sequence[Mapping[Any, str]] | None = None,
+    marks_per_row: int = 1,
+    dpi: float | None = None,
+) -> Any:
+    """Draw forest panels side by side on a millimetre page: one row per outcome.
+
+    The rows stand in the given order, each with its name (after a swatch of its
+    group colour) and an optional subtitle in normal weight under it, left of the
+    first panel. Each panel has its own x scale, x label and title, a dashed zero
+    line and light bands on every other row. A filled marker in the group colour
+    means FDR < alpha, an open grey marker FDR >= alpha; the CI is a line through
+    the marker. *side_texts* gives each panel a column of texts at its right (for
+    example the shares). The legend stands a fixed gap under the panels.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    from eigenradiomics import _heatmap_layout as hl
+    from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.plotting import _wrap_balanced
+
+    apply_science_style(base_size=fontsize)
+    width, limit, fixed = hl.page_size(page)
+    small = fontsize - 1
+    line = small * 1.3 * 25.4 / 72  # one line of a row name (mm)
+    margin, gap = 2.0, 4.0
+    swatch_of = dict(swatches or {})
+    subtitle_of = dict(subtitles or {})
+    swatch = hl.SWATCH if swatch_of else 0.0
+    indent = swatch + 1.0 if swatch else 0.0
+    two_lines = any(subtitle_of.get(r) for r in rows)
+    pitch = max((2 if two_lines else 1) * line, marks_per_row * 2.4) + 1.6  # mm per row
+    label_w = max(hl.text_width([names[r]], small) for r in rows) + indent
+    if two_lines:
+        label_w = max(
+            label_w, hl.text_width([subtitle_of.get(r, "") for r in rows], small) + indent
+        )
+    texts = list(side_texts) if side_texts is not None else [{} for _ in panels]
+    side_w = [
+        (max(hl.text_width([t.get(r, "")], small) for r in rows) + 1.5) if t else 0.0
+        for t in texts
+    ]
+    fig: Any = plt.figure(figsize=(width / 25.4, 250 / 25.4))
+    axes = []
+    for _, x_label, marks in panels:
+        ax = fig.add_axes((0.3, 0.3, 0.3, 0.4))
+        for i in range(0, len(rows), 2):  # light bands on every other row
+            ax.axhspan(-i - 0.5, -i + 0.5, color="#F2F2F2", linewidth=0, zorder=0)
+        position = {row: -k for k, row in enumerate(rows)}
+        ends = [0.0]
+        for mark in marks:
+            if mark.row not in position or not np.isfinite(mark.effect):
+                continue
+            y = position[mark.row] + mark.offset
+            edge = outline_color(mark.colour) if mark.filled else _NONSIG_EDGE
+            if np.isfinite(mark.low) and np.isfinite(mark.high):
+                ax.plot([mark.low, mark.high], [y, y], color=edge, linewidth=1.0, zorder=2)
+                ends += [mark.low, mark.high]
+            ends.append(mark.effect)
+            ax.plot(
+                mark.effect,
+                y,
+                mark.marker,
+                markersize=0.62 * fontsize,
+                markerfacecolor=mark.colour if mark.filled else "white",
+                markeredgecolor=edge,
+                markeredgewidth=0.8,
+                zorder=3,
+            )
+        low, high = min(ends), max(ends)
+        span = max(high - low, 1e-9)
+        ax.axvline(0.0, color="0.3", linestyle="--", linewidth=0.8, zorder=1)
+        ax.set_xlim(low - 0.06 * span, high + 0.06 * span)
+        ax.set_ylim(-len(rows) + 0.5, 0.5)
+        ax.set_yticks([])
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel(x_label)
+        axes.append(ax)
+    legend = _block_legend(fig, legend_blocks, fontsize, loc="upper center", anchor=(0.5, 0.5))
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    mm = 25.4 / fig.dpi
+    legend_h = legend.get_window_extent(renderer).height * mm
+    title_lines = (
+        _wrap_balanced(title, width - 2 * margin, fontsize + 1, bold=True) if title else []
+    )
+    title_h = len(title_lines) * (fontsize + 1) * 1.3 * 25.4 / 72 + (1.5 if title else 0.0)
+
+    def rooms(panel_w: float) -> tuple[float, float, float]:
+        """Set the panel titles for a panel width; return the room (mm) above,
+        under and right of the panels."""
+        for ax, (panel_title, _, _) in zip(axes, panels, strict=True):
+            lines = _wrap_balanced(panel_title, panel_w, fontsize, bold=True)
+            ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=3)
+        fig.canvas.draw()
+        boxes = [(ax.get_window_extent(renderer), ax.get_tightbbox(renderer)) for ax in axes]
+        above = max((t.y1 - f.y1) * mm for f, t in boxes)
+        under = max((f.y0 - t.y0) * mm for f, t in boxes)
+        right = max((boxes[-1][1].x1 - boxes[-1][0].x1) * mm, 0.0)
+        return above, under, right
+
+    above, under, right = rooms(50.0)
+    panel_w = 50.0
+    for _ in range(3):
+        free = width - 2 * margin - label_w - gap - sum(side_w) - (len(panels) - 1) * gap - right
+        panel_w = max(free / len(panels), 20.0)
+        above, under, right = rooms(panel_w)
+    rows_h = len(rows) * pitch
+    total_h = 2 * margin + title_h + above + rows_h + under + _LEGEND_PAD * 25.4 + legend_h
+    if limit is not None and total_h > limit + 0.5:
+        warnings.warn(
+            f"The figure needs {total_h:.0f} mm, more than the {limit:.0f} mm of the page; use "
+            "a larger page or fewer rows.",
+            stacklevel=3,
+        )
+    figure_h = max(limit, total_h) if fixed and limit is not None else total_h
+    fig.set_size_inches(width / 25.4, figure_h / 25.4)
+    top = (figure_h - total_h) / 2 + margin + title_h + above  # the top of the rows
+    x = margin + label_w + gap
+    for k, ax in enumerate(axes):
+        ax.set_position(
+            (x / width, 1 - (top + rows_h) / figure_h, panel_w / width, rows_h / figure_h)
+        )
+        for i, row in enumerate(rows):  # the texts right of the panel
+            if texts[k].get(row):
+                fig.text(
+                    (x + panel_w + 1.5) / width,
+                    1 - (top + (i + 0.5) * pitch) / figure_h,
+                    texts[k][row],
+                    ha="left",
+                    va="center",
+                    fontsize=small,
+                )
+        x += panel_w + side_w[k] + gap
+    for i, row in enumerate(rows):  # the names, after their swatches, and the subtitles
+        middle = top + (i + 0.5) * pitch
+        name_y = middle - (line / 2 if two_lines else 0.0)
+        if row in swatch_of:
+            colour = swatch_of[row]
+            fig.patches.append(
+                Rectangle(
+                    (margin / width, 1 - (name_y + swatch / 2) / figure_h),
+                    swatch / width,
+                    swatch / figure_h,
+                    transform=fig.transFigure,
+                    facecolor=colour,
+                    edgecolor=outline_color(colour),
+                    linewidth=0.4,
+                )
+            )
+        fig.text(
+            (margin + indent) / width,
+            1 - name_y / figure_h,
+            names[row],
+            ha="left",
+            va="center",
+            fontsize=small,
+            color="0.1",
+        )
+        if subtitle_of.get(row):
+            fig.text(
+                (margin + indent) / width,
+                1 - (middle + line / 2) / figure_h,
+                subtitle_of[row],
+                ha="left",
+                va="center",
+                fontsize=small,
+                color="0.25",
+            )
+    if title_lines:
+        fig.text(
+            0.5,
+            1 - margin / figure_h,
+            "\n".join(title_lines),
+            ha="center",
+            va="top",
+            fontsize=fontsize + 1,
+            fontweight="bold",
+        )
+
+    def legend_shift(box: Any, _: Any) -> tuple[float, float]:
+        """The top of the legend a fixed gap under the panels, centred on them, inside the page."""
+        edge, page_w = margin / 25.4 * fig.dpi, fig.bbox.width
+        left = (margin + label_w + gap) / width * page_w
+        right_end = (x - gap) / width * page_w
+        dx = (left + right_end) / 2 - (box.x0 + box.x1) / 2
+        dx = min(max(dx, edge - box.x0), page_w - edge - box.x1)
+        bottom = min(ax.get_tightbbox().y0 for ax in axes)
+        return dx, bottom - _LEGEND_PAD * fig.dpi - box.y1
+
+    _move_legend(fig, legend, legend_shift, dpi)
+    return fig
+
+
+def _forest_point(marker: str, face: Any, edge: Any, label: str, fontsize: float) -> Any:
+    """A legend entry of a forest marker."""
+    from matplotlib.lines import Line2D
+
+    return Line2D(
+        [0],
+        [0],
+        marker=marker,
+        linestyle="",
+        markersize=0.62 * fontsize,
+        markerfacecolor=face,
+        markeredgecolor=edge,
+        markeredgewidth=0.8,
+        label=label,
+    )
+
+
+def _forest_panel_layout(
+    result: FeatureAssociationResult | Mapping[str, FeatureAssociationResult],
+    *,
+    tier: str | None,
+    tiers: Sequence[str] | None,
+    features: Sequence[str] | None,
+    label_by: str | Callable[[pd.Series], str],
+    panels: str | None,
+    groups: pd.Series | Mapping[Any, Any] | None,
+    group_colors: Mapping[Any, Any] | None,
+    subtitles: Mapping[Any, str] | None,
+    fdr_alpha: float,
+    x_label: str | Mapping[str, str] | None,
+    fontsize: float,
+    page: Any,
+    title: str | None,
+    dpi: float | None,
+) -> Any:
+    """The panel layouts of :func:`plot_forest`: one panel per tier, or per result."""
+    from eigenradiomics.plotting import module_color_map
+
+    if isinstance(result, Mapping):
+        if panels not in (None, "results"):
+            raise ValueError("a mapping of results gives one panel per result; panels='results'.")
+        if not result:
+            raise ValueError("results is empty.")
+        sources = []
+        for name, each in result.items():
+            chosen = tier if tier is not None else each.tiers[0]
+            if chosen not in each.tiers:
+                raise ValueError(f"unknown tier {chosen!r} in {name!r}; available: {each.tiers}.")
+            sources.append((str(name), each, chosen))
+    else:
+        if panels != "tiers":
+            raise ValueError("panels must be 'tiers' for one result, or 'results' for a mapping.")
+        chosen_tiers = list(tiers) if tiers is not None else list(result.tiers)
+        for name in chosen_tiers:
+            if name not in result.tiers:
+                raise ValueError(f"unknown tier {name!r}; available: {result.tiers}.")
+        sources = [(name, result, name) for name in chosen_tiers]
+    tables = []
+    for _, each, chosen in sources:
+        part = each.table[(each.table["model"] == chosen) & (each.table["status"] == "ok")]
+        tables.append(part.drop_duplicates("feature").set_index("feature"))
+    rows = list(features) if features is not None else list(tables[0].index)  # the table order
+    absent = [row for row in rows if not any(row in table.index for table in tables)]
+    if absent or not rows:
+        raise ValueError(f"no usable fit for outcome(s): {absent[:5]}." if absent else "no rows.")
+    first = tables[0]
+
+    def name_of(row: Any) -> str:
+        if row not in first.index:
+            return str(row)
+        record = first.loc[row].copy()
+        record["feature"] = row
+        return str(label_by(record)) if callable(label_by) else str(record.get(label_by, row))
+
+    names = {row: name_of(row) for row in rows}
+    swatches: dict[Any, Any] = {}
+    if groups is not None:
+        group_of = pd.Series(groups).reindex(rows)
+        colours = {**module_color_map(group_of.dropna()), **(group_colors or {})}
+        swatches = {row: colours[group_of[row]] for row in rows if pd.notna(group_of[row])}
+    labels = x_label if isinstance(x_label, Mapping) else {}
+    panel_list = []
+    for (panel_title, _, _), table in zip(sources, tables, strict=True):
+        marks = [
+            _Mark(
+                row,
+                0.0,
+                float(table.at[row, "effect"]),
+                float(table.at[row, "ci_low"]),
+                float(table.at[row, "ci_high"]),
+                bool(table.at[row, "p_fdr"] < fdr_alpha),
+                swatches.get(row, "0.2"),
+            )
+            for row in rows
+            if row in table.index
+        ]
+        default = x_label if isinstance(x_label, str) else "Effect (95% CI)"
+        panel_list.append((panel_title, labels.get(panel_title, default), marks))
+    filled = "FDR < {:g} (filled{})".format(fdr_alpha, ", group colour" if swatches else "")
+    blocks = [
+        [
+            _forest_point("o", "0.3", "0.1", filled, fontsize),
+            _forest_point("o", "white", _NONSIG_EDGE, f"FDR ≥ {fdr_alpha:g} (open)", fontsize),
+        ]
+    ]
+    return _forest_panels(
+        rows,
+        names,
+        panel_list,
+        subtitles=subtitles,
+        swatches=swatches or None,
+        legend_blocks=blocks,
+        fontsize=fontsize,
+        page=page,
+        title=title,
+        dpi=dpi,
+    )
+
+
 def plot_forest(
-    result: FeatureAssociationResult,
+    result: FeatureAssociationResult | Mapping[str, FeatureAssociationResult],
     *,
     tier: str | None = None,
     tiers: Sequence[str] | None = None,
@@ -3348,7 +3823,12 @@ def plot_forest(
     group_by: str | None = None,
     group_order: Sequence[str] | None = None,
     fdr_alpha: float = 0.05,
-    x_label: str | None = None,
+    x_label: str | Mapping[str, str] | None = None,
+    panels: str | None = None,
+    groups: pd.Series | Mapping[Any, Any] | None = None,
+    group_colors: Mapping[Any, Any] | None = None,
+    subtitles: Mapping[Any, str] | None = None,
+    page: Any = "full",
     fontsize: float = 8,
     figsize: tuple[float, float] | None = None,
     title: str | None = None,
@@ -3357,11 +3837,21 @@ def plot_forest(
     save_pdf: bool = False,
     save_tiff: bool = False,
 ) -> plt.Figure:
-    """Draw the effect and 95% CI of selected features, one row each.
+    """Draw the effect and 95% CI of selected features or outcomes, one row each.
 
     Significance does not depend on colour: a row with an FDR below *fdr_alpha*
     gets a filled marker, the others an open one. With several *tiers*, each row
     shows one marker per tier, with its own shape, from top to bottom in tier order.
+
+    Two panel layouts serve a few outcomes, such as module scores: one panel per
+    model tier of one result (``panels="tiers"``, the counterpart of the volcano
+    of several tiers), or one panel per result for one tier (a mapping of title
+    to result, the counterpart of the volcano grid). Each panel has its own x
+    scale and x label; the rows are all outcomes in table order (or *features*),
+    each name after a swatch of its group colour (*groups*), with an optional
+    *subtitle*. A filled marker in the group colour means FDR < *fdr_alpha*, an
+    open grey marker FDR >= *fdr_alpha*. The layout is in millimetres on *page*,
+    with the legend a fixed gap under the panels.
 
     Parameters
     ----------
@@ -3389,8 +3879,23 @@ def plot_forest(
         The order of the sections (default: by the lowest p-value in each).
     fdr_alpha : float
         The FDR threshold for a filled marker.
-    x_label : str, optional
-        The x-axis label (default ``"effect (95% CI)"``).
+    x_label : str or mapping, optional
+        The x-axis label (default ``"effect (95% CI)"``); in a panel layout, a
+        mapping of panel title to label gives each panel its own.
+    panels : {"tiers", "results"}, optional
+        The panel layout: ``"tiers"`` for one panel per tier of one result;
+        ``"results"`` (or a mapping as *result*) for one panel per result.
+    groups : Series or mapping, optional
+        In a panel layout, the group of each outcome (for example its module):
+        the colour of its swatch and of its filled markers.
+    group_colors : mapping, optional
+        The colour of each group (default: :func:`~eigenradiomics.module_color_map`).
+    subtitles : mapping, optional
+        In a panel layout, a second line under the name of an outcome, in
+        normal weight (for example its hub feature and its number of features).
+    page : str, float or (float, float), default="full"
+        In a panel layout, a page preset, a width in mm, or a fixed (width,
+        height) in mm.
     fontsize : float, default=8
         The base of the type scale in points: axis labels and panel titles;
         tick labels, legends and notes are 1 pt smaller.
@@ -3406,6 +3911,26 @@ def plot_forest(
 
     from eigenradiomics._plotting import apply_science_style
 
+    if isinstance(result, Mapping) or panels is not None:  # the panel layouts, in mm
+        panel_fig: plt.Figure = _forest_panel_layout(
+            result,
+            tier=tier,
+            tiers=tiers,
+            features=features,
+            label_by=label_by,
+            panels=panels,
+            groups=groups,
+            group_colors=group_colors,
+            subtitles=subtitles,
+            fdr_alpha=fdr_alpha,
+            x_label=x_label,
+            fontsize=fontsize,
+            page=page,
+            title=title,
+            dpi=dpi,
+        )
+        _save_figure(panel_fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
+        return panel_fig
     tier = tier if tier is not None else result.tiers[0]
     shown_tiers = list(tiers) if tiers is not None else [tier]
     for name in [tier, *shown_tiers]:
@@ -3499,7 +4024,7 @@ def plot_forest(
     for index in headings:
         ax.get_yticklabels()[index].set_fontweight("bold")
     ax.set_ylim(min(positions) - 0.7, max(positions) + 0.7)
-    ax.set_xlabel(x_label or "effect (95% CI)")
+    ax.set_xlabel(x_label if isinstance(x_label, str) else "effect (95% CI)")
     ax.grid(axis="y", visible=False)
 
     def point(marker: str, face: str, label: str) -> Line2D:

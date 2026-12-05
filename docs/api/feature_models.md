@@ -16,3 +16,9 @@ Per-feature outcome association models and volcano plots. See the
 ::: eigenradiomics.feature_models.plot_volcano
 
 ::: eigenradiomics.feature_models.plot_forest
+
+## A few outcomes: module scores
+
+::: eigenradiomics.few_outcomes.module_scores
+
+::: eigenradiomics.few_outcomes.joint_exposure_test

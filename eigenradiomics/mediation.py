@@ -146,7 +146,9 @@ def compute_mediation_effects(
         The tiers ``"Total effect"``, ``"Direct effect"`` and ``"Indirect effect"``.
         The indirect rows also hold ``exposure_to_mediator`` (*a*),
         ``mediator_to_feature`` (*b*) and ``proportion_mediated`` (indirect divided
-        by total; read it only where the total effect is clear).
+        by total; read it only where the total effect is clear), with its
+        percentile bootstrap CI (``proportion_mediated_ci_low`` and
+        ``proportion_mediated_ci_high``, the share of each resample).
     """
     if n_boot < 2:
         raise ValueError(f"n_boot must be at least 2, got {n_boot}.")
@@ -247,6 +249,12 @@ def compute_mediation_effects(
                 record["exposure_to_mediator"] = point[3, j]
                 record["mediator_to_feature"] = point[4, j]
                 record["proportion_mediated"] = estimate / total if total != 0 else np.nan
+                with np.errstate(divide="ignore", invalid="ignore"):  # the share of each draw
+                    shares = draws[:, t, j] / draws[:, 0, j]
+                shares = shares[np.isfinite(shares)]
+                record["proportion_mediated_ci_low"], record["proportion_mediated_ci_high"] = (
+                    np.quantile(shares, [alpha, 1 - alpha]) if len(shares) else (np.nan, np.nan)
+                )
                 for name in _PATH_COLUMNS:
                     record[name] = tests[name][j]
             records.append(record)
@@ -257,6 +265,8 @@ def compute_mediation_effects(
         "exposure_to_mediator",
         "mediator_to_feature",
         "proportion_mediated",
+        "proportion_mediated_ci_low",
+        "proportion_mediated_ci_high",
         *_PATH_COLUMNS,
         "interaction_p_fdr",
     ]

@@ -1,0 +1,377 @@
+"""Module scores at each visit, and one joint test of an exposure on them.
+
+A module reducer turns many features into a few module scores. These two
+functions make the scores ready as the outcomes of a trial analysis:
+
+- :func:`module_scores` puts the scores of all visits on one scale, the SD of a
+  reference visit, and orients each score by the hub feature of its module.
+- :func:`joint_exposure_test` tests that an exposure has no effect on any score,
+  in one robust Wald test. Each score has the model of
+  :func:`~eigenradiomics.feature_models.compute_exposure_effects`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from numpy.typing import NDArray
+from scipy import stats
+
+from eigenradiomics.catalog import FeatureCatalog
+from eigenradiomics.feature_models import _align, _build_tiers, _design
+from eigenradiomics.plotting import rename_modules
+
+
+def module_scores(
+    reducer: Any,
+    visits: Mapping[str, pd.DataFrame],
+    *,
+    reference: str | None = None,
+    catalog: FeatureCatalog | pd.DataFrame | None = None,
+    unassigned_label: Any = "grey",
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """Score each module at each visit, in SD units of a reference visit.
+
+    The function scores each visit with ``reducer.transform``. It centres each
+    score on its mean in the reference visit and divides it by its SD in the
+    reference visit (ddof=1). All visits use these same two constants, so an
+    effect on a score is in reference SD units. The function also orients each
+    score: a higher score means a higher value of the hub feature of the module.
+
+    Parameters
+    ----------
+    reducer : BaseModuleReducer
+        A fitted module reducer with one score for each module, for example
+        :class:`~eigenradiomics.reducers.WGCNAReducer` with
+        ``n_module_components=1``.
+    visits : mapping of str to pandas.DataFrame
+        The samples x features table of each visit, for example
+        ``{"baseline": X0, "followup": X1}``. Each table must have all the
+        features of the reducer. The function ignores other columns.
+    reference : str, optional
+        The visit that sets the scale. The default is the first visit.
+    catalog : FeatureCatalog or pandas.DataFrame, optional
+        A feature catalog with a ``family_group`` column. It adds the column
+        ``family_mix``.
+    unassigned_label : default="grey"
+        The label of the features in no module. These features give no score.
+
+    Returns
+    -------
+    scores : dict of str to pandas.DataFrame
+        The scores of each visit, with the index of its table. There is one
+        column for each module, named M1, M2, ... by
+        :func:`~eigenradiomics.plotting.rename_modules` (largest module first).
+    modules : pandas.DataFrame
+        One row for each module, in the order M1, M2, .... The columns are:
+
+        - ``module``: the new name (M1, M2, ...).
+        - ``label``: the label of the module in the reducer.
+        - ``n_features``: the number of features in the module.
+        - ``variance_explained``: the mean over the module features of the
+          squared Pearson correlation with the score in the reference visit
+          (the ``varExplained`` of WGCNA).
+        - ``hub_feature``: the module feature with the largest absolute
+          correlation with the score in the reference visit (the largest |kME|).
+        - ``hub_kme``: the correlation of the hub feature with the oriented
+          score. It is always positive.
+        - ``sign``: the meaning of a higher score, for example
+          ``"higher score: higher f03"``.
+        - ``flipped``: True when the score is the negative of
+          ``reducer.transform``.
+        - ``family_mix`` (with a *catalog* only): the number of module features
+          in each family group, largest first, for example
+          ``"Texture 12, Intensity 5, Morphology 1"``. A feature without a
+          family group counts as ``"unknown"``.
+
+        Each correlation uses the samples where the feature has a value.
+
+    Raises
+    ------
+    ValueError
+        If the reducer is not fitted, or gives more than one score for a
+        module. If *visits* is empty, *reference* is not a visit, or a visit
+        lacks a feature of the reducer. If a score does not vary in the
+        reference visit.
+    """
+    if not hasattr(reducer, "module_labels_"):
+        raise ValueError("the reducer is not fitted; call its fit method first.")
+    if not visits:
+        raise ValueError("visits is empty; give at least one visit.")
+    reference = next(iter(visits)) if reference is None else reference
+    if reference not in visits:
+        raise ValueError(
+            f"the reference {reference!r} is not a visit; the visits are {list(visits)}."
+        )
+    features = list(reducer.feature_names_in_)
+    raw = {}
+    for visit, X in visits.items():
+        absent = pd.Index(features).difference(X.columns)
+        if len(absent):
+            raise ValueError(
+                f"the visit {visit!r} lacks {len(absent)} feature(s) of the reducer, "
+                f"e.g. {list(absent[:3])}."
+            )
+        raw[visit] = reducer.transform(X[features])
+    if raw[reference].shape[1] != len(reducer.module_names_):
+        raise ValueError(
+            "module_scores needs one score for each module; fit the reducer with "
+            "n_module_components=1."
+        )
+
+    labels = list(reducer.module_labels_)
+    renamed = rename_modules(labels, unassigned_label=unassigned_label)
+    names = dict(zip(labels, renamed, strict=True))
+    modules = sorted(
+        (label for label in names if label != unassigned_label),
+        key=lambda label: int(names[label][1:]),
+    )
+    column = {label: j for j, label in enumerate(reducer.module_names_)}
+    no_score = [label for label in modules if label not in column]
+    if no_score:
+        raise ValueError(f"the module(s) {no_score[:3]} give no score; check unassigned_label.")
+
+    groups = None
+    if catalog is not None:
+        frame = (
+            catalog.frame if isinstance(catalog, FeatureCatalog) else FeatureCatalog(catalog).frame
+        )
+        if "family_group" not in frame.columns:
+            raise ValueError("the catalog has no family_group column.")
+        groups = frame.set_index("feature")["family_group"]
+
+    X_ref = visits[reference]
+    constants, rows = {}, []
+    for label in modules:
+        score = raw[reference][:, column[label]]
+        mean, sd = score.mean(), score.std(ddof=1)
+        # A rounding error can give a constant score a tiny SD; one sample gives NaN.
+        if not sd > 1e-12 * np.abs(score).max():
+            raise ValueError(
+                f"the score of module {names[label]} does not vary in the reference visit."
+            )
+        members = list(reducer.feature_names_in_[reducer.module_assignments_[label]])
+        r = X_ref[members].corrwith(pd.Series(score, index=X_ref.index))
+        hub = r.abs().idxmax()
+        sign = -1.0 if r[hub] < 0 else 1.0
+        constants[label] = (mean, sd, sign)
+        row = {
+            "module": names[label],
+            "label": label,
+            "n_features": len(members),
+            "variance_explained": float((r**2).mean()),
+            "hub_feature": hub,
+            "hub_kme": abs(float(r[hub])),
+            "sign": f"higher score: higher {hub}",
+            "flipped": sign < 0,
+        }
+        if groups is not None:
+            row["family_mix"] = _family_mix(members, groups)
+        rows.append(row)
+
+    scores = {
+        visit: pd.DataFrame(
+            {
+                names[label]: sign * (raw[visit][:, column[label]] - mean) / sd
+                for label, (mean, sd, sign) in constants.items()
+            },
+            index=X.index,
+        )
+        for visit, X in visits.items()
+    }
+    columns = ["module", "label", "n_features", "variance_explained", "hub_feature"]
+    columns += ["hub_kme", "sign", "flipped", *(["family_mix"] if groups is not None else [])]
+    return scores, pd.DataFrame(rows, columns=columns)
+
+
+def _family_mix(features: Sequence[str], groups: pd.Series) -> str:
+    """Count the features in each family group, largest first: "Texture 12, Intensity 5"."""
+    counts = groups.reindex(features).fillna("unknown").value_counts()
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], str(item[0])))
+    return ", ".join(f"{group} {count}" for group, count in ordered)
+
+
+def joint_exposure_test(
+    followup: pd.DataFrame,
+    exposure: pd.Series,
+    *,
+    baseline: pd.DataFrame | None = None,
+    model: str = "ancova",
+    tier: str | None = None,
+    model_tiers: Mapping[str, Sequence[str]] | None = None,
+    adjust_for: Sequence[str] | None = None,
+    covariate_data: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Test that an exposure has no effect on any outcome, in one robust Wald test.
+
+    For each outcome column of *followup*, the function fits the model of
+    :func:`~eigenradiomics.feature_models.compute_exposure_effects` in one
+    tier: an OLS of the outcome on an intercept, the exposure, the baseline
+    value of the outcome (``model="ancova"``) and the covariates of the tier.
+    All fits use the samples that are complete for every outcome.
+
+    The joint covariance of the exposure coefficients b = (b_1, ..., b_m) is a
+    sandwich across the outcomes, as in seemingly unrelated regressions. The
+    contribution of sample i to b_j is
+    psi_ij = [(X_j'X_j)^-1 x_ij]_exposure * e_ij / (1 - h_ij) (HC3 type), with
+    the residual e_ij and the leverage h_ij. Then V_jk = sum_i psi_ij psi_ik,
+    and the Wald statistic W = b' V^-1 b has m degrees of freedom. For one
+    outcome, V is the HC3 variance and W is the square of the HC3 t statistic.
+
+    Parameters
+    ----------
+    followup : pandas.DataFrame
+        One row per unit, one column per outcome, for example the follow-up
+        scores of :func:`module_scores`.
+    exposure : pandas.Series
+        The numeric exposure of each unit (0/1 or continuous), aligned to
+        *followup* by index.
+    baseline : pandas.DataFrame, optional
+        The baseline values of the same outcomes, aligned by index. The
+        ``"ancova"`` and ``"change"`` models need them.
+    model : {"ancova", "change", "followup"}
+        The outcome model, as in ``compute_exposure_effects``.
+    tier : str, optional
+        The model tier to test. The default is the first tier.
+    model_tiers, adjust_for, covariate_data : optional
+        The covariate tiers and their data, as in ``compute_exposure_effects``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row with these columns: ``tier``, ``n_outcomes`` (m), ``n`` (the
+        samples used), ``statistic`` (W), ``df`` (m), ``p_value`` (chi-square
+        with m df), ``f_statistic`` (W / m), ``df_denominator`` (n - k, with k
+        the number of columns of each design) and ``p_f`` (the upper tail of
+        F(m, n - k)). The F test is more conservative in a small sample. For
+        one outcome, ``p_f`` is the two-sided t p-value of
+        ``compute_exposure_effects``.
+
+    Raises
+    ------
+    ValueError
+        For the input errors of ``compute_exposure_effects``, an unknown tier,
+        fewer than k + 2 complete samples, a rank-deficient design, or a
+        singular V.
+    KeyError
+        If a covariate column is not in *covariate_data*.
+    """
+    tier, coef, contributions, k = _exposure_contributions(
+        followup,
+        exposure,
+        baseline=baseline,
+        model=model,
+        tier=tier,
+        model_tiers=model_tiers,
+        adjust_for=adjust_for,
+        covariate_data=covariate_data,
+    )
+    n, m = contributions.shape
+    cov = contributions.T @ contributions
+    if not np.isfinite(cov).all() or np.linalg.matrix_rank(cov) < m:
+        raise ValueError(
+            "the joint covariance of the exposure effects is singular or not finite; "
+            "test fewer outcomes, or outcomes that are less alike."
+        )
+    statistic = float(coef @ np.linalg.solve(cov, coef))
+    row = {
+        "tier": tier,
+        "n_outcomes": m,
+        "n": n,
+        "statistic": statistic,
+        "df": m,
+        "p_value": float(stats.chi2.sf(statistic, m)),
+        "f_statistic": statistic / m,
+        "df_denominator": n - k,
+        "p_f": float(stats.f.sf(statistic / m, m, n - k)),
+    }
+    return pd.DataFrame([row])
+
+
+def _exposure_contributions(
+    followup: pd.DataFrame,
+    exposure: pd.Series,
+    *,
+    baseline: pd.DataFrame | None,
+    model: str,
+    tier: str | None,
+    model_tiers: Mapping[str, Sequence[str]] | None,
+    adjust_for: Sequence[str] | None,
+    covariate_data: pd.DataFrame | None,
+) -> tuple[str, NDArray, NDArray, int]:
+    """Fit the OLS of each outcome on the samples complete for every outcome.
+
+    The checks and the design are those of ``compute_exposure_effects``.
+    Returns the tier, the exposure coefficient of each outcome (in raw units),
+    the contribution of each sample to each coefficient (samples x outcomes),
+    and the number of columns of each design.
+    """
+    if model not in ("ancova", "change", "followup"):
+        raise ValueError(f"model must be 'ancova', 'change' or 'followup', got {model!r}.")
+    if model != "followup" and baseline is None:
+        raise ValueError(f"model={model!r} needs the baseline values.")
+    if not isinstance(followup, pd.DataFrame) or followup.shape[1] == 0:
+        raise ValueError("followup must be a pandas DataFrame with one column per outcome.")
+    if baseline is not None:
+        absent = followup.columns.difference(baseline.columns)
+        if len(absent):
+            raise ValueError(f"baseline lacks {len(absent)} outcome(s), e.g. {list(absent[:3])}.")
+        baseline = _align(baseline, followup.index, "baseline")
+    exposure = _align(pd.to_numeric(exposure, errors="raise"), followup.index, "exposure")
+
+    tiers = _build_tiers(model_tiers, adjust_for)
+    covariate_cols = sorted({col for cols in tiers.values() for col in cols})
+    covariates = pd.DataFrame(index=followup.index)
+    if covariate_cols:
+        if covariate_data is None:
+            raise ValueError("covariate_data is needed for covariate tiers.")
+        missing = [col for col in covariate_cols if col not in covariate_data.columns]
+        if missing:
+            raise KeyError(f"covariate column(s) not found: {', '.join(missing[:5])}.")
+        covariates = _align(covariate_data[covariate_cols], followup.index, "covariate data")
+        covariates = covariates.apply(pd.to_numeric, errors="raise")
+    tier = next(iter(tiers)) if tier is None else tier
+    if tier not in tiers:
+        raise ValueError(f"tier {tier!r} is not a model tier; the tiers are {list(tiers)}.")
+
+    outcomes = followup
+    if model == "change":
+        outcomes = followup - baseline[followup.columns]  # type: ignore[index]
+    outcomes = outcomes.apply(pd.to_numeric, errors="coerce")
+    work = pd.concat([exposure.rename("__exposure__"), covariates[tiers[tier]]], axis=1)
+    parts = [outcomes, work]
+    base = None
+    if model == "ancova":
+        base = baseline[followup.columns]  # type: ignore[index]
+        base = base.apply(pd.to_numeric, errors="coerce")
+        parts.append(base)
+    complete = pd.concat(parts, axis=1).notna().all(axis=1)
+    work = work[complete]
+
+    terms = (["__baseline__"] if base is not None else []) + list(tiers[tier])
+    k = 2 + len(terms)
+    if len(work) < k + 2:
+        raise ValueError(
+            f"the joint test needs at least {k + 2} samples that are complete for every "
+            f"outcome; got {len(work)}."
+        )
+    coefs, contributions = [], []
+    for col in followup.columns:
+        subset = work if base is None else work.assign(__baseline__=base.loc[complete, col])
+        design, sd = _design(subset, "__exposure__", terms)
+        if not np.isfinite(design).all() or np.linalg.matrix_rank(design) < k:
+            raise ValueError(
+                f"the design of outcome {col!r} is rank-deficient or not finite: the exposure "
+                "is constant, or collinear with the other terms."
+            )
+        y = outcomes.loc[complete, col].to_numpy(dtype=float)
+        pinv = np.linalg.pinv(design)  # row 1 holds [(X'X)^-1 x_i]_exposure for each sample i
+        resid = y - design @ (pinv @ y)
+        leverage = np.einsum("ij,ji->i", design, pinv)
+        # The design scales the exposure by its SD; dividing by the SD gives raw units.
+        coefs.append(pinv[1] @ y / sd)
+        contributions.append(pinv[1] * resid / (1.0 - leverage) / sd)
+    return tier, np.asarray(coefs), np.column_stack(contributions), k

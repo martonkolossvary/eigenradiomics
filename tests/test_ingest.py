@@ -239,14 +239,14 @@ class TestPairObservations:
         table = pd.DataFrame(
             {
                 "patient": ["p1", "p1", "p1", "p1"],
-                "plaque": ["a", "a", "b", "b"],
+                "lesion": ["a", "a", "b", "b"],
                 "visit": ["baseline", "followup", "baseline", "followup"],
                 "image": ["i1", "i2", "i3", "i4"],
             }
         )
         result = pair_observations(
             table,
-            key=["patient", "plaque"],
+            key=["patient", "lesion"],
             member="visit",
             first="baseline",
             second="followup",
@@ -254,7 +254,7 @@ class TestPairObservations:
         )
         assert list(result.pairs.columns) == [
             "patient",
-            "plaque",
+            "lesion",
             "image_baseline",
             "image_followup",
         ]

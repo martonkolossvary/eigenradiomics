@@ -2,7 +2,7 @@
 
 Radiomics templates compute the same feature under several settings, and some
 settings give exactly the same values (for example two bin settings of a texture
-feature on a plaque with few grey levels). Other pairs differ only by a straight
+feature on a lesion with few grey levels). Other pairs differ only by a straight
 line: IBSI defines the GLCM sum average as twice the joint average, and two
 yes/no features with the same pattern differ only in their two codes. A constant
 or nearly constant feature carries little or no information. All these kinds

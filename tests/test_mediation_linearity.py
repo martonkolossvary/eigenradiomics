@@ -140,7 +140,7 @@ def test_linearity_finds_a_bend_and_draws_curves(tmp_path):
     assert (curve["spline_low"] <= curve["spline"]).all()
 
     fig = plot_exposure_curves(
-        result, label_by={"bent": "Bent"}, ncols=3, x_label="LDL-C fall", path=tmp_path / "c.png"
+        result, label_by={"bent": "Bent"}, ncols=3, x_label="Lab A fall", path=tmp_path / "c.png"
     )
     assert (tmp_path / "c.png").exists()
     assert fig.axes[0].get_title().startswith("Bent")

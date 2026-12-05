@@ -864,7 +864,7 @@ def test_upset_legend_fits_the_width_a_fixed_gap_under_the_dots(n_results, figsi
 # The faults found in real use of the first fixes, rebuilt with synthetic text
 # of the same lengths.
 LONG_MEDIATOR = "Tissue volume change, adjusted (log ratio)"  # 42 characters
-SHORT_MEDIATOR = "Marker fall, adjusted (mmol/L)"
+SHORT_MEDIATOR = "Marker fall, adjusted (per SD)"
 
 
 @pytest.mark.parametrize("n", [3, 6])
@@ -1472,7 +1472,7 @@ def test_overview_wraps_never_change_the_pair_grid() -> None:
         return FeatureAssociationResult(table=table, outcome_type="continuous", tiers=["M3"])
 
     results = {"Whole": result(0.25), "Shell": result(0.2), "Core": result(0.08)}
-    axis = {name: "Lipid reduction\n(SD per 1 mmol/L)" for name in results}  # 15 and 17
+    axis = {name: "Marker decrease\n(SD per 1 unit A)" for name in results}  # 15 and 17
     fig = _quiet(
         lambda: plot_agreement_overview(
             results,
@@ -1486,7 +1486,7 @@ def test_overview_wraps_never_change_the_pair_grid() -> None:
     )
     pairs = [ax for ax in fig.axes if " vs " in ax.get_title().replace("\n", " ")]
     assert len(pairs) == 3 and len({round(ax.get_position().y0, 3) for ax in pairs}) == 1
-    assert all(ax.get_ylabel() == "Lipid reduction\n(SD per 1 mmol/L)" for ax in pairs)
+    assert all(ax.get_ylabel() == "Marker decrease\n(SD per 1 unit A)" for ax in pairs)
     layout = measure(fig)
     assert layout.bands == [] and layout.overlaps == []
     plt.close(fig)

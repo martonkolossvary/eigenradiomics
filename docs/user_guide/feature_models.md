@@ -73,7 +73,7 @@ result = compute_exposure_effects(
     followup[features],           # one row per patient: the follow-up values
     clinical["treated"],          # the exposure (1 or 0), aligned by index
     baseline=baseline[features],  # the baseline values of the same features
-    model_tiers={"Adjusted": ["age", "female", "ldl_baseline"]},
+    model_tiers={"Adjusted": ["age", "female", "marker_baseline"]},
     covariate_data=clinical,
     catalog=catalog,
 )
@@ -82,7 +82,7 @@ plot_forest(result, top=20, label_by="feature_name")
 ```
 
 The effect is the difference in the feature between the exposure groups at the
-same baseline value. With `groups` (for example the patient of each plaque), the
+same baseline value. With `groups` (for example the patient of each lesion), the
 model has a random intercept for the group. The result is a
 `FeatureAssociationResult`, so `plot_volcano`, `to_excel` and the heatmap tracks
 work as below. `grouped_summary(by)` counts the features with an FDR below 0.05 per
@@ -124,14 +124,14 @@ shape:
 ```python
 models = {
     "Model 1: baseline value": [],
-    "Model 2: + clinical factors": ["age", "female", "ldl_baseline"],
-    "Model 3: + plaque volume": ["age", "female", "ldl_baseline", "log_plaque_volume"],
+    "Model 2: + clinical factors": ["age", "female", "marker_baseline"],
+    "Model 3: + lesion volume": ["age", "female", "marker_baseline", "log_lesion_volume"],
 }
 result = compute_exposure_effects(followup[features], clinical["treated"], baseline=baseline[features],
                                   model_tiers=models, covariate_data=clinical, catalog=catalog)
 plot_forest(
     result,
-    tier="Model 3: + plaque volume",  # chooses and orders the rows
+    tier="Model 3: + lesion volume",  # chooses and orders the rows
     tiers=list(models),               # drawn in each row
     one_per="feature_name",           # the best bin setting of each base feature
     group_by="family_group",          # a bold section per large IBSI group
@@ -158,13 +158,13 @@ from eigenradiomics import baseline_table, plot_flow_diagram
 table_1 = baseline_table(
     patients, "treated",
     {"age": "Age, years", "female": "Female sex", "center": "Center"},
-    group_labels={1: "Statin", 0: "No statin"},
+    group_labels={1: "Treated", 0: "Untreated"},
     categorical=["center"],
 )
 plot_flow_diagram(
-    [("355 patients", "2 left out: duplicate images"), "353 patients"],
-    {"Statin": [("157 patients", "1 left out: missing covariate"), "156 analysed"],
-     "No statin": [("171 patients", "2 left out: missing covariate"), "169 analysed"]},
+    [("300 patients", "2 left out: duplicate images"), "298 patients"],
+    {"Treated": [("150 patients", "1 left out: missing covariate"), "149 analysed"],
+     "Untreated": [("148 patients", "2 left out: missing covariate"), "146 analysed"]},
     path="flow_diagram.png",
 )
 ```
@@ -182,8 +182,8 @@ can show all three in each row:
 from eigenradiomics import compute_mediation_effects, plot_forest
 
 paths = compute_mediation_effects(
-    followup[features], clinical["statin"], clinical["ldl_reduction"],
-    baseline=baseline[features], adjust_for=["age", "female", "ldl_baseline"],
+    followup[features], clinical["treated"], clinical["marker_fall"],
+    baseline=baseline[features], adjust_for=["age", "female", "marker_baseline"],
     covariate_data=clinical, n_boot=1000, catalog=catalog,
 )
 plot_forest(paths, tier="Total effect", tiers=paths.tiers, top=20)
@@ -244,10 +244,10 @@ the straight line (dashed), one panel per feature:
 ```python
 from eigenradiomics import compute_exposure_linearity, plot_exposure_curves
 
-shape = compute_exposure_linearity(followup[top], clinical["ldl_reduction"],
+shape = compute_exposure_linearity(followup[top], clinical["marker_fall"],
                                    baseline=baseline[top], adjust_for=["age"],
                                    covariate_data=clinical, reference=0.0)
-plot_exposure_curves(shape, x_label="LDL-C reduction, mmol/L")
+plot_exposure_curves(shape, x_label="Marker fall (units)")
 ```
 
 Three knots find a bend (for example a plateau); four or five knots also find an

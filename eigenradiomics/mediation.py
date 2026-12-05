@@ -119,7 +119,7 @@ def compute_mediation_effects(
     exposure : pandas.Series
         The exposure (numeric), aligned to *followup* by index.
     mediator : pandas.Series
-        The mediator (numeric, for example the fall in LDL-C), aligned by index.
+        The mediator (numeric, for example the fall in a blood marker), aligned by index.
     baseline : pandas.DataFrame, optional
         The baseline values of the same features. Each feature then has its own
         baseline value as a covariate in all three models.

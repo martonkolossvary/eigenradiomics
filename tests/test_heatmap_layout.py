@@ -93,9 +93,9 @@ def _network(rng: np.random.Generator, n: int, n_modules: int, unassigned: float
     return frame, z, pd.Series(labels, index=names)
 
 
-CLIN = ["Age", "Female sex", "BMI", "Systolic BP", "Diabetes", "Smoking history", "LDL-C"]
-VOL = ["Plaque volume", "NCP volume", "CP volume", "Number of plaques"]
-CHG = ["Volume (log ratio)", "LDL-C fall"]
+CLIN = ["Age", "Female sex", "BMI", "Systolic BP", "Diabetes", "Smoking history", "Lab A"]
+VOL = ["Lesion volume", "Rim volume", "Core volume", "Number of lesions"]
+CHG = ["Volume (log ratio)", "Lab A fall"]
 
 
 def _figure(
@@ -130,7 +130,7 @@ def _figure(
         if long_titles:
             titles = [
                 "Clinical risk factors at the baseline visit",
-                "Plaque volumes",
+                "Lesion volumes",
                 "Change over one year of treatment",
                 "Other",
             ]
@@ -305,7 +305,7 @@ def test_group_titles_of_any_length_never_overlap() -> None:
     corr = pd.DataFrame(rng.uniform(-1, 1, (60, 5)), index=sim.index, columns=list("abcde"))
     groups = {
         "Clinical risk factors at the baseline visit": ["a"],
-        "Plaque volumes": ["b", "c"],
+        "Lesion volumes": ["b", "c"],
         "Change over one year of treatment": ["d", "e"],
     }
     fig = plot_clustered_heatmap(
@@ -318,7 +318,7 @@ def test_group_titles_of_any_length_never_overlap() -> None:
 def test_long_variable_names_push_the_legend_down() -> None:
     rng = np.random.default_rng(5)
     sim, z, labels = _network(rng, 80, 4, 0.1, False)
-    long_name = "Change in non-calcified plaque volume over one year"
+    long_name = "Change in the volume of the lesion rim over one year"
     corr = pd.DataFrame(
         rng.uniform(-1, 1, (80, 3)), index=sim.index, columns=["Age", "BMI", long_name]
     )

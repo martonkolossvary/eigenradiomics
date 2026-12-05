@@ -1,7 +1,7 @@
 """Remove the part of each feature that a size measure predicts.
 
 Many radiomic features follow the size of the region (for example the volume of a
-plaque). To ask whether a feature changes beyond what the size change predicts,
+lesion). To ask whether a feature changes beyond what the size change predicts,
 fit each feature on the size in a reference set (for example the baseline images,
 before any treatment), then subtract the fitted size part at every visit with the
 size of that visit. The coefficients come from the reference set only, so later

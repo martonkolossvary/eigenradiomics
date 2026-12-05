@@ -238,7 +238,7 @@ from eigenradiomics import CorrPanel, compute_clinical_correlations
 corr = compute_clinical_correlations(X, clinical, min_pairs=20)
 panel = CorrPanel(
     corr,
-    groups={"Clinical": ["age", "sex", "ldl"], "Volumes": ["plaque_volume"]},
+    groups={"Clinical": ["age", "sex", "bmi"], "Volumes": ["lesion_volume"]},
     align=kme,                       # each row in its module's direction
     label="Aligned Spearman r",
 )

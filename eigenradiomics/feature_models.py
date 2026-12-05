@@ -1212,13 +1212,13 @@ def compute_exposure_effects(
     unit of exposure (for a 0/1 exposure, between the two groups at the same
     baseline value and covariates), in the units of the feature. Without
     *groups* the fit is OLS with HC3 robust standard errors and t-based
-    intervals; with *groups* (for example the patient of each plaque) it is an
+    intervals; with *groups* (for example the patient of each lesion) it is an
     exact REML random-intercept model with z-based intervals.
 
     Parameters
     ----------
     followup : pandas.DataFrame
-        One row per unit (patient or plaque), one column per feature: the values
+        One row per unit (patient or lesion), one column per feature: the values
         at follow-up.
     exposure : pandas.Series
         The exposure of each unit (numeric, for example 1 = treated, 0 = not),

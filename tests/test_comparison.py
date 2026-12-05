@@ -151,7 +151,7 @@ def test_effect_agreement_lines_and_r():
 
 
 def test_effect_agreement_pairs_with_other_features():
-    # Two pairs of results with no shared feature (for example two plaque components):
+    # Two pairs of results with no shared feature (for example two lesion components):
     # each panel shows the features of its own pair.
     results = _results()
     other = {}

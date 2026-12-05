@@ -1,6 +1,6 @@
 # Multiple Factor Analysis and Block-wise Reduction
 
-Radiomic features come in blocks: families, image filters, regions (plaque
+Radiomic features come in blocks: families, image filters, regions (lesion
 components, fat) or modalities. In a plain PCA, a block of 1,000 correlated
 texture features outweighs 14 shape features. Two tools give each block its
 due weight.

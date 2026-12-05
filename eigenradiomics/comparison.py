@@ -1,6 +1,6 @@
 """Compare the feature results of several exposures side by side.
 
-Each function takes a mapping from a name (for example "Statin vs no statin") to a
+Each function takes a mapping from a name (for example "Treated vs untreated") to a
 :class:`~eigenradiomics.feature_models.FeatureAssociationResult` of the same features
 and model tiers, for example the primary, secondary and tertiary comparisons of a
 trial analysis.
@@ -290,7 +290,7 @@ def _agreement_frames(
     """The points of each pair: the plotted effects, both-significant flags and categories.
 
     Each pair on its own: a panel shows the features fitted in its two results,
-    even when other results have other features (for example another plaque
+    even when other results have other features (for example another lesion
     component). Ratios are on the log2 scale.
     """
     frames = {}

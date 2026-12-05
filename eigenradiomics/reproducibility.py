@@ -156,7 +156,7 @@ def compute_reproducibility(
         column names / a :class:`FeatureCatalog`.
     groups : str, pandas Series or array-like, optional
         Cluster labels for a cluster bootstrap (e.g. one patient label per
-        plaque-visit row). A string names a column or index level; a column used
+        lesion-visit row). A string names a column or index level; a column used
         this way is not analysed as a feature. A Series aligns by row key for
         named datasets; other array-likes are positional. When omitted, the first
         level of a MultiIndex is used. Missing labels raise an error.

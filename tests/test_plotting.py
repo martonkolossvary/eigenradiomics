@@ -668,11 +668,11 @@ def test_text_is_7_pt_and_the_heatmap_is_square():
     from matplotlib.text import Text
 
     df, z, lab = _blocks()
-    corr = pd.DataFrame(0.3, index=df.index, columns=["Age", "LDL-C", "Change: plaque volume"])
+    corr = pd.DataFrame(0.3, index=df.index, columns=["Age", "Lab A", "Change: lesion volume"])
     fig = plot_clustered_heatmap(
         df, linkage=z, cluster_labels=lab, top=[Strip(lab.rename("Family group"))],
         bottom=[Bar(pd.Series(_values(30), index=df.index), title="-log10 p\n(Model 3)")],
-        right=CorrPanel(corr, groups={"Clinical": ["Age", "LDL-C"], "Change": [corr.columns[2]]}),
+        right=CorrPanel(corr, groups={"Clinical": ["Age", "Lab A"], "Change": [corr.columns[2]]}),
         title="A title",
     )  # fmt: skip
     width, height = fig.get_size_inches()
@@ -722,7 +722,7 @@ def test_runs_keep_missing_labels_apart():
 
 def _associations():
     modules = ["blue", "turquoise", "grey"]
-    traits = ["Age", "LDL-C"]
+    traits = ["Age", "Lab A"]
     r = pd.DataFrame([[0.36, -0.0004], [-0.45, np.nan], [0.1, 0.2]], index=modules, columns=traits)
     p_fdr = pd.DataFrame(
         [[0.01, 0.9], [0.001, np.nan], [0.5, 0.04]], index=modules, columns=traits

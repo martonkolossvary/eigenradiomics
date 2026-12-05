@@ -104,10 +104,10 @@ from eigenradiomics import (compute_score_correlations, plot_score_correlations,
 
 table = compute_score_correlations(
     scores,                                # samples x scores at baseline
-    clinical[["age", "female", "bmi", "plaque_volume", "volume_change"]],
+    clinical[["age", "female", "bmi", "lesion_volume", "volume_change"]],
     change_scores=followup_scores - scores,
     change_variables=clinical[["volume_change"]],
-    groups={"Clinical": ["age", "female", "bmi"], "Volumes": ["plaque_volume"],
+    groups={"Clinical": ["age", "female", "bmi"], "Volumes": ["lesion_volume"],
             "Change": ["volume_change"]},
 )
 fig = plot_score_correlations(table, sizes=labels.value_counts(), score_title="Module scores")

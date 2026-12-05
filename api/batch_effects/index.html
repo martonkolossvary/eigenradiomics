@@ -4149,7 +4149,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-918" name="__codelineno-0-918"></a><span class="sd">    fig : matplotlib.pyplot.Figure</span>
 <a id="__codelineno-0-919" name="__codelineno-0-919"></a><span class="sd">        The created figure object.</span>
 <a id="__codelineno-0-920" name="__codelineno-0-920"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-921" name="__codelineno-0-921"></a>    <span class="n">apply_science_style</span><span class="p">(</span><span class="n">figure_titlesize</span><span class="o">=</span><span class="mi">14</span><span class="p">)</span>
+<a id="__codelineno-0-921" name="__codelineno-0-921"></a>    <span class="n">apply_science_style</span><span class="p">()</span>
 <a id="__codelineno-0-922" name="__codelineno-0-922"></a>
 <a id="__codelineno-0-923" name="__codelineno-0-923"></a>    <span class="n">pca_results</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_pca_results&quot;</span><span class="p">,</span> <span class="p">{})</span>
 <a id="__codelineno-0-924" name="__codelineno-0-924"></a>    <span class="n">batch_series</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_batch_series&quot;</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
@@ -4204,7 +4204,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-973" name="__codelineno-0-973"></a>            <span class="n">pca_results</span><span class="p">[(</span><span class="s2">&quot;raw_transformed&quot;</span><span class="p">,</span> <span class="s2">&quot;pca&quot;</span><span class="p">)],</span>
 <a id="__codelineno-0-974" name="__codelineno-0-974"></a>            <span class="s2">&quot;Before&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-975" name="__codelineno-0-975"></a>        <span class="p">)</span>
-<a id="__codelineno-0-976" name="__codelineno-0-976"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;0.8&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-976" name="__codelineno-0-976"></a>        <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;0.8&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-977" name="__codelineno-0-977"></a>        <span class="n">ax_idx</span> <span class="o">+=</span> <span class="mi">1</span>
 <a id="__codelineno-0-978" name="__codelineno-0-978"></a>
 <a id="__codelineno-0-979" name="__codelineno-0-979"></a>    <span class="c1"># 2. Embedding After ComBat</span>
@@ -4248,7 +4248,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-1017" name="__codelineno-0-1017"></a>        <span class="mf">0.95</span><span class="p">,</span>
 <a id="__codelineno-0-1018" name="__codelineno-0-1018"></a>        <span class="n">summary_str</span><span class="p">,</span>
 <a id="__codelineno-0-1019" name="__codelineno-0-1019"></a>        <span class="n">transform</span><span class="o">=</span><span class="n">ax</span><span class="o">.</span><span class="n">transAxes</span><span class="p">,</span>
-<a id="__codelineno-0-1020" name="__codelineno-0-1020"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span>
+<a id="__codelineno-0-1020" name="__codelineno-0-1020"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
 <a id="__codelineno-0-1021" name="__codelineno-0-1021"></a>        <span class="n">verticalalignment</span><span class="o">=</span><span class="s2">&quot;top&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1022" name="__codelineno-0-1022"></a>        <span class="n">horizontalalignment</span><span class="o">=</span><span class="s2">&quot;right&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1023" name="__codelineno-0-1023"></a>        <span class="n">bbox</span><span class="o">=</span><span class="n">text_bbox</span><span class="p">,</span>
@@ -4263,7 +4263,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-1032" name="__codelineno-0-1032"></a>        <span class="sa">f</span><span class="s2">&quot;q = </span><span class="si">{</span><span class="n">primary_alpha</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1033" name="__codelineno-0-1033"></a>        <span class="n">color</span><span class="o">=</span><span class="s2">&quot;#D32F2F&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1034" name="__codelineno-0-1034"></a>        <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1035" name="__codelineno-0-1035"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span>
+<a id="__codelineno-0-1035" name="__codelineno-0-1035"></a>        <span class="n">fontsize</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
 <a id="__codelineno-0-1036" name="__codelineno-0-1036"></a>        <span class="n">bbox</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">facecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;#D32F2F&quot;</span><span class="p">,</span> <span class="n">boxstyle</span><span class="o">=</span><span class="s2">&quot;round,pad=0.2&quot;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.9</span><span class="p">),</span>
 <a id="__codelineno-0-1037" name="__codelineno-0-1037"></a>    <span class="p">)</span>
 <a id="__codelineno-0-1038" name="__codelineno-0-1038"></a>
@@ -4275,7 +4275,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-1044" name="__codelineno-0-1044"></a>            <span class="n">xycoords</span><span class="o">=</span><span class="s2">&quot;axes fraction&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1045" name="__codelineno-0-1045"></a>            <span class="n">xytext</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">),</span>
 <a id="__codelineno-0-1046" name="__codelineno-0-1046"></a>            <span class="n">textcoords</span><span class="o">=</span><span class="s2">&quot;offset points&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-1047" name="__codelineno-0-1047"></a>            <span class="n">fontsize</span><span class="o">=</span><span class="mi">14</span><span class="p">,</span>
+<a id="__codelineno-0-1047" name="__codelineno-0-1047"></a>            <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
 <a id="__codelineno-0-1048" name="__codelineno-0-1048"></a>            <span class="n">fontweight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1049" name="__codelineno-0-1049"></a>            <span class="n">va</span><span class="o">=</span><span class="s2">&quot;bottom&quot;</span><span class="p">,</span>
 <a id="__codelineno-0-1050" name="__codelineno-0-1050"></a>            <span class="n">ha</span><span class="o">=</span><span class="s2">&quot;right&quot;</span><span class="p">,</span>
@@ -4283,7 +4283,7 @@ variable (falling back to <code>dpi</code>).</p>
 <a id="__codelineno-0-1052" name="__codelineno-0-1052"></a>        <span class="p">)</span>
 <a id="__codelineno-0-1053" name="__codelineno-0-1053"></a>
 <a id="__codelineno-0-1054" name="__codelineno-0-1054"></a>    <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-0-1055" name="__codelineno-0-1055"></a>        <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+<a id="__codelineno-0-1055" name="__codelineno-0-1055"></a>        <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;bold&quot;</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">9</span><span class="p">)</span>
 <a id="__codelineno-0-1056" name="__codelineno-0-1056"></a>
 <a id="__codelineno-0-1057" name="__codelineno-0-1057"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.feature_models</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_wide_text</span>
 <a id="__codelineno-0-1058" name="__codelineno-0-1058"></a>

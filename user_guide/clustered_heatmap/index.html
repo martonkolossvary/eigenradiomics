@@ -2607,7 +2607,7 @@ shows the direction; a signed <code>-log10 p</code> would mix the directions ins
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">(),</span>
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span> <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>        <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;−log10 p&quot;</span><span class="p">),</span>                      <span class="c1"># with the FDR cut</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>        <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">),</span>                      <span class="c1"># with the FDR cut</span>
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>        <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;coef&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">kme</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Aligned</span><span class="se">\n</span><span class="s2">effect (SD)&quot;</span><span class="p">),</span>
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="p">],</span>
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">)</span>
@@ -2616,8 +2616,10 @@ shows the direction; a signed <code>-log10 p</code> would mix the directions ins
 line, and the reference line on both sides.</p>
 <p><code>Bar(..., significant=...)</code> (True or False for each feature) makes a bar pale
 where it is False: its own colour mixed with 72% white, also the grey bar of a
-feature in no module. <code>result.bar(..., fade=True)</code> fills it with FDR &lt; <code>alpha</code>,
-and the legend band then gets one "Bars" entry, "FDR ≥ 0.05".</p>
+feature in no module. <code>result.bar(..., fade=True)</code> fills it with FDR &lt; <code>alpha</code>.
+The legend band then gets one block of the pale marks: its title says what pale
+means, "Not significant" over "FDR ≥ 0.05" (from <code>fade_label</code>, split as
+"Title (detail)"), with a line for each faded track and a full and a pale bar.</p>
 <h2 id="colour-rows">Colour rows</h2>
 <p><code>ColorRows</code> draws thin colour rows below the heatmap: one row of 2.5 mm for each
 column of a features x rows frame, for example the signed −log10 p of several
@@ -2636,7 +2638,7 @@ pale cell where the FDR is <code>alpha</code> or more.</p>
 <a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">(),</span>
 <a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>    <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span> <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span>
 <a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>    <span class="n">colorbar_label</span><span class="o">=</span><span class="s2">&quot;|Spearman r| at baseline&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">res_a</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;−log10 p&quot;</span><span class="p">,</span> <span class="n">fade</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">rows</span><span class="p">],</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>    <span class="n">bottom</span><span class="o">=</span><span class="p">[</span><span class="n">res_a</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">,</span> <span class="n">fade</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">rows</span><span class="p">],</span>
 <a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">)</span>
 </code></pre></div>
 <ul>
@@ -2648,12 +2650,16 @@ pale cell where the FDR is <code>alpha</code> or more.</p>
 <li>A pale cell is its colour mixed with 80% white. It keeps a fifth of its
   colour, so it is never white: on the black middle of the scale it is light
   grey. White is a missing value ("No value").</li>
-<li>The rows get their own colour bar in the legend band, with the pale scale and
-  "No value" when the rows have them. The scale is symmetric about zero; <code>cap</code>
+<li>The rows get their own colour bar in the legend band, with "No value" when
+  the rows have a missing value. The scale is symmetric about zero; <code>cap</code>
   ends it, so that a larger value gets the end colour and the end tick reads
   "≥10". <code>vmin</code> and <code>vmax</code> set the limits yourself. The scales of all colour
-  rows stand side by side, in the order of the tracks, and the pale entry shows
-  once for each rule.</li>
+  rows stand side by side, in the order of the tracks. Their pale cells get a
+  line with the pale scale in the block of the pale marks.</li>
+<li><code>label</code> is the title of the colour bar, and <code>subtitle</code> its second heading,
+  for example the unit. Consecutive tracks with one title share it over their
+  colour bars, and the subtitle of each scale gives its unit and its rows
+  (<code>list_rows=False</code> leaves the rows out).</li>
 <li><code>align</code> turns each cell to its module's direction, as <code>Bar</code> does. A row name
   follows the rules of a track title.</li>
 <li>Consecutive tracks of colour rows join into one block: no gap, one frame, one
@@ -2672,7 +2678,7 @@ by rank (Spearman by default):</p>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">corr</span> <span class="o">=</span> <span class="n">compute_clinical_correlations</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">clinical</span><span class="p">,</span> <span class="n">min_pairs</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
 <a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">CorrPanel</span><span class="p">(</span>
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">corr</span><span class="p">,</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Clinical&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;ldl&quot;</span><span class="p">],</span> <span class="s2">&quot;Volumes&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;plaque_volume&quot;</span><span class="p">]},</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Clinical&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;bmi&quot;</span><span class="p">],</span> <span class="s2">&quot;Volumes&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;lesion_volume&quot;</span><span class="p">]},</span>
 <a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">align</span><span class="o">=</span><span class="n">kme</span><span class="p">,</span>                       <span class="c1"># each row in its module&#39;s direction</span>
 <a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Aligned Spearman r&quot;</span><span class="p">,</span>
 <a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">)</span>
@@ -2690,7 +2696,7 @@ by rank (Spearman by default):</p>
   enough.</li>
 </ul>
 <h2 id="the-page-and-the-legend-band">The page and the legend band</h2>
-<p>Every part has a fixed place in millimetres, and all text is 7 pt (the title 8 pt)
+<p>Every part has a fixed place in millimetres, and all text is 7 pt (the title 9 pt)
 on every page. The heatmap is square; the tree takes 14% of its side, a bottom
 track 11% (10 to 16 mm) and a colour row 2.5 mm. All row titles end on one
 vertical line. Feature names (up to 40 features, when the rows are at least 7 pt
@@ -2756,17 +2762,22 @@ text stays editable. 180 mm fits the full width of most journals (Nature 183 mm,
 190 mm, Radiology 178 mm).</p>
 <p>All legends sit in one band at the bottom, from the left edge of the tree (or of
 the row titles, when they reach further) to the right edge of the plots: the
-heatmap scale, the heatmap halves, the modules, each top strip, the pale bars,
+heatmap scale, the heatmap halves, the modules, each top strip, the pale marks,
 the scale of each set of colour rows and the panel scale. The band takes one
 row: when the blocks do not fit, the colour bars get shorter (from 32 mm down to
 18 mm, with fewer ticks on a short bar), and then the swatch blocks take fewer
 columns. Only when one row cannot hold them at the smallest size, a second row
 follows, and a warning says so. The blocks share the free room of the row
 evenly; the scales of the colour rows stay together, 4 mm apart.</p>
-<p>Each colour bar title stands centred over its bar. A title wider than its bar
-takes two lines: a unit in brackets takes the second line, and a term between
-bars, such as <code>|Spearman r|</code>, stays whole. All the titles of a row end on one
-line, so that the bars and the swatches start at one height. The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
+<p>Every block has a bold title and an optional subtitle in normal weight:
+<code>colorbar_label</code> and <code>colorbar_subtitle</code> for the heatmap scale, <code>module_label</code>
+and <code>module_subtitle</code> for the modules, and <code>title</code>, <code>label</code> and <code>subtitle</code> on
+<code>Strip</code>, <code>ColorRows</code> and <code>CorrPanel</code>. A title "Title (unit)" without a subtitle
+splits into the title and the unit; a subtitle you give wins. In one row of the
+band, all the titles end on one baseline and the subtitles start on the next
+line, so that the bars and the swatches start at one height. A long title or
+subtitle wraps, and a term between bars, such as <code>|Spearman r|</code>, stays whole. A
+colour bar heading stands centred over its bar. The Module block lists the modules in natural order (M1, M2, ..., M10; R WGCNA colours
 in R order) with the unassigned label last, and more than 12 entries end with
 "+ k more".</p>
 <h2 id="colours">Colours</h2>
@@ -2858,6 +2869,10 @@ on the module strip, when the name fits there.</p>
 <tr>
 <td><code>cmap</code>, <code>vmin</code>, <code>vmax</code>, <code>below_cutoff_color</code></td>
 <td>the heatmap scale (by default from the sign of the matrix)</td>
+</tr>
+<tr>
+<td><code>colorbar_label</code>, <code>colorbar_subtitle</code>, <code>module_label</code>, <code>module_subtitle</code></td>
+<td>the titles and subtitles of the heatmap scale and the Module block</td>
 </tr>
 <tr>
 <td><code>page</code></td>

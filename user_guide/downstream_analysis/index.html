@@ -2622,6 +2622,9 @@ colours:</p>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_trait_heatmap</span><span class="p">(</span><span class="n">mtr</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Module-trait relationships&quot;</span><span class="p">)</span>
 </code></pre></div>
+<p><code>colorbar_label</code> is the bold title of the colour bar ("Correlation") and
+<code>colorbar_subtitle</code> a second heading in normal weight, for example
+"at baseline"; the box rule follows it.</p>
 <p><code>compute_score_correlations</code> and <code>plot_score_correlations</code> put the scores of
 any reducer (module eigenfeatures, PCA components, factor scores) into one
 table and one figure: the correlations of the scores with each other (the
@@ -2636,10 +2639,10 @@ each correlation uses the pairwise complete cases:</p>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">table</span> <span class="o">=</span> <span class="n">compute_score_correlations</span><span class="p">(</span>
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">scores</span><span class="p">,</span>                                <span class="c1"># samples x scores at baseline</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">clinical</span><span class="p">[[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;bmi&quot;</span><span class="p">,</span> <span class="s2">&quot;plaque_volume&quot;</span><span class="p">,</span> <span class="s2">&quot;volume_change&quot;</span><span class="p">]],</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">clinical</span><span class="p">[[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;bmi&quot;</span><span class="p">,</span> <span class="s2">&quot;lesion_volume&quot;</span><span class="p">,</span> <span class="s2">&quot;volume_change&quot;</span><span class="p">]],</span>
 <a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">change_scores</span><span class="o">=</span><span class="n">followup_scores</span> <span class="o">-</span> <span class="n">scores</span><span class="p">,</span>
 <a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">change_variables</span><span class="o">=</span><span class="n">clinical</span><span class="p">[[</span><span class="s2">&quot;volume_change&quot;</span><span class="p">]],</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Clinical&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;bmi&quot;</span><span class="p">],</span> <span class="s2">&quot;Volumes&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;plaque_volume&quot;</span><span class="p">],</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Clinical&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;female&quot;</span><span class="p">,</span> <span class="s2">&quot;bmi&quot;</span><span class="p">],</span> <span class="s2">&quot;Volumes&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;lesion_volume&quot;</span><span class="p">],</span>
 <a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>            <span class="s2">&quot;Change&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;volume_change&quot;</span><span class="p">]},</span>
 <a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">)</span>
 <a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_score_correlations</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="n">labels</span><span class="o">.</span><span class="n">value_counts</span><span class="p">(),</span> <span class="n">score_title</span><span class="o">=</span><span class="s2">&quot;Module scores&quot;</span><span class="p">)</span>
@@ -2651,7 +2654,10 @@ does. <code>order="cluster"</code> orders the scores by the tree of their correl
 <code>score_block="baseline"</code> or <code>"change"</code> fills the score block with one full
 symmetric matrix, of the scores at baseline or of their changes, instead of the
 two halves; a dense block reads better this way. The note under the figure
-names the matrix, and the variable blocks stay the same.</p>
+names the matrix, and the variable blocks stay the same. <code>colorbar_label</code> and
+<code>colorbar_subtitle</code> give the heading of the colour bar: a bold title and a
+subtitle in normal weight. A label "Title (unit)" without a subtitle splits into
+the two, as in the legend band of the clustered heatmap.</p>
 <hr />
 <h2 id="feature-hubness-and-module-membership">Feature Hubness and Module Membership</h2>
 <p>To identify the central drivers representing each module's holistic co-expression score, use:
@@ -2692,12 +2698,11 @@ with the lowest p) get numbers in the panel, and their names stand under it:</p>
 pass <code>module_colors=module_color_map(labels, heatmap=DIVERGING_CMAP)</code>, so that a
 module keeps its colour.</p>
 <p>The page is 180 mm wide and at most 170 mm high; more modules make the panels
-smaller, down to 30 mm. When the figure still passes the page, the font gets
-smaller (10, then 9 and 8 pt), and then a row takes more panels (4 or 5). Of the
-font sizes that fit, the one with the largest panels wins (between panels within
-2 mm, the larger font), so the figure uses the page width before its panels
-shrink. A <code>fontsize</code> or <code>max_columns</code> that you give stays. Only when the figure
-still passes the page, it grows and warns. <code>signed=True</code> shows kME with
+smaller, down to 30 mm. The text follows the type scale of the package (8 pt
+axis labels and titles, 7 pt tick labels and legend). When the figure still
+passes the page, a row takes more panels (4 or 5). A <code>fontsize</code> or <code>max_columns</code>
+that you give stays. Only when the figure still passes the page, it grows and
+warns. <code>signed=True</code> shows kME with
 its sign. The older single-module figure stays available:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_hub_significance</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>

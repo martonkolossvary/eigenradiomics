@@ -189,8 +189,9 @@ def plot_flow_diagram(
     Each step is a box text, or a pair ``(box text, side text)``. The side text
     goes into a box to the right of the arrow below its box, for the patients left
     out at that point. Black text on white boxes with black outlines, so the
-    diagram needs no colour. A text fills its box line by line and wraps at the
-    box width; ``"\\n"`` starts a new line.
+    diagram needs no colour. A text wraps at the box width into lines of about
+    equal length, so that no word stands alone on the last line; ``"\\n"`` starts
+    a new line. The trunk (the steps before the split) takes the page width.
 
     The layout is in millimetres, as in the other figures: the diagram takes at
     most the page width (180 mm for ``page="full"``) and its height (170 mm, else
@@ -207,7 +208,8 @@ def plot_flow_diagram(
         box of the column.
     box_width, side_width : float, optional
         The width (mm) of the step boxes and of the side boxes (default: the
-        columns share the page width, at most 66 and 61 mm).
+        branch columns share the page width, at most 66 and 61 mm, and the trunk
+        takes the page width).
     fontsize : float, default=8
         The base of the type scale in points: the text is 1 pt smaller, the
         title 1 pt larger.
@@ -245,11 +247,12 @@ def plot_flow_diagram(
     side_w = side_width if side_width is not None else min(unit - box_w, 61.0)
     if not sided:
         side_w = 0.0
-    rooms = {"box": box_w - 2 * pad, "side": side_w - 2 * pad}
 
-    def wrap(text: str, kind: str, bold: bool = False) -> str:
-        """Fill the lines to the box width by the drawn width; explicit breaks stay."""
-        return "\n".join(part or " " for part in hl.wrap(text, rooms[kind], size, bold))
+    def wrap(text: str, width: float, bold: bool = False) -> str:
+        """Wrap to the box width into lines of about equal length (no lone last word),
+        by the drawn width; explicit breaks stay."""
+        lines = hl.balanced_wrap(text, width - 2 * pad, size, bold)
+        return "\n".join(part or " " for part in lines)
 
     def height(text: str) -> float:
         return text.count("\n") * line + line + 2 * pad
@@ -260,17 +263,24 @@ def plot_flow_diagram(
     lines: list[tuple[float, float, float, float]] = []
 
     def column(
-        steps: Sequence[_Step], x: float, top: float, continues: bool, heading: str = ""
+        steps: Sequence[_Step],
+        x: float,
+        top: float,
+        continues: bool,
+        heading: str = "",
+        widths: tuple[float, float] = (box_w, side_w),
     ) -> float:
         """Lay out one column of steps with its centre at x; return its lowest point.
 
         With *continues*, the line goes on below the last box (to the split into
-        branches). A *heading* goes in bold into the first box.
+        branches). A *heading* goes in bold into the first box. *widths* are the
+        widths of the boxes and of the side boxes of the column.
         """
+        box_w, side_w = widths
         for index, step in enumerate(steps):
             text, side = (step, None) if isinstance(step, str) else step
-            text = wrap(text, "box")
-            title_line = wrap(heading, "box", bold=True) if index == 0 and heading else ""
+            text = wrap(text, box_w)
+            title_line = wrap(heading, box_w, bold=True) if index == 0 and heading else ""
             box_height = height(text) + (
                 line * (title_line.count("\n") + 1) if title_line else 0.0
             )
@@ -283,7 +293,7 @@ def plot_flow_diagram(
                 arrows.append((x, bottom, x, bottom - gap))
                 top = bottom - gap
                 continue
-            side = wrap(side, "side")
+            side = wrap(side, side_w)
             span = max(gap, height(side) + 9.0)
             middle = bottom - span / 2
             left = x + box_w / 2 + side_gap
@@ -304,7 +314,12 @@ def plot_flow_diagram(
     pitch = box_w + (side_gap + side_w if sided else 0.0) + column_gap
     centres = [box_w / 2 + i * pitch for i in range(n)]
     middle_x = float(np.mean(centres))
-    trunk_end = column(trunk, middle_x, 0.0, continues=bool(groups))
+    trunk_w = (box_w, side_w)
+    if groups and box_width is None and side_width is None:  # the trunk takes the page width
+        trunk_box = max(box_w, min(66.0, 2 * middle_x))
+        room = page_w - 2 * margin - middle_x - trunk_box / 2 - side_gap
+        trunk_w = (trunk_box, max(side_w, min(61.0, room)) if sided else 0.0)
+    trunk_end = column(trunk, middle_x, 0.0, continues=bool(groups), widths=trunk_w)
     if groups:
         split = trunk_end
         if isinstance(trunk[-1], str):  # the line from the last trunk box to the split

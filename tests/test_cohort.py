@@ -136,3 +136,27 @@ def test_flow_diagram_fits_the_page_and_fills_its_boxes(tmp_path):
     fixed = plot_flow_diagram(["Only one box"], page=(120.0, 80.0))
     assert [round(v * 25.4, 1) for v in fixed.get_size_inches()] == [120.0, 80.0]
     plt.close(fixed)
+
+
+def test_flow_diagram_trunk_takes_the_page_and_no_word_stands_alone():
+    import matplotlib.pyplot as plt
+
+    from tests.layout_checks import lone_words
+
+    trunk = [
+        ("412 patients screened in the trial", "21 left out: no baseline scan of enough quality"),
+        ("391 patients with a baseline scan", "14 left out: follow-up images lost in transfer"),
+        "365 patients in the primary analysis of the trial (a synthetic example)",
+    ]
+    branches = {
+        "Treated": [("183 patients", "3 left out: no region at one or both visits"), "180"],
+        "Control": [("182 patients", "2 left out: missing covariate"), "180 analysed"],
+    }
+    fig = plot_flow_diagram(trunk, branches)
+    assert lone_words(fig) == []  # balanced lines: no word alone on the last line
+    boxes = sorted(fig.axes[0].patches, key=lambda p: -p.get_y())  # top first
+    trunk_box, branch_box = boxes[0], boxes[-1]
+    assert trunk_box.get_width() > branch_box.get_width() + 10  # the trunk takes the page
+    assert max(p.get_x() + p.get_width() for p in boxes) <= 176.5  # inside the page
+    assert fig.get_size_inches()[1] * 25.4 <= 170.05
+    plt.close(fig)

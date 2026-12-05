@@ -151,7 +151,8 @@ Fisher exact or chi-square test). `plot_flow_diagram` draws a CONSORT-style
 diagram; a step is a box text, or a pair of the box text and the text of the side
 box for the patients left out. The layout is in millimetres: the diagram takes at
 most the page width (180 mm for `page="full"`) and 170 mm of height, the text is
-7 pt (the title 9 pt), and a box text fills each line to the box width:
+7 pt (the title 9 pt), the trunk boxes take the page width, and a box text wraps
+into lines of about equal length (no word alone on the last line):
 
 ```python
 from eigenradiomics import baseline_table, plot_flow_diagram

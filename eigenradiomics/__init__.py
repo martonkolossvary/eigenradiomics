@@ -139,6 +139,7 @@ from eigenradiomics.score_correlations import (
     compute_score_correlations,
     plot_score_correlations,
 )
+from eigenradiomics.score_examples import plot_example_gallery, select_examples
 from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
@@ -236,6 +237,8 @@ __all__ = [
     "plot_volcano",
     "plot_forest",
     "module_scores",
+    "select_examples",
+    "plot_example_gallery",
     "joint_exposure_test",
     "plot_volcano_grid",
     "plot_significance_upset",

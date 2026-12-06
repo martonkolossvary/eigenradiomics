@@ -126,6 +126,7 @@ nav:
       - Patient Subtypes: api/subtypes.md
       - Feature Models: api/feature_models.md
       - Comparison: api/comparison.md
+      - Score Examples: api/score_examples.md
       - Cohort Description: api/cohort.md
       - Mediation & Linearity: api/mediation_linearity.md
       - Validation Utilities (internal): api/utils.md

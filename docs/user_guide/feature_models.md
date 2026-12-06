@@ -337,6 +337,46 @@ plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=gro
   the module colours, and outcomes without a family get one marker shape. With
   few points, `plot_effect_agreement` also draws each 95% CI on both axes.
 
+### Example images of the score extremes
+
+A score is easier to read with examples: `select_examples` chooses, for each
+score, the samples nearest the 5th and the 95th percentile (or the most extreme,
+`mode="extremes"`), and on request the samples nearest the median. With
+`covariates`, it chooses on the residual of each score after a straight-line fit
+on them, so that the examples differ in the score and not in, for example, the
+size of the region; the scores in `plain` keep their plain value. Only the
+`eligible` samples serve as examples. `plot_example_gallery` then shows one row
+per score and one tile per sample, from low to high:
+
+```python
+import numpy as np
+from eigenradiomics import plot_example_gallery, select_examples
+
+examples = select_examples(scores["baseline"], n=3, n_typical=1,
+                           covariates=np.log(region_volume), plain=["M3"],
+                           eligible=one_main_region)
+images = {sample: path_of[sample] for sample in examples["sample"]}  # NIfTI paths
+plot_example_gallery(examples, images, colors="classes", groups=groups,
+                     subtitles=subtitles, path="examples.png")
+```
+
+- An image is a NIfTI path (read with nibabel) or an `(array, spacing)` pair; a
+  list gives several images of one sample, for example one file per region. The
+  region is the voxels above `padding` (-2048 by default) or the voxels of a mask
+  (`masks`), split into connected regions; a tile shows the largest region, or
+  the `regions` largest side by side.
+- The view is the slice through the centre of the region across its shortest
+  extent, its broad face (`view="slice"`), or the mean or maximum projection
+  along that axis. The pixels keep their size in mm. All tiles share one mm scale
+  with one scale bar, so that the sizes compare; `scale="fit"` fits each tile to
+  its region, with its own scale bar.
+- `colors="grey"` shows the values in one grey window (`window`, by default the
+  1st to 99th percentile of the shown voxels) with a colour bar;
+  `colors="classes"` shows value classes with a legend, by default the classes of
+  coronary plaque (below 30, 30 to 130, 131 to 350 and above 350 HU), in four
+  colours from dark to light that stay apart for colour-blind readers and in grey
+  print. `histogram=True` adds the value histogram under each tile.
+
 ## Volcano plots (1 → 3×3)
 
 `plot_volcano` draws one panel per model tier; the grid is chosen from the panel

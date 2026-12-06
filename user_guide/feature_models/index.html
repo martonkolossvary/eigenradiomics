@@ -1320,6 +1320,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A few outcomes, such as module scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-images-of-the-score-extremes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example images of the score extremes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2010,6 +2027,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/score_examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Score Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/cohort/" class="md-nav__link">
         
   
@@ -2326,6 +2371,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="A few outcomes, such as module scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-images-of-the-score-extremes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example images of the score extremes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2656,6 +2718,46 @@ number of features, the variance the score explains at baseline, the hub feature
   the module colours, and outcomes without a family get one marker shape. With
   few points, <code>plot_effect_agreement</code> also draws each 95% CI on both axes.</li>
 </ul>
+<h3 id="example-images-of-the-score-extremes">Example images of the score extremes</h3>
+<p>A score is easier to read with examples: <code>select_examples</code> chooses, for each
+score, the samples nearest the 5th and the 95th percentile (or the most extreme,
+<code>mode="extremes"</code>), and on request the samples nearest the median. With
+<code>covariates</code>, it chooses on the residual of each score after a straight-line fit
+on them, so that the examples differ in the score and not in, for example, the
+size of the region; the scores in <code>plain</code> keep their plain value. Only the
+<code>eligible</code> samples serve as examples. <code>plot_example_gallery</code> then shows one row
+per score and one tile per sample, from low to high:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_example_gallery</span><span class="p">,</span> <span class="n">select_examples</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">examples</span> <span class="o">=</span> <span class="n">select_examples</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="s2">&quot;baseline&quot;</span><span class="p">],</span> <span class="n">n</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_typical</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>                           <span class="n">covariates</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">region_volume</span><span class="p">),</span> <span class="n">plain</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;M3&quot;</span><span class="p">],</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>                           <span class="n">eligible</span><span class="o">=</span><span class="n">one_main_region</span><span class="p">)</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="n">images</span> <span class="o">=</span> <span class="p">{</span><span class="n">sample</span><span class="p">:</span> <span class="n">path_of</span><span class="p">[</span><span class="n">sample</span><span class="p">]</span> <span class="k">for</span> <span class="n">sample</span> <span class="ow">in</span> <span class="n">examples</span><span class="p">[</span><span class="s2">&quot;sample&quot;</span><span class="p">]}</span>  <span class="c1"># NIfTI paths</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="n">plot_example_gallery</span><span class="p">(</span><span class="n">examples</span><span class="p">,</span> <span class="n">images</span><span class="p">,</span> <span class="n">colors</span><span class="o">=</span><span class="s2">&quot;classes&quot;</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">,</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>                     <span class="n">subtitles</span><span class="o">=</span><span class="n">subtitles</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="s2">&quot;examples.png&quot;</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>An image is a NIfTI path (read with nibabel) or an <code>(array, spacing)</code> pair; a
+  list gives several images of one sample, for example one file per region. The
+  region is the voxels above <code>padding</code> (-2048 by default) or the voxels of a mask
+  (<code>masks</code>), split into connected regions; a tile shows the largest region, or
+  the <code>regions</code> largest side by side.</li>
+<li>The view is the slice through the centre of the region across its shortest
+  extent, its broad face (<code>view="slice"</code>), or the mean or maximum projection
+  along that axis. The pixels keep their size in mm. All tiles share one mm scale
+  with one scale bar, so that the sizes compare; <code>scale="fit"</code> fits each tile to
+  its region, with its own scale bar in a band under the region (none in a tile
+  too small for the bar and its label, then a warning). The number under a tile
+  is the value that chose the sample: the residual with <code>covariates</code>, else the
+  score.</li>
+<li><code>colors="grey"</code> shows the values in one grey window (<code>window</code>, by default the
+  1st to 99th percentile of the shown pixels) with a colour bar;
+  <code>colors="classes"</code> shows value classes with a legend, by default the classes of
+  coronary plaque (below 30, 30 to 130, 131 to 350 and above 350 HU), in four
+  colours from dark to light that stay apart for colour-blind readers and in grey
+  print. <code>histogram=True</code> adds the value histogram under each tile.</li>
+</ul>
 <h2 id="volcano-plots-1-33">Volcano plots (1 → 3×3)</h2>
 <p><code>plot_volcano</code> draws one panel per model tier; the grid is chosen from the panel
 count (1→1×1, 2→1×2, 3→1×3, 4→2×2, 5–9→3×3) or set with <code>layout=(rows, cols)</code>.
@@ -2671,10 +2773,10 @@ legend lists the families under a heading for their large group (Intensity,
 Texture, Morphology). The fill shows the large group in the family-group colours
 of every figure: Intensity orchid, Shape or Morphology chartreuse, Texture mint. <code>IBSI_FAMILY_GROUPS</code> holds this structure with a plain name
 for each family; <code>category_labels</code> replaces the names.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_volcano</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_volcano</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">color_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">,</span> <span class="n">marker_by</span><span class="o">=</span><span class="s2">&quot;family&quot;</span><span class="p">,</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>                   <span class="n">x_label</span><span class="o">=</span><span class="s2">&quot;Difference at follow-up (SD)&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_volcano</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_volcano</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">color_by</span><span class="o">=</span><span class="s2">&quot;family_group&quot;</span><span class="p">,</span> <span class="n">marker_by</span><span class="o">=</span><span class="s2">&quot;family&quot;</span><span class="p">,</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                   <span class="n">x_label</span><span class="o">=</span><span class="s2">&quot;Difference at follow-up (SD)&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p><img alt="Volcano plot" src="../../assets/figures/volcano.png" /></p>
 <p><code>square=True</code> gives square plot areas. The legend then stands right of the panels
@@ -2682,41 +2784,41 @@ when it fits in the room that they leave free, and else below them.</p>
 <h2 id="feed-the-heatmap-export">Feed the heatmap &amp; export</h2>
 <p>The per-feature statistics that drive the volcano also annotate the
 <a href="../clustered_heatmap/">cornerstone heatmap</a> and export to Excel:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">association_rows</span><span class="p">,</span> <span class="n">compute_module_membership</span><span class="p">,</span> <span class="n">plot_clustered_heatmap</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="c1"># -log10 p with the FDR cut (reference=&quot;auto&quot;, the default), and the aligned effect:</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># coef * sign(kME), the effect in the direction of the feature&#39;s module</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">kme</span> <span class="o">=</span> <span class="n">compute_module_membership</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">],</span> <span class="n">reducer</span><span class="o">=</span><span class="n">reducer</span><span class="p">)</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">tracks</span> <span class="o">=</span> <span class="p">[</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">),</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>    <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;coef&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">kme</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Aligned</span><span class="se">\n</span><span class="s2">effect (SD)&quot;</span><span class="p">),</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="p">]</span>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">(),</span> <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>                       <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="n">tracks</span><span class="p">)</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="c1"># a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="n">signed</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;signed_neg_log10_p&quot;</span><span class="p">,</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>
-<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="c1"># pale bars where the FDR is 0.05 or more, and thin colour rows, one for each result</span>
-<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="n">faded</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">,</span> <span class="n">fade</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="n">rows</span> <span class="o">=</span> <span class="n">association_rows</span><span class="p">({</span><span class="s2">&quot;Model A&quot;</span><span class="p">:</span> <span class="n">result</span><span class="p">,</span> <span class="s2">&quot;Model B&quot;</span><span class="p">:</span> <span class="n">other_result</span><span class="p">},</span> <span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">cap</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>
-<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="c1"># a feature × tier effect matrix for the right correlation panel</span>
-<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">matrix</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;log2_effect&quot;</span><span class="p">)</span>
-<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>
-<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="c1"># a styled workbook (all results + a top-hits sheet)</span>
-<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="s2">&quot;feature_models.xlsx&quot;</span><span class="p">)</span>
-<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>
-<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="c1"># one clean workbook: one tier, the chosen columns with a flag, sorted by p, and Table 1</span>
-<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span>
-<a id="__codelineno-14-28" name="__codelineno-14-28" href="#__codelineno-14-28"></a>    <span class="s2">&quot;adjusted.xlsx&quot;</span><span class="p">,</span>
-<a id="__codelineno-14-29" name="__codelineno-14-29" href="#__codelineno-14-29"></a>    <span class="n">tiers</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span>
-<a id="__codelineno-14-30" name="__codelineno-14-30" href="#__codelineno-14-30"></a>    <span class="n">flags</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>          <span class="c1"># &quot;FDR &lt; 0.05&quot;; with leave_out_influential also &quot;robust to one patient&quot;</span>
-<a id="__codelineno-14-31" name="__codelineno-14-31" href="#__codelineno-14-31"></a>    <span class="n">sort_by</span><span class="o">=</span><span class="s2">&quot;p_value&quot;</span><span class="p">,</span>
-<a id="__codelineno-14-32" name="__codelineno-14-32" href="#__codelineno-14-32"></a>    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;family&quot;</span><span class="p">,</span> <span class="s2">&quot;effect&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_low&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_high&quot;</span><span class="p">,</span> <span class="s2">&quot;p_value&quot;</span><span class="p">,</span> <span class="s2">&quot;p_fdr&quot;</span><span class="p">,</span> <span class="s2">&quot;FDR &lt; 0.05&quot;</span><span class="p">],</span>
-<a id="__codelineno-14-33" name="__codelineno-14-33" href="#__codelineno-14-33"></a>    <span class="n">top_hits_mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># no top-hits sheet</span>
-<a id="__codelineno-14-34" name="__codelineno-14-34" href="#__codelineno-14-34"></a>    <span class="n">extra_sheets</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Table 1&quot;</span><span class="p">:</span> <span class="n">table_1</span><span class="p">},</span>
-<a id="__codelineno-14-35" name="__codelineno-14-35" href="#__codelineno-14-35"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">association_rows</span><span class="p">,</span> <span class="n">compute_module_membership</span><span class="p">,</span> <span class="n">plot_clustered_heatmap</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="c1"># -log10 p with the FDR cut (reference=&quot;auto&quot;, the default), and the aligned effect:</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># coef * sign(kME), the effect in the direction of the feature&#39;s module</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">kme</span> <span class="o">=</span> <span class="n">compute_module_membership</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">],</span> <span class="n">reducer</span><span class="o">=</span><span class="n">reducer</span><span class="p">)</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">tracks</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">),</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;coef&quot;</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">kme</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Aligned</span><span class="se">\n</span><span class="s2">effect (SD)&quot;</span><span class="p">),</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="p">]</span>
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="n">plot_clustered_heatmap</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="n">names</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">(),</span> <span class="n">linkage</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">linkage</span><span class="p">,</span>
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>                       <span class="n">cluster_labels</span><span class="o">=</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="n">tracks</span><span class="p">)</span>
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>
+<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="c1"># a signed Manhattan track, sign(coef) * -log10(p), with the FDR cut on both sides</span>
+<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="n">signed</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s2">&quot;signed_neg_log10_p&quot;</span><span class="p">,</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a>
+<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="c1"># pale bars where the FDR is 0.05 or more, and thin colour rows, one for each result</span>
+<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="n">faded</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;$-\log_</span><span class="si">{10}</span><span class="s2">$ p&quot;</span><span class="p">,</span> <span class="n">fade</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="n">rows</span> <span class="o">=</span> <span class="n">association_rows</span><span class="p">({</span><span class="s2">&quot;Model A&quot;</span><span class="p">:</span> <span class="n">result</span><span class="p">,</span> <span class="s2">&quot;Model B&quot;</span><span class="p">:</span> <span class="n">other_result</span><span class="p">},</span> <span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span> <span class="n">cap</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a>
+<a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a><span class="c1"># a feature × tier effect matrix for the right correlation panel</span>
+<a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a><span class="n">panel</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">matrix</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="s2">&quot;log2_effect&quot;</span><span class="p">)</span>
+<a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a>
+<a id="__codelineno-15-23" name="__codelineno-15-23" href="#__codelineno-15-23"></a><span class="c1"># a styled workbook (all results + a top-hits sheet)</span>
+<a id="__codelineno-15-24" name="__codelineno-15-24" href="#__codelineno-15-24"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="s2">&quot;feature_models.xlsx&quot;</span><span class="p">)</span>
+<a id="__codelineno-15-25" name="__codelineno-15-25" href="#__codelineno-15-25"></a>
+<a id="__codelineno-15-26" name="__codelineno-15-26" href="#__codelineno-15-26"></a><span class="c1"># one clean workbook: one tier, the chosen columns with a flag, sorted by p, and Table 1</span>
+<a id="__codelineno-15-27" name="__codelineno-15-27" href="#__codelineno-15-27"></a><span class="n">result</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span>
+<a id="__codelineno-15-28" name="__codelineno-15-28" href="#__codelineno-15-28"></a>    <span class="s2">&quot;adjusted.xlsx&quot;</span><span class="p">,</span>
+<a id="__codelineno-15-29" name="__codelineno-15-29" href="#__codelineno-15-29"></a>    <span class="n">tiers</span><span class="o">=</span><span class="s2">&quot;Adjusted&quot;</span><span class="p">,</span>
+<a id="__codelineno-15-30" name="__codelineno-15-30" href="#__codelineno-15-30"></a>    <span class="n">flags</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>          <span class="c1"># &quot;FDR &lt; 0.05&quot;; with leave_out_influential also &quot;robust to one patient&quot;</span>
+<a id="__codelineno-15-31" name="__codelineno-15-31" href="#__codelineno-15-31"></a>    <span class="n">sort_by</span><span class="o">=</span><span class="s2">&quot;p_value&quot;</span><span class="p">,</span>
+<a id="__codelineno-15-32" name="__codelineno-15-32" href="#__codelineno-15-32"></a>    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;feature&quot;</span><span class="p">,</span> <span class="s2">&quot;family&quot;</span><span class="p">,</span> <span class="s2">&quot;effect&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_low&quot;</span><span class="p">,</span> <span class="s2">&quot;ci_high&quot;</span><span class="p">,</span> <span class="s2">&quot;p_value&quot;</span><span class="p">,</span> <span class="s2">&quot;p_fdr&quot;</span><span class="p">,</span> <span class="s2">&quot;FDR &lt; 0.05&quot;</span><span class="p">],</span>
+<a id="__codelineno-15-33" name="__codelineno-15-33" href="#__codelineno-15-33"></a>    <span class="n">top_hits_mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># no top-hits sheet</span>
+<a id="__codelineno-15-34" name="__codelineno-15-34" href="#__codelineno-15-34"></a>    <span class="n">extra_sheets</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Table 1&quot;</span><span class="p">:</span> <span class="n">table_1</span><span class="p">},</span>
+<a id="__codelineno-15-35" name="__codelineno-15-35" href="#__codelineno-15-35"></a><span class="p">)</span>
 </code></pre></div>
 <p>The unsigned <code>-log10 p</code> next to the aligned effect is the recommended pair: the
 aligned effect shows the direction, and a signed <code>-log10 p</code> mixes the directions

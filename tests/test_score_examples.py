@@ -138,14 +138,21 @@ def _tiles(fig) -> list:
     return [ax for ax in fig.axes if ax.images]
 
 
-def _bars_keep_off_the_regions(fig) -> None:
-    """Each fitted tile has one scale bar, with its label off the extent of each region."""
+def _bars_keep_off_the_regions(fig) -> int:
+    """The count of fitted tiles with a scale bar; its label stays in the tile, off the regions."""
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
+    count = 0
     for ax in _tiles(fig):
-        (label,) = [t for t in ax.texts if t.get_text().endswith(" mm")]
-        box = label.get_window_extent(renderer)
-        assert not any(box.overlaps(image.get_window_extent(renderer)) for image in ax.images)
+        labels = [t for t in ax.texts if t.get_text().endswith(" mm")]
+        assert len(labels) <= 1
+        tile = ax.get_window_extent(renderer)
+        for label in labels:
+            box = label.get_window_extent(renderer)
+            assert tile.x0 <= box.x0 and box.x1 <= tile.x1 and tile.y0 <= box.y0
+            assert not any(box.overlaps(image.get_window_extent(renderer)) for image in ax.images)
+        count += len(labels)
+    return count
 
 
 def _clean(fig) -> None:
@@ -266,19 +273,21 @@ def test_gallery_regions_masks_projections_and_fitted_tiles() -> None:
     assert widths[0] > widths[1]
     assert len(second.images) == 1 and np.ma.compressed(second.images[0].get_array()).min() == 400
     assert first.get_xlim() != second.get_xlim()  # each tile fitted to its regions
-    _bars_keep_off_the_regions(fig)
+    assert _bars_keep_off_the_regions(fig) == 2
     _clean(fig)
     plt.close(fig)
     fig = plot_example_gallery(examples, images, masks=masks)
     assert [len(ax.images) for ax in _tiles(fig)] == [1, 1]  # the largest region only
     plt.close(fig)
-    discs = {k: (ellipsoid((3.0, 3.0, 0.8), seed=k), SPACING) for k in range(5)}
+    sizes = [3.0, 3.0, 1.0, 3.0, 3.0]  # round regions; the small one needs a long bar label
+    discs = {k: (ellipsoid((s, s, 0.8), seed=k), SPACING) for k, s in enumerate(sizes)}
     row = pd.DataFrame(
         {"score": ["S"] * 5, "group": ["low", "low", "typical", "high", "high"],
          "sample": list(range(5)), "value": [-2.0, -1.0, 0.0, 1.0, 2.0]}
     )  # fmt: skip
-    fig = plot_example_gallery(row, discs, scale="fit", page=60)  # small tiles, round regions
-    _bars_keep_off_the_regions(fig)
+    with pytest.warns(UserWarning, match="does not fit in 1 of the 5 tiles"):
+        fig = plot_example_gallery(row, discs, scale="fit", page=80)  # small tiles
+    assert _bars_keep_off_the_regions(fig) == 4  # no room in the tile of the small region
     _clean(fig)
     plt.close(fig)
 

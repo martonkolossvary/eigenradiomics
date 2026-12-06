@@ -289,7 +289,8 @@ def plot_example_gallery(
     that axis, with the long side across. The pixels keep their size in mm, and
     a thin line outlines the region. By default all tiles share one mm scale
     (the sizes compare), with one scale bar; ``scale="fit"`` fits each tile to
-    its region, with its own scale bar in a band under the region.
+    its region, with its own scale bar in a band under the region (none in a
+    tile too small for the bar and its label, then a warning).
 
     The colours are a grey window of the values with a colour bar, or value
     classes with a legend (by default the classes of coronary plaque). The rows
@@ -571,6 +572,7 @@ def plot_example_gallery(
         [cmap(norm(c)) for c in shown(centres)] if colors == "classes" else ["0.45"] * len(centres)
     )
     histograms = []
+    fitted: list[bool] = []  # for each fitted tile: its scale bar fits
     for row, score in enumerate(scores):
         y = top + header_h + row * (row_h + row_gap)
         lines = [(t, "0.1") for t in names[score]] + [(t, "0.25") for t in notes[score]]
@@ -663,17 +665,21 @@ def plot_example_gallery(
                             return bool(mm * side / span + label + 3.0 <= tile_w)
 
                         length = _bar_length(span, fits)
-                        end = ax.get_xlim()[1] - span / side  # 1 mm from the edge
-                        ax.plot([end - length, end], [lift / 2] * 2, color="0.1", linewidth=1.0)
-                        ax.text(
-                            end - length - 1.5 * span / side,
-                            lift / 2,
-                            f"{length:g} mm",
-                            ha="right",
-                            va="center",
-                            fontsize=small,
-                            color="0.1",
-                        )
+                        fitted.append(fits(length))
+                        if fitted[-1]:  # else the tile is too small for its bar and label
+                            end = ax.get_xlim()[1] - span / side  # 1 mm from the edge
+                            ax.plot(
+                                [end - length, end], [lift / 2] * 2, color="0.1", linewidth=1.0
+                            )
+                            ax.text(
+                                end - length - 1.5 * span / side,
+                                lift / 2,
+                                f"{length:g} mm",
+                                ha="right",
+                                va="center",
+                                fontsize=small,
+                                color="0.1",
+                            )
                     text_at(
                         x + tile_w / 2,
                         y + side + 0.5,
@@ -713,6 +719,12 @@ def plot_example_gallery(
                     fontweight="bold",
                 )
             x += group_gap - gap
+    if not all(fitted):
+        warnings.warn(
+            f"The scale bar does not fit in {fitted.count(False)} of the {len(fitted)} tiles, "
+            'which show none; use a larger page, fewer examples or scale="shared".',
+            stacklevel=2,
+        )
     if histograms:
         for hist in histograms:
             hist.xaxis.set_major_locator(MaxNLocator(nbins=3))

@@ -109,8 +109,9 @@ def select_examples(
     if unknown:
         raise KeyError(f"plain names scores that are not in the table: {unknown}.")
     allowed = pd.Series(True, index=scores.index)
-    if eligible is not None:
-        allowed = pd.Series(eligible).reindex(scores.index).fillna(False).astype(bool)
+    if eligible is not None:  # a sample without a flag may not serve
+        flag = pd.Series(eligible).astype("boolean")
+        allowed = flag.reindex(scores.index).fillna(False).astype(bool)
     design = None if covariates is None else pd.DataFrame(covariates).reindex(scores.index)
     targets = {"low": low_q, "typical": 0.5, "high": high_q}
     sizes = {"low": n, "typical": n_typical, "high": n}

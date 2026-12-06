@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
+import warnings
 
 import matplotlib
 
@@ -66,6 +67,12 @@ def test_select_examples_takes_the_eligible_samples_nearest_the_quantiles() -> N
     eligible = pd.Series(scores.index != "s005", index=scores.index)
     up = select_examples(scores, quantiles=(0.052, 0.948), eligible=eligible)
     assert list(up.loc[up["score"] == "Up", "value"])[:3] == [4.0, 6.0, 7.0]  # 5 may not serve
+    names = [f"s{i:03d}" for i in range(50)]
+    partial = pd.Series([True, np.nan] * 25, index=names, dtype=object)  # s050 on: no flag
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # and no pandas warning
+        part = select_examples(scores, n=2, mode="extremes", eligible=partial)
+    assert list(part.loc[part["score"] == "Up", "value"]) == [0.0, 2.0, 46.0, 48.0]
     extremes = select_examples(scores, n=2, mode="extremes")
     assert list(extremes.loc[extremes["score"] == "Down", "value"]) == [0.0, 1.0, 99.0, 100.0]
 

@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -243,10 +243,10 @@ def _view(
     return image, mask, sizes, values[part]
 
 
-def _bar_length(span: float) -> float:
-    """A round scale bar length (mm) of at most 40% of *span*."""
+def _bar_length(span: float, fits: Callable[[float], bool] = lambda length: True) -> float:
+    """A round scale bar length (mm) of at most 40% of *span*, for which *fits* holds."""
     steps = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0]
-    return max([step for step in steps if step <= 0.4 * span] or [steps[0]])
+    return max([step for step in steps if step <= 0.4 * span and fits(step)] or [steps[0]])
 
 
 def plot_example_gallery(
@@ -279,29 +279,31 @@ def plot_example_gallery(
 
     The rows follow the scores of *examples* (the table of
     :func:`select_examples`), and the tiles of a row go from the low group
-    through the typical group to the high group, in the order of the table, with
-    the score value under each tile. Each tile shows the largest region of the
-    sample (or the *regions* largest, side by side): the voxels above *padding*,
-    or the voxels of a mask, split into connected regions. The view is the slice
-    through the centre of the region across its shortest extent (its broad
-    face), or the mean or maximum projection along that axis, with the long side
-    across. The pixels keep their size in mm, and a thin line outlines the
-    region. By default all tiles share one mm scale (the sizes compare), with
-    one scale bar; ``scale="fit"`` fits each tile to its region, with a scale
-    bar in each tile.
+    through the typical group to the high group, in the order of the table. The
+    number under a tile is the value that chose the sample: the residual when
+    the table has one (with covariates), else the score. Each tile shows the
+    largest region of the sample (or the *regions* largest, side by side): the
+    voxels above *padding*, or the voxels of a mask, split into connected
+    regions. The view is the slice through the centre of the region across its
+    shortest extent (its broad face), or the mean or maximum projection along
+    that axis, with the long side across. The pixels keep their size in mm, and
+    a thin line outlines the region. By default all tiles share one mm scale
+    (the sizes compare), with one scale bar; ``scale="fit"`` fits each tile to
+    its region, with its own scale bar in a band under the region.
 
     The colours are a grey window of the values with a colour bar, or value
     classes with a legend (by default the classes of coronary plaque). The rows
     have the names, group swatches and subtitles of
-    :func:`~eigenradiomics.plot_forest`. The layout is in millimetres on the
-    page: the tiles fill the page width and shrink to fit under the height
-    limit (then a warning).
+    :func:`~eigenradiomics.plot_forest`; a long name or subtitle wraps onto
+    balanced lines, so that the names take a quarter of the page width at most.
+    The layout is in millimetres on the page: the tiles fill the page width and
+    shrink to fit under the height limit (then a warning).
 
     Parameters
     ----------
     examples : pandas.DataFrame
-        The columns ``score``, ``group``, ``sample`` and ``value``, as from
-        :func:`select_examples`.
+        The columns ``score``, ``group``, ``sample`` and ``value`` (and
+        ``residual``, if any), as from :func:`select_examples`.
     images : mapping
         For each sample, an image source or a list of them (for example one file
         per region): a NIfTI path (read with nibabel) or an ``(array, spacing)``
@@ -321,8 +323,9 @@ def plot_example_gallery(
     colors : {"grey", "classes"}
         A grey window with a colour bar, or the value classes with a legend.
     window : (float, float), optional
-        The value range of the grey scale and of the histograms (default: the
-        1st to 99th percentile of the shown voxels, rounded out to tens).
+        The value range of the grey scale and of the histograms. Default: the
+        1st to 99th percentile, rounded out to tens, of the shown pixels for the
+        grey scale, and of all voxels of the shown regions for the histograms.
     classes : sequence of (str, float)
         The label and the lowest value of each class, from low to high; the
         default is ``PLAQUE_CLASSES`` (below 30, 30 to 130, 131 to 350 and above
@@ -369,6 +372,7 @@ def plot_example_gallery(
     from eigenradiomics import _heatmap_layout as hl
     from eigenradiomics._colors import outline_color
     from eigenradiomics._plotting import apply_science_style
+    from eigenradiomics.comparison import _clear_tick_labels
     from eigenradiomics.feature_models import _LEGEND_PAD, _block_legend, _move_legend
     from eigenradiomics.plotting import _wrap_balanced, module_color_map
 
@@ -402,12 +406,17 @@ def plot_example_gallery(
             _view(values, part, spacing, view)
             for values, part, spacing in _regions(sources, own, padding, regions)
         ]
-    pooled = [v[3] for found in views.values() for v in found]
-    if window is None:
-        voxels = np.concatenate(pooled) if pooled else np.array([0.0, 1.0])
-        low, high = np.percentile(voxels, [1, 99])
-        window = (float(np.floor(low / 10) * 10), float(np.ceil(high / 10) * 10))
-    lowest, highest = float(window[0]), float(max(window[1], window[0] + 1e-9))
+
+    def rounded(arrays: list[np.ndarray]) -> tuple[float, float]:
+        """The 1st to 99th percentile of the values, rounded out to tens."""
+        low, high = np.percentile(np.concatenate(arrays) if arrays else [0.0, 1.0], [1, 99])
+        return float(np.floor(low / 10) * 10), float(np.ceil(high / 10) * 10)
+
+    drawn = [v for found in views.values() for v in found]
+    grey = window if window is not None else rounded([v[0][np.isfinite(v[0])] for v in drawn])
+    spread = window if window is not None else rounded([v[3] for v in drawn])  # all voxels
+    lowest, highest = float(grey[0]), float(max(grey[1], grey[0] + 1e-9))
+    hist_low, hist_high = float(spread[0]), float(max(spread[1], spread[0] + 1e-9))
 
     # The colours: a grey window, or the classes.
     edges = np.array([edge for _, edge in classes], dtype=float)
@@ -441,9 +450,13 @@ def plot_example_gallery(
     scores = list(dict.fromkeys(examples["score"]))
     present = list(dict.fromkeys(examples["group"]))
     order = [g for g in _GROUPS if g in present] + [g for g in present if g not in _GROUPS]
+    number = examples["value"].to_numpy(dtype=float)  # under a tile: the value that chose it
+    if "residual" in examples:
+        residual = examples["residual"].to_numpy(dtype=float)
+        number = np.where(np.isnan(residual), number, residual)
     cells = {
-        key: list(zip(part["sample"], part["value"], strict=True))
-        for key, part in examples.groupby(["score", "group"], sort=False)
+        key: list(zip(part["sample"], part["_number"], strict=True))
+        for key, part in examples.assign(_number=number).groupby(["score", "group"], sort=False)
     }
     width_of = {g: max(len(cells.get((s, g), [])) for s in scores) for g in order}
     slots = sum(width_of.values())
@@ -454,11 +467,10 @@ def plot_example_gallery(
         swatch_of = {s: colours[group_of[s]] for s in scores if pd.notna(group_of[s])}
     subtitle_of = dict(subtitles or {})
 
-    def span_of(found: Sequence[Any]) -> float:
-        """The mm side of the square that holds each of the regions (a fitted tile keeps
-        a band at the bottom for its scale bar)."""
-        sides = [max(v[0].shape[0] * v[2][0], v[0].shape[1] * v[2][1]) for v in found]
-        return (1.3 if scale == "fit" else 1.1) * max(sides, default=1.0)
+    def span_of(found: Sequence[Any], room: float = 1.0) -> float:
+        """The mm side of the square that holds each of the regions in its top *room* share."""
+        sides = [max(v[0].shape[0] * v[2][0] / room, v[0].shape[1] * v[2][1]) for v in found]
+        return 1.1 * max(sides, default=1.0)
 
     shared_span = max(span_of(found) for found in views.values())
 
@@ -472,12 +484,17 @@ def plot_example_gallery(
     row_gap = 4.0 if histogram else 2.5  # the tick marks of a histogram need room
     swatch = hl.SWATCH if swatch_of else 0.0
     indent = swatch + 1.0 if swatch else 0.0
-    label_w = indent + max(
-        hl.text_width([str(s) for s in scores], small),
-        hl.text_width([subtitle_of.get(s, "") for s in scores], small),
-    )
+    # The name and the subtitle of a row wrap, so that they take a quarter of the page at most.
+    names = {s: _wrap_balanced(str(s), width / 4 - indent, small) for s in scores}
+    notes = {
+        s: _wrap_balanced(subtitle_of[s], width / 4 - indent, small) if subtitle_of.get(s) else []
+        for s in scores
+    }
+    label_w = indent + hl.text_width([t for s in scores for t in names[s] + notes[s]], small)
+    text_h = line * max(len(names[s]) + len(notes[s]) for s in scores)
     header_h = fontsize * 1.3 * pt + 1.0
     value_h = line + 0.5
+    band = value_h if scale == "fit" else 0.0  # a fitted tile: its scale bar under the regions
     ticks_h = 2 * line + 1.0 if histogram else 0.0
     title_lines = (
         _wrap_balanced(title, width - 2 * margin, fontsize + 1, bold=True) if title else []
@@ -512,7 +529,7 @@ def plot_example_gallery(
 
     def height(side: float) -> float:
         tile_h = side + value_h + (0.3 * side + 1.0 if histogram else 0.0)
-        rows_h = len(scores) * max(tile_h, 2 * line) + (len(scores) - 1) * row_gap
+        rows_h = len(scores) * max(tile_h, text_h) + (len(scores) - 1) * row_gap
         return float(
             2 * margin + title_h + header_h + rows_h + ticks_h + _LEGEND_PAD * 25.4 + legend_h
         )
@@ -547,8 +564,8 @@ def plot_example_gallery(
     grid_x = left + label_w + label_gap
     top = (figure_h - total_h) / 2 + margin + title_h
     tile_h = side + value_h + (0.3 * side + 1.0 if histogram else 0.0)
-    row_h = max(tile_h, 2 * line)
-    bins = np.linspace(lowest, highest, 41)
+    row_h = max(tile_h, text_h)
+    bins = np.linspace(hist_low, hist_high, 41)
     centres = (bins[:-1] + bins[1:]) / 2
     bin_colours = (
         [cmap(norm(c)) for c in shown(centres)] if colors == "classes" else ["0.45"] * len(centres)
@@ -556,8 +573,8 @@ def plot_example_gallery(
     histograms = []
     for row, score in enumerate(scores):
         y = top + header_h + row * (row_h + row_gap)
-        middle = y + side / 2  # the name and subtitle beside the tiles
-        name_y = middle - (line / 2 if subtitle_of.get(score) else 0.0)
+        lines = [(t, "0.1") for t in names[score]] + [(t, "0.25") for t in notes[score]]
+        name_y = y + side / 2 - (len(lines) - 1) * line / 2  # centred beside the tiles
         if score in swatch_of:
             colour = swatch_of[score]
             fig.patches.append(
@@ -571,18 +588,15 @@ def plot_example_gallery(
                     linewidth=0.4,
                 )
             )
-        text_at(
-            left + indent, name_y, str(score), ha="left", va="center", fontsize=small, color="0.1"
-        )
-        if subtitle_of.get(score):
+        for k, (text, colour) in enumerate(lines):
             text_at(
                 left + indent,
-                middle + line / 2,
-                subtitle_of[score],
+                name_y + k * line,
+                text,
                 ha="left",
                 va="center",
                 fontsize=small,
-                color="0.25",
+                color=colour,
             )
         x = grid_x
         for group in order:
@@ -591,7 +605,8 @@ def plot_example_gallery(
                 if index < len(cells.get((score, group), [])):
                     sample, value = cells[score, group][index]
                     found = views[sample]
-                    span = shared_span if scale == "shared" else span_of(found)
+                    span = shared_span if scale == "shared" else span_of(found, 1 - band / side)
+                    lift = band * span / side  # the regions stand over the band
                     step = span + inner * span / side  # one region and the gap, in data mm
                     ax = axes_at(x, y, tile_w, side)
                     ax.set_xticks([])
@@ -602,7 +617,7 @@ def plot_example_gallery(
                         spine.set_linewidth(0.4)
                     for k, (image, mask, sizes, _) in enumerate(found):
                         h, w = image.shape[0] * sizes[0], image.shape[1] * sizes[1]
-                        cx, cy = k * step + span / 2, span / 2
+                        cx, cy = k * step + span / 2, (span + lift) / 2
                         extent = (cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2)
                         ax.imshow(
                             np.ma.masked_invalid(shown(image)),
@@ -640,13 +655,19 @@ def plot_example_gallery(
                     ax.set_xlim(0, regions * step - inner * span / side)
                     ax.set_ylim(0, span)
                     ax.set_aspect("auto")
-                    if scale == "fit":  # a scale bar in the bottom right corner of the tile
-                        length = _bar_length(span)
-                        end = ax.get_xlim()[1] - 0.04 * span
-                        ax.plot([end - length, end], [0.05 * span] * 2, color="0.1", linewidth=1.0)
+                    if scale == "fit":  # its scale bar in the band, at the right
+
+                        def fits(mm: float, span: float = span) -> bool:
+                            """The bar and its label fit inside the tile."""
+                            label = hl.text_width([f"{mm:g} mm"], small)
+                            return bool(mm * side / span + label + 3.0 <= tile_w)
+
+                        length = _bar_length(span, fits)
+                        end = ax.get_xlim()[1] - span / side  # 1 mm from the edge
+                        ax.plot([end - length, end], [lift / 2] * 2, color="0.1", linewidth=1.0)
                         ax.text(
-                            end - length - 0.03 * span,
-                            0.05 * span,
+                            end - length - 1.5 * span / side,
+                            lift / 2,
                             f"{length:g} mm",
                             ha="right",
                             va="center",
@@ -664,7 +685,7 @@ def plot_example_gallery(
                     if histogram:
                         hist = axes_at(x, y + side + value_h + 1.0, tile_w, 0.3 * side)
                         values = np.concatenate([v[3] for v in found]) if found else np.array([])
-                        counts = np.histogram(np.clip(values, lowest, highest), bins)[0]
+                        counts = np.histogram(np.clip(values, hist_low, hist_high), bins)[0]
                         hist.bar(
                             centres,
                             counts / max(counts.max(), 1),
@@ -672,7 +693,7 @@ def plot_example_gallery(
                             color=bin_colours,
                             linewidth=0,
                         )
-                        hist.set_xlim(lowest, highest)
+                        hist.set_xlim(hist_low, hist_high)
                         hist.set_ylim(0, 1.08)
                         hist.set_yticks([])
                         hist.grid(False)
@@ -695,6 +716,7 @@ def plot_example_gallery(
     if histograms:
         for hist in histograms:
             hist.xaxis.set_major_locator(MaxNLocator(nbins=3))
+        _clear_tick_labels(fig, histograms)  # no two tick labels run together
         rows_bottom = top + header_h + len(scores) * row_h + (len(scores) - 1) * row_gap
         text_at(
             grid_x + grid_w / 2,

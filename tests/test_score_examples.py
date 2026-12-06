@@ -17,6 +17,7 @@ import pytest
 
 from eigenradiomics import plot_example_gallery, select_examples
 from eigenradiomics._colors import _distance, _oklab, _rgb, _views
+from eigenradiomics.comparison import _labelled_ticks
 from eigenradiomics.score_examples import CLASS_COLORS, PLAQUE_CLASSES
 from tests.layout_checks import measure
 
@@ -137,6 +138,16 @@ def _tiles(fig) -> list:
     return [ax for ax in fig.axes if ax.images]
 
 
+def _bars_keep_off_the_regions(fig) -> None:
+    """Each fitted tile has one scale bar, with its label off the extent of each region."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in _tiles(fig):
+        (label,) = [t for t in ax.texts if t.get_text().endswith(" mm")]
+        box = label.get_window_extent(renderer)
+        assert not any(box.overlaps(image.get_window_extent(renderer)) for image in ax.images)
+
+
 def _clean(fig) -> None:
     layout = measure(fig)
     assert layout.overlaps == [] and layout.cut == [] and layout.bands == []
@@ -183,6 +194,59 @@ def test_gallery_classes_have_the_plaque_defaults_and_pass_the_colour_checks() -
     assert distances.min() >= 14.9  # for normal vision and the three colour-blind types
 
 
+def test_gallery_histograms_keep_their_tick_labels_apart_on_small_tiles() -> None:
+    examples, images = _gallery_input()
+    fig = plot_example_gallery(examples, images, histogram=True, page=60)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    histograms = [ax for ax in fig.axes if ax.patches and not ax.images]
+    for ax in histograms[-3:]:  # the last row has the tick labels
+        boxes = sorted(
+            (tick.label1.get_window_extent(renderer) for tick in _labelled_ticks(ax.xaxis)),
+            key=lambda box: box.x0,
+        )
+        assert len(boxes) >= 2
+        assert all(
+            (b.x0 - a.x1) / fig.dpi * 25.4 >= 1.0 for a, b in zip(boxes, boxes[1:], strict=False)
+        )
+    plt.close(fig)
+
+
+def test_gallery_wraps_subtitles_shows_the_selection_value_and_windows_the_pixels() -> None:
+    examples, images = _gallery_input()
+    examples["residual"] = [-0.8, 0.1, 0.9, np.nan, np.nan, np.nan]  # the second score is plain
+    long = "higher: a long made-up subtitle that wraps onto two lines"  # 71 mm in one line
+    fig = plot_example_gallery(
+        examples,
+        images,
+        view="mean",
+        histogram=True,
+        groups={"Calcium": "M1", "Core": "M2"},
+        subtitles={"Calcium": long},
+    )
+    texts = {t.get_text() for t in fig.texts}
+    assert {"\N{MINUS SIGN}0.80", "0.10", "0.90", "\N{MINUS SIGN}1.20", "2.20"} <= texts
+    assert "\N{MINUS SIGN}1.62" not in texts  # the residual chose the sample, not the score
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    parts = [t for t in fig.texts if t.get_color() == "0.25"]
+    assert len(parts) == 2 and " ".join(t.get_text() for t in parts) == long
+    widest = max(t.get_window_extent(renderer).width for t in parts) / fig.dpi * 25.4
+    assert widest <= 180 / 4  # the names take a quarter of the page at most
+    tiles = _tiles(fig)
+    unique = [tiles[k] for k in (0, 1, 2, 4)]  # the samples a, b, c and d
+    pixels = np.concatenate(
+        [np.ma.compressed(im.get_array()) for ax in unique for im in ax.images]
+    )
+    low, high = np.percentile(pixels, [1, 99])
+    norm = tiles[0].images[0].norm
+    assert (norm.vmin, norm.vmax) == (np.floor(low / 10) * 10, np.ceil(high / 10) * 10)
+    histograms = [ax for ax in fig.axes if ax.patches and not ax.images]
+    assert histograms[0].get_xlim()[1] > norm.vmax  # the histograms keep all voxels
+    _clean(fig)
+    plt.close(fig)
+
+
 def test_gallery_regions_masks_projections_and_fitted_tiles() -> None:
     big, small = ellipsoid((5.0, 2.0, 1.0), seed=5), ellipsoid((2.0, 1.5, 1.0), seed=6)
     plain = np.full((30, 20, 8), 50, dtype=np.int16)  # no padding: the mask gives the region
@@ -202,11 +266,20 @@ def test_gallery_regions_masks_projections_and_fitted_tiles() -> None:
     assert widths[0] > widths[1]
     assert len(second.images) == 1 and np.ma.compressed(second.images[0].get_array()).min() == 400
     assert first.get_xlim() != second.get_xlim()  # each tile fitted to its regions
-    assert all(any(t.get_text().endswith(" mm") for t in ax.texts) for ax in (first, second))
+    _bars_keep_off_the_regions(fig)
     _clean(fig)
     plt.close(fig)
     fig = plot_example_gallery(examples, images, masks=masks)
     assert [len(ax.images) for ax in _tiles(fig)] == [1, 1]  # the largest region only
+    plt.close(fig)
+    discs = {k: (ellipsoid((3.0, 3.0, 0.8), seed=k), SPACING) for k in range(5)}
+    row = pd.DataFrame(
+        {"score": ["S"] * 5, "group": ["low", "low", "typical", "high", "high"],
+         "sample": list(range(5)), "value": [-2.0, -1.0, 0.0, 1.0, 2.0]}
+    )  # fmt: skip
+    fig = plot_example_gallery(row, discs, scale="fit", page=60)  # small tiles, round regions
+    _bars_keep_off_the_regions(fig)
+    _clean(fig)
     plt.close(fig)
 
 

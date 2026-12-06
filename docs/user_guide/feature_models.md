@@ -369,9 +369,11 @@ plot_example_gallery(examples, images, colors="classes", groups=groups,
   extent, its broad face (`view="slice"`), or the mean or maximum projection
   along that axis. The pixels keep their size in mm. All tiles share one mm scale
   with one scale bar, so that the sizes compare; `scale="fit"` fits each tile to
-  its region, with its own scale bar.
+  its region, with its own scale bar in a band under the region. The number under
+  a tile is the value that chose the sample: the residual with `covariates`, else
+  the score.
 - `colors="grey"` shows the values in one grey window (`window`, by default the
-  1st to 99th percentile of the shown voxels) with a colour bar;
+  1st to 99th percentile of the shown pixels) with a colour bar;
   `colors="classes"` shows value classes with a legend, by default the classes of
   coronary plaque (below 30, 30 to 130, 131 to 350 and above 350 HU), in four
   colours from dark to light that stay apart for colour-blind readers and in grey

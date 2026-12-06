@@ -19,6 +19,7 @@ from eigenradiomics import (  # noqa: E402
     plot_volcano,
 )
 from eigenradiomics._colors import outline_color  # noqa: E402
+from tests.layout_checks import markers_under_the_frame  # noqa: E402
 from tests.legend_cases import legend_cells, together  # noqa: E402
 
 
@@ -495,6 +496,16 @@ def test_volcano_axis_and_outlier_modes():
         plot_volcano(res, axis_mode="weird")
     with pytest.raises(ValueError, match="outlier_strategy"):
         plot_volcano(res, outlier_strategy="weird")
+
+
+def test_the_volcano_frame_cuts_no_marker_at_p_one():
+    res = _volcano_result()
+    last = res.table["feature"] == res.table["feature"].iloc[-1]
+    res.table.loc[last, ["p_value", "p_fdr"]] = 1.0  # -log10 p = 0
+    for square in (False, True):
+        fig = plot_volcano(res, square=square)
+        assert markers_under_the_frame(fig) == 0
+        plt.close(fig)
 
 
 def test_volcano_color_none_and_marker_by():

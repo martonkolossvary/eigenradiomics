@@ -303,6 +303,26 @@ def line_label_points(fig: Any) -> list[tuple[str, int]]:
     return found
 
 
+def markers_under_the_frame(fig: Any, tolerance: float = 0.5) -> int:
+    """The number of scatter markers that reach under the bottom of their axes."""
+    import numpy as np
+    from matplotlib.collections import PathCollection
+
+    renderer = _renderer(fig)
+    count = 0
+    for ax in fig.axes:
+        bottom = ax.get_window_extent(renderer).y0
+        for points in ax.collections:
+            if not isinstance(points, PathCollection) or not len(points.get_offsets()):
+                continue
+            xy = np.asarray(points.get_offsets(), float).reshape(-1, 2)
+            y = points.get_offset_transform().transform(xy)[:, 1]
+            reach = np.sqrt(points.get_sizes().max()) + points.get_linewidths().max()
+            reach *= fig.dpi / 72 / 2  # the marker radius with its edge, in pixels
+            count += int((y - reach < bottom - tolerance).sum())
+    return count
+
+
 def axes_legend_gaps(fig: Any) -> list[tuple[str, float]]:
     """The gap (mm) of each axes legend right of its axes to the rightmost drawn artist there.
 

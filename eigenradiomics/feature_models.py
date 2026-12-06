@@ -1759,7 +1759,7 @@ def plot_volcano(
     flat = axes.ravel()
 
     shared_xlim = _symmetric_xlim(shown["_x"].to_numpy(), outlier_strategy, core_percentile)
-    shared_ylim = (0.0, float(shown["_y"].max()) * 1.08 if len(shown) else 1.0)
+    shared_ylim = _volcano_ylim(shown["_y"])
     x_label = x_label or _X_LABELS[result.outcome_type]
 
     for index, tier in enumerate(panels):
@@ -1769,7 +1769,7 @@ def plot_volcano(
             xlim, ylim = shared_xlim, shared_ylim
         else:
             xlim = _symmetric_xlim(tier_data["_x"].to_numpy(), outlier_strategy, core_percentile)
-            ylim = (0.0, float(tier_data["_y"].max()) * 1.08 if len(tier_data) else 1.0)
+            ylim = _volcano_ylim(tier_data["_y"])
         _draw_volcano_panel(
             ax,
             tier_data,
@@ -1785,6 +1785,7 @@ def plot_volcano(
             fontsize,
             threshold_lines,
         )
+        ax._eigen_from_zero = True  # the corner rule: the margin under 0 does not count
         if index % cols == 0:
             ax.set_ylabel(r"$-\log_{10}$ p")
         if square:
@@ -1817,6 +1818,13 @@ def plot_volcano(
         _name_few(ax, data["_x"], data["_y"], data["feature"], label_points, fontsize)
     _save_figure(fig, path, dpi, save_pdf, save_tiff)
     return fig
+
+
+def _volcano_ylim(y: pd.Series) -> tuple[float, float]:
+    """The y limits of a volcano panel: 8% over the top, and 4% under 0, so that
+    the frame cuts no marker at p = 1."""
+    top = float(y.max()) * 1.08 if len(y) else 1.0
+    return -0.04 * top, top
 
 
 def _check_outlier_strategy(outlier_strategy: str) -> None:
@@ -2379,7 +2387,9 @@ def _clear_corner_labels(fig: Any) -> None:
 
     In such a panel (for example -log10 p from 0) the first x tick label and
     the y label 0 can meet at the corner. The rule does not look at the ticks,
-    so every figure of a series looks the same.
+    so every figure of a series looks the same. A panel marked with
+    ``_eigen_from_zero`` counts as starting at 0: its small margin under 0
+    only keeps a marker at 0 whole.
     """
     from matplotlib.ticker import Formatter
 
@@ -2408,7 +2418,8 @@ def _clear_corner_labels(fig: Any) -> None:
         if not (ax.get_visible() and ax.axison) or not _labelled_ticks(ax.xaxis):
             continue
         formatter = ax.yaxis.get_major_formatter()
-        if ax.get_ylim()[0] == 0 and not getattr(formatter, "_eigen_blank", False):
+        from_zero = ax.get_ylim()[0] == 0 or getattr(ax, "_eigen_from_zero", False)
+        if from_zero and not getattr(formatter, "_eigen_blank", False):
             blank = BlankAt(formatter, 0.0)
             blank._eigen_blank = True  # type: ignore[attr-defined]
             ax.yaxis.set_major_formatter(blank)

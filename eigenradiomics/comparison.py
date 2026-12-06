@@ -56,6 +56,7 @@ from eigenradiomics.feature_models import (
     _volcano_encodings,
     _volcano_legend,
     _volcano_points,
+    _volcano_ylim,
     _wrap_wide_text,
 )
 
@@ -570,7 +571,7 @@ def plot_volcano_grid(
     fig, axes = plt.subplots(
         rows, cols, figsize=figsize or (cols * 3.0, rows * 2.8 + 0.8), squeeze=False
     )
-    ylim = (0.0, float(everything["_y"].max()) * 1.08 if len(everything) else 1.0)
+    ylim = _volcano_ylim(everything["_y"])
     for col, name in enumerate(names):
         data = points[name]
         xlim = _symmetric_xlim(data["_x"].to_numpy(), outlier_strategy, core_percentile)
@@ -592,6 +593,7 @@ def plot_volcano_grid(
                 fontsize,
                 threshold_lines=False,
             )
+            ax._eigen_from_zero = True  # the corner rule: the margin under 0 does not count
             ax.set_title(name if row == 0 else "")
             if panel_letters:  # on the first line of a column title, clear of a wide second line
                 _letter(ax, row * cols + col, name.count("\n") + 1 if row == 0 else 1)

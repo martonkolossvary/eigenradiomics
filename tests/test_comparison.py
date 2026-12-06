@@ -20,6 +20,7 @@ from eigenradiomics import (  # noqa: E402
     plot_volcano_grid,
     significance_overlap,
 )
+from tests.layout_checks import markers_under_the_frame  # noqa: E402
 from tests.legend_cases import legend_cells, together  # noqa: E402
 
 TIERS = ["M1", "M3"]
@@ -100,6 +101,19 @@ def test_volcano_grid_axes():
     assert axes[1, 2].get_xlabel() == "per unit" and axes[0, 2].get_xlabel() == ""
     assert axes[0, 0].get_ylabel().startswith("Model 1\n")
     assert not axes[0, 1].yaxis.majorTicks[0].label1.get_visible()  # no repeated y labels
+    plt.close(fig)
+
+
+def test_the_volcano_grid_frame_cuts_no_marker_at_p_one():
+    results = _results()
+    for result in results.values():
+        result.table.loc[result.table["feature"] == "f5", "p_value"] = 1.0  # -log10 p = 0
+    fig = plot_volcano_grid(results, TIERS)
+    assert markers_under_the_frame(fig) == 0
+    corner = np.array(fig.axes).reshape(2, 3)[1, 0]  # x and y tick labels
+    labels = [t.get_text() for t in corner.get_yticklabels()]
+    ticks = dict(zip(corner.get_yticks(), labels, strict=False))
+    assert ticks.get(0.0) == ""  # the corner rule, as without the margin under 0
     plt.close(fig)
 
 

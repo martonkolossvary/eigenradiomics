@@ -2942,6 +2942,7 @@ def _module_hubs(
         )
         ax.set_xlim(x_low, x_high)
         ax.set_ylim(-0.04 * y_high, y_high)
+        ax._eigen_from_zero = True  # the corner rule: the margin under 0 does not count
         for axis in (ax.xaxis, ax.yaxis):  # the same ticks at any panel size
             axis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
         if index % columns == 0:

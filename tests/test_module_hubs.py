@@ -321,4 +321,8 @@ def test_the_frame_cuts_no_marker_at_the_ends_of_the_axes(signed: bool) -> None:
             reach *= fig.dpi / 72  # the marker radius with its edge, in pixels
             assert (centres - reach >= [frame.x0 - 0.5, frame.y0 - 0.5]).all()
             assert (centres + reach <= [frame.x1 + 0.5, frame.y1 + 0.5]).all()
+    first = _panels(fig)[0]
+    labels = [t.get_text() for t in first.get_yticklabels()]
+    ticks = dict(zip(first.get_yticks(), labels, strict=False))
+    assert ticks.get(0.0) == ""  # the corner rule, as without the margin under 0
     plt.close(fig)

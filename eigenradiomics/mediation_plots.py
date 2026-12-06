@@ -86,6 +86,16 @@ def _group_handle(style: Mapping[str, str], label: str) -> Any:
     )
 
 
+def _largest_cloud(xy: np.ndarray, gap: float) -> np.ndarray:
+    """Mark the points of the largest cloud; points closer than *gap* form one cloud."""
+    if len(xy) < 2:
+        return np.ones(len(xy), dtype=bool)
+    from scipy.cluster.hierarchy import fcluster, linkage
+
+    cloud = fcluster(linkage(xy, "single"), gap, criterion="distance")
+    return np.asarray(cloud == np.bincount(cloud).argmax())
+
+
 def _title(ax: Any, index: int, text: str) -> None:
     """A bold title at the left that starts with the panel letter."""
     ax.set_title(f"{_LETTERS[index % len(_LETTERS)]}   {text}", loc="left", fontweight="bold")
@@ -1183,8 +1193,9 @@ def plot_mediation_map(
     test of :func:`compute_mediation_effects`, as in
     :func:`plot_mediation_summary`) and is an open grey marker otherwise. Its
     shape shows *marker_by*, with the shape rule of the volcano and hub
-    figures. The name of each group stands next to its coloured points, so that
-    colour is not the only cue.
+    figures. The name of each group stands next to the largest cloud of its
+    coloured points (points closer than 15% of the panel side form one cloud),
+    so that colour is not the only cue.
 
     The layout is in millimetres, as in :func:`plot_mediation_geometry`: the
     panels fill the page width and shrink to fit the height, to 30 mm; then the
@@ -1488,7 +1499,12 @@ def plot_mediation_map(
             if len(members := frame.index[group_of.reindex(frame.index).to_numpy() == group])
         }
         order = [g for g in sorted(hits_of, key=lambda g: -len(hits_of[g])) if len(hits_of[g])]
-        spots = [(float(hits_of[g]["x"].median()), float(hits_of[g]["y"].median())) for g in order]
+        spots = []
+        for group in order:  # the median of the largest cloud of its coloured points
+            hits = hits_of[group]
+            xy = ax.transData.transform(hits[["x", "y"]].to_numpy(dtype=float))
+            cloud = hits[_largest_cloud(xy, 0.15 * frame_box.width)]
+            spots.append((float(cloud["x"].median()), float(cloud["y"].median())))
         _name_points(ax, spots, order, renderer, fontsize, placed, points, bold=True)
 
     _move_legend(fig, legend, legend_shift, dpi)

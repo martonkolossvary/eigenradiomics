@@ -403,7 +403,7 @@ def test_the_overview_joins_upset_and_square_pair_panels(n_results, n_families):
     box = _box(fig, legend)
     assert box.x0 >= 0 and box.x1 <= fig.bbox.width and box.y0 >= 0
     texts = [t.get_text() for t in legend.get_texts()]
-    assert {"FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)", "Least-squares line (solid)"} <= set(texts)
+    assert {FILLED, OPEN, "Least-squares line (solid)"} <= set(texts)  # the labels of a pair panel
     plt.close(fig)
 
 
@@ -419,7 +419,7 @@ def test_the_legend_goes_right_of_the_upset_chart_when_it_fits():
     assert "Equal effect (dashed)" in texts and "Least-squares line (solid)" not in texts
     cells = legend_cells(fig)
     assert together(cells, ["Intensity", "Texture"])
-    assert together(cells, ["FDR < 0.05 (filled)", "FDR ≥ 0.05 (open)"])
+    assert together(cells, [FILLED, OPEN])
     plt.close(fig)
 
 

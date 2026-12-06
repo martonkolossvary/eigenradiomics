@@ -826,7 +826,8 @@ def plot_effect_agreement(
     label_points : bool, optional
         Name each point and draw its 95% CI on both axes as a cross. By default
         a panel with 15 or fewer points does (for example module scores); True
-        or False forces it.
+        or False forces it. When each point has its name and a group of its own
+        in *color_by* (one module per score), the legend lists no group.
     panel_letters : bool
         Put a bold letter (A, B, ...) at the top left of each panel, row by row.
     legend_columns : int, optional
@@ -885,6 +886,12 @@ def plot_effect_agreement(
         (tier, a, b): label_points if label_points is not None else len(frame) <= _FEW
         for (tier, a, b), frame in panels.items()
     }
+    # Each point has its name and a group of its own (for example module scores):
+    # the names key the groups, so the legend lists none, not only the filled ones.
+    own_groups = group_map is not None and all(
+        crosses[key] and not frame[column].dropna().duplicated().any()
+        for key, frame in panels.items()
+    )
     for (tier, a, b), frame in panels.items():
         if crosses[tier, a, b]:
             for axis, name in (("x", a), ("y", b)):
@@ -943,7 +950,7 @@ def plot_effect_agreement(
     legend = _volcano_legend(
         fig,
         everything,
-        column,
+        None if own_groups else column,
         marker_by,
         color_map,
         marker_map,
@@ -1171,7 +1178,7 @@ def plot_agreement_overview(
         labels,
         fdr_alpha,
         fontsize,
-        significance_labels=(f"FDR < {fdr_alpha:g} (filled)", f"FDR ≥ {fdr_alpha:g} (open)"),
+        significance_labels=(f"FDR < {fdr_alpha:g} in both (filled)", "Otherwise (open)"),
         extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
     )
 

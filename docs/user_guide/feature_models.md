@@ -251,8 +251,9 @@ through the mediator: x is |total| and y the indirect effect turned the same way
 so the slope from the origin to a point is its share. The dashed line y = x is
 full mediation, the solid line y = 0 none, and the dotted line has the pooled
 share as its slope. Points have the module colour when the indirect effect has
-FDR < 0.05 and are open grey otherwise, and each module name stands next to its
-points. One square panel per result, for example per mediator:
+FDR < 0.05 and are open grey otherwise, and each module name stands next to the
+largest cloud of its coloured points. One square panel per result, for example
+per mediator:
 
 ```python
 from eigenradiomics import plot_mediation_map
@@ -321,7 +322,8 @@ plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=gro
   samples; for one outcome it equals the HC3 t test.
 - `plot_forest` draws one panel per tier of one result (`panels="tiers"`) or one
   panel per result for one tier (a mapping of results). Each panel has its own x
-  scale and x label; the rows are all outcomes in the given order, each name after
+  scale and x label, which wraps to the panel; the rows are all outcomes in the
+  given order, each name after
   a swatch of its group colour, with an optional subtitle. A filled marker in the
   group colour means FDR < 0.05, an open grey marker FDR ≥ 0.05. The layout is in
   millimetres on the page. One result without `panels` keeps the feature forest.
@@ -335,7 +337,9 @@ plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=gro
   leader line where a name stands far; `label_points=True` or `False` forces it.
   `color_by` (and `groups` in the map) takes a mapping of outcome to group, in
   the module colours, and outcomes without a family get one marker shape. With
-  few points, `plot_effect_agreement` also draws each 95% CI on both axes.
+  few points, `plot_effect_agreement` also draws each 95% CI on both axes; when
+  each point has a group of its own (one module per score), its legend lists no
+  group, because the names are the key.
 
 ### Example images of the score extremes
 

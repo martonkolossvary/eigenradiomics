@@ -2002,7 +2002,7 @@ def _volcano_legend(
     else:
         colours = [
             point("o", colour, outline_color(colour), str(category))
-            for category, colour in color_map.items()
+            for category, colour in (color_map.items() if has_color else [])
         ]
         markers = [
             point(marker, "white", "black", labels.get(c, str(c)))
@@ -3617,14 +3617,14 @@ def _forest_panels(
 
     The rows stand in the given order, each with its name (after a swatch of its
     group colour) and an optional subtitle in normal weight under it, left of the
-    first panel. Each panel has its own x scale, x label and title, a dashed zero
-    line and light bands on every other row. A filled marker in the group colour
-    means FDR < alpha, an open grey marker FDR >= alpha; the CI is a line through
-    the marker. *side_texts* gives each panel a column of texts at its right (for
-    example the shares), in the page width. When the panels would get narrower
-    than 20 mm, each text breaks before its bracket onto a second line; a page
-    that is still too narrow makes the figure wider and warns. The legend stands
-    a fixed gap under the panels.
+    first panel. Each panel has its own x scale, x label and title (both wrap to
+    the panel), a dashed zero line and light bands on every other row. A filled
+    marker in the group colour means FDR < alpha, an open grey marker FDR >=
+    alpha; the CI is a line through the marker. *side_texts* gives each panel a
+    column of texts at its right (for example the shares), in the page width.
+    When the panels would get narrower than 20 mm, each text breaks before its
+    bracket onto a second line; a page that is still too narrow makes the figure
+    wider and warns. The legend stands a fixed gap under the panels.
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
@@ -3704,12 +3704,15 @@ def _forest_panels(
     )
     title_h = len(title_lines) * (fontsize + 1) * 1.3 * 25.4 / 72 + (1.5 if title else 0.0)
 
+    label_size = axes[0].xaxis.label.get_fontsize()
+
     def rooms(panel_w: float) -> tuple[float, float, float]:
-        """Set the panel titles for a panel width; return the room (mm) above,
-        under and right of the panels."""
-        for ax, (panel_title, _, _) in zip(axes, panels, strict=True):
+        """Set the panel titles and x labels for a panel width; return the room (mm)
+        above, under and right of the panels."""
+        for ax, (panel_title, x_label, _) in zip(axes, panels, strict=True):
             lines = _wrap_balanced(panel_title, panel_w, fontsize, bold=True)
             ax.set_title("\n".join(lines), fontsize=fontsize, fontweight="bold", pad=3)
+            ax.set_xlabel("\n".join(_wrap_balanced(x_label, panel_w, label_size)))
         fig.canvas.draw()
         boxes = [(ax.get_window_extent(renderer), ax.get_tightbbox(renderer)) for ax in axes]
         above = max((t.y1 - f.y1) * mm for f, t in boxes)
@@ -3984,11 +3987,11 @@ def plot_forest(
     model tier of one result (``panels="tiers"``, the counterpart of the volcano
     of several tiers), or one panel per result for one tier (a mapping of title
     to result, the counterpart of the volcano grid). Each panel has its own x
-    scale and x label; the rows are all outcomes in table order (or *features*),
-    each name after a swatch of its group colour (*groups*), with an optional
-    *subtitle*. A filled marker in the group colour means FDR < *fdr_alpha*, an
-    open grey marker FDR >= *fdr_alpha*. The layout is in millimetres on *page*,
-    with the legend a fixed gap under the panels.
+    scale and x label, which wraps to the panel; the rows are all outcomes in
+    table order (or *features*), each name after a swatch of its group colour
+    (*groups*), with an optional *subtitle*. A filled marker in the group colour
+    means FDR < *fdr_alpha*, an open grey marker FDR >= *fdr_alpha*. The layout
+    is in millimetres on *page*, with the legend a fixed gap under the panels.
 
     Parameters
     ----------

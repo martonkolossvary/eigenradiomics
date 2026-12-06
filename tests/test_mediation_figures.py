@@ -556,6 +556,33 @@ def test_the_map_labels_never_meet_and_stay_inside_their_panel() -> None:
 
 
 @pytest.mark.parametrize(
+    "clouds",
+    [
+        [(6, (0.15, 0.10)), (6, (0.55, 0.45))],  # two clouds: the median stood between them
+        [(5, (0.10, 0.40)), (4, (0.50, 0.05)), (3, (0.30, 0.25))],  # it stood at the smallest
+    ],
+)
+def test_a_group_name_stands_at_its_largest_cloud(clouds) -> None:
+    results, groups, _ = _map_case()
+    result = results["Mediator"]
+    table = result.table
+    members = groups.index[groups == "M1"]  # 12 features, all coloured
+    rng = np.random.default_rng(0)
+    spots = np.vstack([np.add(centre, rng.uniform(-0.02, 0.02, (k, 2))) for k, centre in clouds])
+    for model, axis in (("Total effect", 0), ("Indirect effect", 1)):
+        rows = (table["model"] == model) & table["feature"].isin(members)
+        value_of = pd.Series(spots[:, axis], index=members)
+        table.loc[rows, "effect"] = table.loc[rows, "feature"].map(value_of)
+    table.loc[rows, "p_fdr_hc3"] = 0.001  # the indirect effects: coloured
+    fig = plot_mediation_map({"Mediator": result}, groups)
+    (ax,) = [a for a in fig.axes if a.get_title()]
+    (name,) = [t for t in ax.texts if t.get_text() == "M1"]
+    near = np.hypot(*(spots - np.asarray(name.xy)).T) <= 0.05
+    assert near.sum() >= max(k for k, _ in clouds)  # at a largest cloud, where its points lie
+    plt.close(fig)
+
+
+@pytest.mark.parametrize(
     "titles",
     [
         ["One"],

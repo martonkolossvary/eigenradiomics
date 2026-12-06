@@ -100,6 +100,13 @@ def test_forest_draws_one_panel_per_result_with_its_own_x_label() -> None:
     assert names == SCORES[::-1]  # the given order
     _clean(fig)
     plt.close(fig)
+    long = "Difference at the second visit (SD per 1 made-up unit)"  # wider than a panel
+    fig = plot_forest({f"Model {k}": results["Treated"] for k in (1, 2, 3)}, x_label=long)
+    panels = _panels(fig)
+    assert all(ax.get_xlabel().replace("\n", " ") == long for ax in panels)
+    assert all("\n" in ax.get_xlabel() for ax in panels)  # wrapped to its panel
+    _clean(fig)  # the three labels do not meet, and the last stays in the page
+    plt.close(fig)
     with pytest.raises(ValueError, match="unknown tier"):
         plot_forest(results, tier="Nope")
     with pytest.raises(ValueError, match="empty"):
@@ -173,6 +180,34 @@ def test_few_points_get_names_that_never_meet() -> None:
     (ax,) = _panels(fig)
     assert _named(ax) == set(SCORES)  # the points, not the groups
     _clean(fig)
+    plt.close(fig)
+
+
+def test_named_points_in_groups_of_their_own_need_no_group_key() -> None:
+    """The legend lists no group, not only the groups of the filled points."""
+    followup, treated, dose, baseline, _ = _scores(seed=23)
+    two = ["M1", "M4"]  # the first moves with the exposure, the second does not
+    results = {
+        name: compute_exposure_effects(followup[two], exposure, baseline=baseline[two])
+        for name, exposure in (("A", treated), ("B", dose))
+    }
+    tiers = results["A"].tiers
+    fig = plot_effect_agreement(results, tiers, color_by=GROUPS)
+    (ax,) = fig.axes
+    assert _named(ax) == set(two)
+    faces = [c.get_facecolors() for c in ax.collections if len(c.get_offsets())]
+    filled = [face for face in faces if len(face) and face[0][3] > 0]
+    assert filled  # M1 is filled: a group key would show M1 and not M4
+    texts = {t.get_text() for t in fig.legends[0].get_texts()}
+    assert not texts & set(SCORES) and {"FDR < 0.05 in both (filled)", "Otherwise (open)"} <= texts
+    plt.close(fig)
+    six = {
+        name: compute_exposure_effects(followup, exposure, baseline=baseline)
+        for name, exposure in (("A", treated), ("B", dose))
+    }
+    pairs = pd.Series(["G1", "G1", "G2", "G2", "G3", "G3"], index=SCORES)  # two scores each
+    fig = plot_effect_agreement(six, tiers, color_by=pairs)
+    assert "G1" in {t.get_text() for t in fig.legends[0].get_texts()}  # names do not key G1
     plt.close(fig)
 
 

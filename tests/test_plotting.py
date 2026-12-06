@@ -542,6 +542,7 @@ def test_module_composition_draws_the_shares_largest_module_first():
     assert ax.patches[0].get_facecolor() == to_rgba("#E69F00")  # Okabe-Ito orange
     assert to_hex(ax.patches[0].get_edgecolor()) == to_hex(outline_color("#E69F00"))
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ["x", "y", "z"]
+    assert ax.get_legend().get_title().get_text() == "Family"  # x, y, z: the name of the series
     assert [t.get_text() for t in ax.texts] == [" 5", " 3", " 2"]
     plt.close(fig)
 
@@ -554,6 +555,7 @@ def test_module_composition_of_families_shows_the_groups_and_the_family_codes():
     fig = plot_module_composition(labels, families, figsize=(6.0, 1.6))
     ax = fig.axes[0]
     legend = ax.get_legend()
+    assert legend.get_title().get_text() == "Family group"  # not the name of the series
     assert [t.get_text() for t in legend.get_texts()] == ["Intensity", "Morphology", "Texture"]
     assert [to_hex(h.get_facecolor()) for h in legend.legend_handles] == [
         "#ee84e6",

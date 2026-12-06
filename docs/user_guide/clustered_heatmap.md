@@ -132,11 +132,12 @@ Okabe-Ito colours, and explicit `colors=` always win:
 from eigenradiomics import plot_module_composition
 
 groups = catalog.frame.set_index("feature")["family_group"]
-fig = plot_module_composition(artifacts.cluster_labels, groups.rename("Family group"))
+fig = plot_module_composition(artifacts.cluster_labels, groups)
 ```
 
-Pass `ax=` to draw the panel into an axes of your own figure, `shares=False` for
-numbers of features, and `show_unassigned=False` to leave out the unassigned bar.
+The legend of the groups has the title "Family group". Pass `ax=` to draw the
+panel into an axes of your own figure, `shares=False` for numbers of features,
+and `show_unassigned=False` to leave out the unassigned bar.
 
 ## Bottom tracks
 

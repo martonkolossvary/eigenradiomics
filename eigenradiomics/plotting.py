@@ -1722,6 +1722,7 @@ def plot_module_composition(
     in a deeper shade of its colour and a white gap to the next one, and a
     segment of an IBSI family that is wide enough shows the code of the family
     (GLCM, GLRLM, IH, IVH, ...).
+    The legend of the groups has the title "Family group".
 
     Parameters
     ----------
@@ -1830,10 +1831,16 @@ def plot_module_composition(
         for name, colour in entries.items()
     ]
 
+    title_of_legend = (  # the colours show the family group; a code names the family
+        "Family group"
+        if family is not None
+        else (str(categories.name) if categories.name is not None else None)
+    )
+
     def make_legend(columns: int = 1) -> Any:
         return ax.legend(
             handles=handles,
-            title=str(categories.name) if categories.name is not None else None,
+            title=title_of_legend,
             loc="upper left",
             bbox_to_anchor=(1.0, 1.0),
             bbox_transform=ax.transAxes + ScaledTranslation(_LEGEND_PAD, 0.0, fig.dpi_scale_trans),
@@ -2885,6 +2892,8 @@ def _module_hubs(
     x_values = points["_x"].to_numpy()
     lowest = min(float(x_values.min()) if len(x_values) else 1.0, hub_threshold - 0.1)
     x_low = max(np.floor(lowest * 10) / 10, -1.0 if signed else 0.0)
+    span = 1.0 - x_low
+    x_low, x_high = x_low - 0.04 * span, 1.0 + 0.04 * span  # the frame cuts no marker
     y_high = (float(points["_y"].max()) if len(points) else 1.0) * 1.12
     hub_band = "#EDEDED"
 
@@ -2913,9 +2922,9 @@ def _module_hubs(
         ax = fig.add_axes((0.1 + 0.3 * (index % columns), 0.3, 0.2, 0.2))
         part = points[points["module"] == module]
         ax.set_title(f"{module}: {len(part)} features", fontsize=fontsize)
-        ax.axvspan(hub_threshold, 1.0, color=hub_band, linewidth=0, zorder=0)
+        ax.axvspan(hub_threshold, x_high, color=hub_band, linewidth=0, zorder=0)
         if signed:
-            ax.axvspan(-1.0, -hub_threshold, color=hub_band, linewidth=0, zorder=0)
+            ax.axvspan(x_low, -hub_threshold, color=hub_band, linewidth=0, zorder=0)
         _draw_points(ax, part, "_x", color_by, marker_by, color_map, marker_map, fontsize)
         rho = part["_kme"].abs().corr(part["_y"], method="spearman") if len(part) > 2 else np.nan
         rho_labels.append(
@@ -2931,8 +2940,8 @@ def _module_hubs(
                 zorder=4,
             )
         )
-        ax.set_xlim(x_low, 1.0)
-        ax.set_ylim(0.0, y_high)
+        ax.set_xlim(x_low, x_high)
+        ax.set_ylim(-0.04 * y_high, y_high)
         for axis in (ax.xaxis, ax.yaxis):  # the same ticks at any panel size
             axis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
         if index % columns == 0:
@@ -3033,15 +3042,16 @@ def _module_hubs(
         """
         room_mm = side + gap - pad
         one_line = all(
-            hl.text_width([f"{head}, {tail}"], fontsize) <= room_mm for head, tail in title_parts
+            hl.text_width([f"{head}, {tail}"], fontsize, bold=True) <= room_mm
+            for head, tail in title_parts
         )
         for ax, (head, tail) in zip(axes, title_parts, strict=True):
             lines = (
                 [f"{head}, {tail}"]
                 if one_line
                 else [
-                    *_wrap_balanced(head, room_mm, fontsize),
-                    *_wrap_balanced(tail, room_mm, fontsize),
+                    *_wrap_balanced(head, room_mm, fontsize, bold=True),
+                    *_wrap_balanced(tail, room_mm, fontsize, bold=True),
                 ]
             )
             ax.set_title("\n".join(lines), fontsize=fontsize)

@@ -274,8 +274,10 @@ def test_the_figure_takes_a_smaller_font_to_fit_the_page() -> None:
 
 def test_more_panels_in_a_row_when_the_smallest_font_still_passes_the_page() -> None:
     kme, labels, result = _case(n_modules=9, size=30)
-    with pytest.warns(UserWarning, match="less than 30 mm"):  # it fits, with smaller panels
-        fig = plot_module_hubs(kme, labels, result)
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        fig = plot_module_hubs(kme, labels, result)  # it fits, with smaller panels
+    assert not [w for w in record if "more than the" in str(w.message)]
     assert fig.get_size_inches()[1] * 25.4 <= 170.05
     rows = {round(ax.get_position().y0, 3) for ax in _panels(fig)}
     assert len(rows) < 3  # nine modules in fewer than three rows of three
@@ -298,4 +300,25 @@ def test_the_hub_figure_keeps_the_type_scale_and_a_given_size() -> None:
     assert side(fig) >= side(fixed)  # smaller text: panels at least as large
     assert fig.get_size_inches()[1] * 25.4 <= 170.05
     plt.close(fixed)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("signed", [False, True])
+def test_the_frame_cuts_no_marker_at_the_ends_of_the_axes(signed: bool) -> None:
+    """A marker at |kME| = 1 or at -log10 p = 0 stays whole inside its panel."""
+    kme, labels, result = _case(n_modules=2, signed=signed)
+    first = labels.index[labels == "M1"]
+    kme.loc[first[:2], "M1"] = [1.0, -1.0 if signed else 1.0]
+    rows = result.table["feature"].isin(first[1:3])
+    result.table.loc[rows, ["p_value", "p_fdr"]] = 1.0  # -log10 p = 0
+    fig = plot_module_hubs(kme, labels, result, signed=signed)
+    fig.canvas.draw()
+    for ax in _panels(fig):
+        frame = ax.get_window_extent()
+        for points in [c for c in ax.collections if len(c.get_offsets())]:
+            centres = ax.transData.transform(points.get_offsets())
+            reach = (np.sqrt(points.get_sizes().max()) + points.get_linewidths().max()) / 2
+            reach *= fig.dpi / 72  # the marker radius with its edge, in pixels
+            assert (centres - reach >= [frame.x0 - 0.5, frame.y0 - 0.5]).all()
+            assert (centres + reach <= [frame.x1 + 0.5, frame.y1 + 0.5]).all()
     plt.close(fig)

@@ -2643,8 +2643,9 @@ through the mediator: x is |total| and y the indirect effect turned the same way
 so the slope from the origin to a point is its share. The dashed line y = x is
 full mediation, the solid line y = 0 none, and the dotted line has the pooled
 share as its slope. Points have the module colour when the indirect effect has
-FDR &lt; 0.05 and are open grey otherwise, and each module name stands next to its
-points. One square panel per result, for example per mediator:</p>
+FDR &lt; 0.05 and are open grey otherwise, and each module name stands next to the
+largest cloud of its coloured points. One square panel per result, for example
+per mediator:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_mediation_map</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">plot_mediation_map</span><span class="p">({</span><span class="s2">&quot;Mediator A&quot;</span><span class="p">:</span> <span class="n">paths_a</span><span class="p">,</span> <span class="s2">&quot;Mediator B&quot;</span><span class="p">:</span> <span class="n">paths_b</span><span class="p">},</span> <span class="n">labels</span><span class="p">)</span>
@@ -2702,7 +2703,8 @@ number of features, the variance the score explains at baseline, the hub feature
   samples; for one outcome it equals the HC3 t test.</li>
 <li><code>plot_forest</code> draws one panel per tier of one result (<code>panels="tiers"</code>) or one
   panel per result for one tier (a mapping of results). Each panel has its own x
-  scale and x label; the rows are all outcomes in the given order, each name after
+  scale and x label, which wraps to the panel; the rows are all outcomes in the
+  given order, each name after
   a swatch of its group colour, with an optional subtitle. A filled marker in the
   group colour means FDR &lt; 0.05, an open grey marker FDR ≥ 0.05. The layout is in
   millimetres on the page. One result without <code>panels</code> keeps the feature forest.</li>
@@ -2716,7 +2718,9 @@ number of features, the variance the score explains at baseline, the hub feature
   leader line where a name stands far; <code>label_points=True</code> or <code>False</code> forces it.
   <code>color_by</code> (and <code>groups</code> in the map) takes a mapping of outcome to group, in
   the module colours, and outcomes without a family get one marker shape. With
-  few points, <code>plot_effect_agreement</code> also draws each 95% CI on both axes.</li>
+  few points, <code>plot_effect_agreement</code> also draws each 95% CI on both axes; when
+  each point has a group of its own (one module per score), its legend lists no
+  group, because the names are the key.</li>
 </ul>
 <h3 id="example-images-of-the-score-extremes">Example images of the score extremes</h3>
 <p>A score is easier to read with examples: <code>select_examples</code> chooses, for each

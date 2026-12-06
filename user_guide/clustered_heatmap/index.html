@@ -2615,10 +2615,11 @@ Okabe-Ito colours, and explicit <code>colors=</code> always win:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">eigenradiomics</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_module_composition</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">groups</span> <span class="o">=</span> <span class="n">catalog</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)[</span><span class="s2">&quot;family_group&quot;</span><span class="p">]</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_composition</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">groups</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">&quot;Family group&quot;</span><span class="p">))</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">plot_module_composition</span><span class="p">(</span><span class="n">artifacts</span><span class="o">.</span><span class="n">cluster_labels</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span>
 </code></pre></div>
-<p>Pass <code>ax=</code> to draw the panel into an axes of your own figure, <code>shares=False</code> for
-numbers of features, and <code>show_unassigned=False</code> to leave out the unassigned bar.</p>
+<p>The legend of the groups has the title "Family group". Pass <code>ax=</code> to draw the
+panel into an axes of your own figure, <code>shares=False</code> for numbers of features,
+and <code>show_unassigned=False</code> to leave out the unassigned bar.</p>
 <h2 id="bottom-tracks">Bottom tracks</h2>
 <p>Pass numeric tracks with <code>bottom</code>: a pandas Series or a <code>Bar</code>. By default, each
 bar has the colour of its feature's module, and <code>reference</code> draws a dashed line.

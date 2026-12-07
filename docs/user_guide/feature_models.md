@@ -29,6 +29,8 @@ result = compute_feature_associations(
 )
 result.table        # one row per (tier, feature): effect, CI, p, p_fdr, n, status
 result.top_hits(mode="fdr")            # FDR-significant rows, per tier
+result.top_hits(mode="ranked", per_panel=3, by="family",  # the 3 lowest-p rows of each family,
+                one_per="feature_name")                    # one per base feature
 ```
 
 Effects are the **HR** (survival), **OR** (binary), or **β** (continuous), each

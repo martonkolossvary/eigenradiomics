@@ -114,9 +114,14 @@ fig = plot_score_correlations(table, sizes=labels.value_counts(), score_title="M
 write_workbook({"Score correlations": table}, "score_correlations.xlsx")
 ```
 
-The default `mark="fade"` writes the values with an FDR of `alpha` or more in
-grey; `mark="box"` boxes the significant cells, as the module-trait heatmap
-does. `order="cluster"` orders the scores by the tree of their correlations.
+Each value is black or white, whichever has the higher contrast to its cell.
+The default `mark="fade"` writes the values with an FDR below `alpha` in bold
+and the others in a grey with a contrast of 4.5:1 or more to its cell, so that
+the rule does not depend on colour alone; `mark="box"` boxes the significant
+cells, as the module-trait heatmap does. `outline=1` frames the cell with the
+largest |r| in each row (`outline=2`: the two largest), so that the strongest
+variable of each score stands out. `order="cluster"` orders the scores by the
+tree of their correlations.
 `score_block="baseline"` or `"change"` fills the score block with one full
 symmetric matrix, of the scores at baseline or of their changes, instead of the
 two halves; a dense block reads better this way. The note under the figure
@@ -124,6 +129,53 @@ names the matrix, and the variable blocks stay the same. `colorbar_label` and
 `colorbar_subtitle` give the heading of the colour bar: a bold title and a
 subtitle in normal weight. A label "Title (unit)" without a subtitle splits into
 the two, as in the legend band of the clustered heatmap.
+
+`score_block="none"` leaves the score block out, for a figure of scores against
+variables only. Each row then starts with a swatch in the colour of its score
+(`colors`) and its name, with an optional subtitle under it (`subtitles`, for
+example "higher: <main feature>"). A long name or subtitle wraps onto balanced
+lines, so that the names take a quarter of the page width at most, and the
+cells grow to the height of the lines. A row can also be a single feature, with
+the colour of its module, so that one figure shows the scores and their top
+features against the same variables.
+
+### Scores and plain measures of the regions
+
+A score is easier to read next to plain measures of the regions.
+`describe_regions` gives one row per sample: the volume of its region, the mean,
+SD and median of its values, and the share of each value class (by default the
+classes of the example gallery). The region is the voxels above `padding` (or
+the voxels of a mask) with a value in `value_range`, on the grid of the image,
+with no resampling:
+
+```python
+from eigenradiomics import compute_score_correlations, describe_regions, plot_score_correlations
+
+measures = describe_regions(
+    images,                                   # sample -> NIfTI path or (array, spacing)
+    value_range=(-200, 3000),
+    components={"soft": (-200, 350), "dense": (351, 3000)},
+    parts="dense", dense_value=800,           # the connected parts of the dense voxels
+)
+whole = ["Volume (mm³)", "Mean", "SD", "Median"]
+table = compute_score_correlations(
+    scores, measures,
+    groups={"Region": whole, "Soft part": [f"soft: {m}" for m in whole],
+            "Dense part": ["dense: Volume (mm³)", "dense: Parts", "dense: Largest part (share)"]},
+)
+fig = plot_score_correlations(table, score_block="none", outline=1)
+```
+
+- A component adds the same measures for the voxels in its value range, with
+  its name first (`"soft: Mean"`), and the share of each class that overlaps its
+  range, when two classes or more do.
+- `parts` names one component whose connected parts (26-connectivity) the row
+  describes: the number of parts, the parts smaller than `small_part` (1 mm³ by
+  default), the volume share of the largest part, and with `dense_value` the
+  share of its voxels at that value or more.
+- `histogram_edges` gives a second table: the share of the region voxels in
+  each bin, one row per sample, for example to compare the value histograms of
+  groups or visits.
 
 ---
 

@@ -129,6 +129,7 @@ from eigenradiomics.reducers import (
     WGCNAReducer,
     make_groupwise_reducer,
 )
+from eigenradiomics.regions import describe_regions
 from eigenradiomics.reproducibility import (
     compute_reproducibility,
     plot_reproducibility,
@@ -239,6 +240,7 @@ __all__ = [
     "module_scores",
     "select_examples",
     "plot_example_gallery",
+    "describe_regions",
     "joint_exposure_test",
     "plot_volcano_grid",
     "plot_significance_upset",

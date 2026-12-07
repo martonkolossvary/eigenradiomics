@@ -17,6 +17,7 @@ docstrings live on the per-area API pages linked in each row.
 | Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test`, `subtype_consensus` | [Patient Subtypes](subtypes.md) |
 | Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `association_rows`, `plot_volcano`, `plot_forest`, `module_scores`, `joint_exposure_test` | [Feature Models](feature_models.md) |
 | Score examples | `select_examples`, `plot_example_gallery` | [Score Examples](score_examples.md) |
+| Region measures | `describe_regions` | [Region Measures](regions.md) |
 | Result comparison | `significance_overlap`, `plot_volcano_grid`, `plot_significance_upset`, `plot_effect_agreement`, `plot_agreement_overview` | [Comparison](comparison.md) |
 | Cohort description | `baseline_table`, `plot_flow_diagram` | [Cohort Description](cohort.md) |
 | Mediation & linearity | `compute_mediation_effects`, `MediationResult`, `describe_mediator_overlap`, `plot_mediation_example`, `plot_mediation_geometry`, `plot_miami`, `plot_mediation_summary`, `plot_mediation_map`, `plot_mediation_forest`, `plot_mediation_groups`, `plot_mediation_qq`, `compute_exposure_linearity`, `LinearityResult`, `plot_exposure_curves` | [Mediation & Linearity](mediation_linearity.md) |
@@ -48,6 +49,8 @@ from eigenradiomics import (
     plot_forest, module_scores, joint_exposure_test,
     # score examples
     select_examples, plot_example_gallery,
+    # plain measures of the regions
+    describe_regions,
     # several exposures side by side
     significance_overlap, plot_volcano_grid, plot_significance_upset, plot_effect_agreement,
     plot_agreement_overview,

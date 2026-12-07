@@ -389,6 +389,30 @@ def luminance(color: Any) -> float:
     return float(linear @ np.array([0.2126, 0.7152, 0.0722]))
 
 
+def contrast(color: Any, other: Any) -> float:
+    """Return the WCAG contrast ratio of two colours, from 1 to 21."""
+    high, low = sorted((luminance(color), luminance(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def ink_on(color: Any) -> str:
+    """Return black or white: the one with the higher WCAG contrast to *color*."""
+    return "white" if contrast("white", color) > contrast("black", color) else "black"
+
+
+def grey_on(color: Any, ratio: float = 4.6) -> str:
+    """Return a neutral grey with the contrast *ratio* to *color*, or the ink when none has it.
+
+    The grey is lighter than a colour with white ink and darker than a colour
+    with black ink, so that text in it stands back from the ink and stays
+    readable (4.5:1 for text, with a margin for 8-bit colours).
+    """
+    level = luminance(color) + 0.05
+    target = ratio * level - 0.05 if ink_on(color) == "white" else level / ratio - 0.05
+    value = float(_to_srgb(np.array(np.clip(target, 0.0, 1.0))))
+    return to_hex((value, value, value))
+
+
 def line_color(color: Any, contrast: float = 3.0) -> str:
     """Return the colour, darker in steps of 1% lightness, until it has *contrast* to white.
 

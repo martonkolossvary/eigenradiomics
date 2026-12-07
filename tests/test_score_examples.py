@@ -292,6 +292,25 @@ def test_gallery_regions_masks_projections_and_fitted_tiles() -> None:
     plt.close(fig)
 
 
+def test_a_long_title_wraps_to_a_narrow_gallery() -> None:
+    _, images = _gallery_input()
+    examples = pd.DataFrame(
+        {"score": [f"Score {k}" for k in range(4) for _ in range(2)],
+         "group": ["low", "high"] * 4, "sample": ["a", "c", "d", "b"] * 2,
+         "value": [-1.0, 1.0] * 4}
+    )  # fmt: skip
+    title = (
+        "Example images of the lowest and the highest samples of each score, "
+        "from the low group on the left to the high group on the right"
+    )
+    fig = plot_example_gallery(examples, images, title=title)
+    assert fig.get_size_inches()[0] * 25.4 < 100  # two tiles per row: a narrow figure
+    (head,) = [t for t in fig.texts if t.get_text().startswith("Example images")]
+    assert head.get_text().count("\n") >= 2  # three lines or more
+    _clean(fig)  # no text past the edges
+    plt.close(fig)
+
+
 def test_gallery_reads_nifti_paths_with_nibabel(monkeypatch) -> None:
     volume = ellipsoid((3.0, 2.0, 1.0), seed=7)
     fake = types.ModuleType("nibabel")

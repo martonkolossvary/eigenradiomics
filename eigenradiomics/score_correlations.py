@@ -217,6 +217,8 @@ def plot_score_correlations(
     order: str = "given",
     score_block: str = "halves",
     score_title: str = "Scores",
+    subtitles: Mapping[Any, str] | None = None,
+    outline: int = 0,
     colorbar_label: str | None = None,
     colorbar_subtitle: str | None = None,
     fontsize: float = 8,
@@ -236,31 +238,43 @@ def plot_score_correlations(
     or its name without *sizes*. The variable blocks follow side by side,
     with a small gap. All cells are square and of one size, coloured on one
     signed scale (:data:`DIVERGING_CMAP`, -1 to 1), with the value in each
-    cell (".24", "-.60"): white on a dark cell and black on a light one. Block
-    titles stand above, the column names are turned on top, and the row names
-    stand left. One legend band at the bottom gives the colour bar, the FDR
-    rule and the matrix of the score block.
+    cell (".24", "-.60") in black or white, whichever has the higher WCAG
+    contrast to the cell. Block titles stand above, the column names are
+    turned on top, and the row names stand left. One legend band at the
+    bottom gives the colour bar, the FDR rule and the matrix of the score
+    block.
+
+    ``score_block="none"`` leaves out the score block, for a figure of scores
+    against variables only: each row then starts with a swatch in the colour
+    of its score and its name, with an optional subtitle under it. A long name
+    or subtitle wraps onto balanced lines, so that the names take a quarter of
+    the page width at most. A row can also be a single feature, with the
+    colour of its module in *colors*.
 
     The layout is in millimetres: the page width is fixed, and the height
     follows from the content. The cells shrink to fit the page (at most 12 mm);
-    below 4 mm, they keep that size, the figure grows and a warning says so.
-    One score gives the variable blocks only, and a table without variables
-    the score block only.
+    below 4 mm (or the height of the lines of a row name), they keep that
+    size, the figure grows and a warning says so. One score gives the variable
+    blocks only, and a table without variables the score block only.
 
     Parameters
     ----------
     table : DataFrame
         The output of :func:`compute_score_correlations`.
     colors : mapping, optional
-        The colour of each score on the diagonal (default:
-        :func:`~eigenradiomics.module_color_map` of the score names).
+        The colour of each score: on the diagonal, or in the swatch of its row
+        with ``score_block="none"`` (default:
+        :func:`~eigenradiomics.module_color_map` of the score names). A row
+        without a colour in the mapping gets no swatch.
     sizes : mapping or Series, optional
         The number of features of each score, written on the diagonal.
     alpha : float, default=0.05
         The FDR threshold.
     mark : {"fade", "box"}, default="fade"
-        ``"fade"`` writes the values with FDR >= *alpha* in grey; ``"box"``
-        draws a white or black box and bold text for FDR < *alpha*, as
+        ``"fade"`` writes the values with FDR < *alpha* in bold and the others
+        in a grey with a contrast of 4.5:1 or more to its cell, so that the
+        rule does not depend on colour alone; ``"box"`` draws a white or black
+        box and bold text for FDR < *alpha*, as
         :func:`~eigenradiomics.plot_module_trait_heatmap`.
     values : bool, default=True
         Write r in the cells.
@@ -268,12 +282,20 @@ def plot_score_correlations(
         The order of the scores: as in the table, or the tree (average
         linkage of 1 - r) of the score correlations at baseline (of the
         changes with ``score_block="change"``).
-    score_block : {"halves", "baseline", "change"}, default="halves"
+    score_block : {"halves", "baseline", "change", "none"}, default="halves"
         The cells of the score block: the baseline above the diagonal and the
         changes below it, or one full symmetric matrix of the scores at
-        baseline or of the score changes. The variable blocks stay the same.
+        baseline or of the score changes; ``"none"`` leaves the score block
+        out. The variable blocks stay the same.
     score_title : str, default="Scores"
         The title of the score block, for example "Module scores".
+    subtitles : mapping, optional
+        A second line under the name of a row, in normal weight, for example
+        "higher: <main feature>"; with ``score_block="none"``.
+    outline : int, default=0
+        Frame the cells with the *outline* largest |r| in each row, over the
+        variable blocks, in black or white (the higher contrast to the cell),
+        so that the reader finds the strongest variables of each score.
     colorbar_label, colorbar_subtitle : str, optional
         The bold title of the colour bar (default: the method, for example
         "Spearman r") and an optional subtitle in normal weight under it, for
@@ -296,11 +318,11 @@ def plot_score_correlations(
     """
     import matplotlib.pyplot as plt
     from matplotlib.cm import ScalarMappable
-    from matplotlib.colors import Normalize, to_rgb
+    from matplotlib.colors import Normalize
     from matplotlib.patches import Rectangle
 
     from eigenradiomics import _heatmap_layout as hl
-    from eigenradiomics._colors import DIVERGING_CMAP
+    from eigenradiomics._colors import DIVERGING_CMAP, grey_on, ink_on, outline_color
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics._utils import _save_figure
     from eigenradiomics.feature_models import _LEGEND_PAD
@@ -320,12 +342,19 @@ def plot_score_correlations(
         raise ValueError(f"mark must be 'fade' or 'box', got {mark!r}.")
     if order not in ("given", "cluster"):
         raise ValueError(f"order must be 'given' or 'cluster', got {order!r}.")
-    if score_block not in ("halves", "baseline", "change"):
+    if score_block not in ("halves", "baseline", "change", "none"):
         raise ValueError(
-            f"score_block must be 'halves', 'baseline' or 'change', got {score_block!r}."
+            f"score_block must be 'halves', 'baseline', 'change' or 'none', got {score_block!r}."
         )
+    if subtitles and score_block != "none":
+        raise ValueError("subtitles stand under the row names of score_block='none'.")
+    if isinstance(outline, bool) or not isinstance(outline, int) or outline < 0:
+        raise ValueError(f"outline must be an integer of 0 or more, got {outline!r}.")
     halves = table["block"].isin([SCORE_BLOCK, CHANGE_BLOCK])
-    names = list(dict.fromkeys([*table["score"], *table.loc[halves, "with"]]))
+    if score_block == "none":  # the rows of the variable blocks only
+        names = list(dict.fromkeys(table.loc[~halves, "score"]))
+    else:
+        names = list(dict.fromkeys([*table["score"], *table.loc[halves, "with"]]))
     if not names:
         return _notice_figure(
             "No correlation to show: give two or more scores, or variables.",
@@ -369,7 +398,8 @@ def plot_score_correlations(
         tree = linkage(squareform((distance + distance.T) / 2, checks=False), method="average")
         names = [names[i] for i in leaves_list(tree)]
     blocks: list[tuple[str, Any, list[Any]]] = []
-    if len(names) > 1:
+    has_block = len(names) > 1 and score_block != "none"
+    if has_block:
         blocks.append((score_title, None, names))
     for block in dict.fromkeys(table.loc[~halves, "block"]):
         blocks.append(
@@ -392,24 +422,63 @@ def plot_score_correlations(
         width, limit, fixed = hl.page_size(page)
     margin, pad, gap, smallest, largest = 2.0, 1.0, 2.5, 4.0, 12.0
     small, note_gap, legend_pad = fontsize - 1, 4.0, _LEGEND_PAD * 25.4
-    row_w = hl.text_width([str(n) for n in names], fontsize) + pad
+    name_h, line_h = (1.3 * size * 25.4 / 72 for size in (fontsize, small))
+    swatch_of = {n: colors[n] for n in names if n in colors} if score_block == "none" else {}
+    indent = hl.SWATCH + 1.0 if swatch_of else 0.0  # the row names start after the swatch
+    # Without the score block, a long name or subtitle wraps onto balanced lines, so
+    # that the names take a quarter of the page at most, and a cell holds its lines.
+    room = width / 4 - indent
+    notes_of = {n: str(subtitles[n]) for n in names if subtitles and subtitles.get(n)}
+    lines_of = {
+        n: (
+            _wrap_balanced(str(n), room, fontsize) if score_block == "none" else [str(n)],
+            _wrap_balanced(notes_of[n], room, small) if n in notes_of else [],
+        )
+        for n in names
+    }
+    row_w = (
+        indent
+        + max(
+            hl.text_width([t for head, _ in lines_of.values() for t in head], fontsize),
+            hl.text_width([t for _, sub in lines_of.values() for t in sub] or [""], small),
+        )
+        + pad
+    )
+    if score_block == "none":
+        rows_h = [len(head) * name_h + len(sub) * line_h for head, sub in lines_of.values()]
+        smallest = max(smallest, *rows_h)
     column_hs = [hl.text_width([str(c) for c in cols], small) + pad for _, _, cols in blocks]
     title_line = 1.25 * fontsize * 25.4 / 72
-    line_h = 1.3 * small * 25.4 / 72
     legend_w = min(50.0, width / 3)
     rule = (
-        f"Grey values: FDR ≥ {alpha:g}." if mark == "fade" else f"Box and bold: FDR < {alpha:g}."
+        f"Bold: FDR < {alpha:g}. Grey: FDR ≥ {alpha:g}."
+        if mark == "fade"
+        else f"Box and bold: FDR < {alpha:g}."
     )
     notes = [rule]
-    if len(names) > 1 and score_block == "halves":
+    if outline:
+        strongest = "largest |r|" if outline == 1 else f"{outline} largest |r|"
+        notes.append(f"Frame: the {strongest} in each row.")
+    if has_block and score_block == "halves":
         lower = "below it the changes" if has_change else "no change data below it"
         notes.append(f"{score_title}: above the diagonal at baseline, {lower}.")
-    elif len(names) > 1:
+    elif has_block:
         matrix = "at baseline" if score_block == "baseline" else "of the score changes"
         notes.append(f"{score_title}: the correlations {matrix}.")
-    if len(names) > 1:
+    if has_block:
         diagonal = "its number of features" if sizes is not None else "its name"
         notes.append(f"The diagonal gives the colour of each score and {diagonal}.")
+    framed: set[tuple[Any, Any, Any]] = set()  # the cells with the largest |r| of each row
+    for score in names if outline else []:
+        found = [
+            (abs(cell_of[block, score, column][0]), block, column)
+            for _, block, columns in blocks
+            if block is not None
+            for column in columns
+            if np.isfinite(cell_of.get((block, score, column), (np.nan,))[0])
+        ]
+        found.sort(key=lambda item: -item[0])  # stable: a tie keeps the order of the columns
+        framed |= {(block, score, column) for _, block, column in found[:outline]}
 
     norm = Normalize(-1.0, 1.0)
 
@@ -521,10 +590,6 @@ def plot_score_correlations(
     fig = plt.figure(figsize=(figure_w / 25.4, figure_h / 25.4))
     value_size = min(fontsize - 1, 0.36 * cell * 72 / 25.4)
 
-    def ink(colour: Any) -> str:
-        red, green, blue = to_rgb(colour)
-        return "white" if 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5 else "black"
-
     top = (figure_h - needed_h) / 2 + margin + fit.head_h  # a fixed page centres
     x = fit.content_left + row_w
     for index, ((_, block, columns), slot) in enumerate(zip(blocks, fit.slots, strict=True)):
@@ -558,7 +623,7 @@ def plot_score_correlations(
                             ha="center",
                             va="center",
                             fontsize=size,
-                            color=ink(face),
+                            color=ink_on(face),
                         )
                     continue
                 if block is None and score_block == "halves":
@@ -582,13 +647,25 @@ def plot_score_correlations(
                             0.84,
                             0.84,
                             fill=False,
-                            edgecolor=ink(face),
+                            edgecolor=ink_on(face),
                             linewidth=0.9,
                         )
                     )
+                if key in framed:  # a frame inside the cell, over the white edges
+                    ax.add_patch(
+                        Rectangle(
+                            (j + 0.05, i + 0.05),
+                            0.9,
+                            0.9,
+                            fill=False,
+                            edgecolor=ink_on(face),
+                            linewidth=1.5,
+                            zorder=2,
+                        )
+                    )
                 if values:
-                    colour = ink(face) if significant or mark == "box" else "0.55"
-                    weight = "bold" if mark == "box" and significant else "normal"
+                    colour = ink_on(face) if significant or mark == "box" else grey_on(face)
+                    weight = "bold" if significant else "normal"
                     ax.text(
                         j + 0.5,
                         i + 0.5,
@@ -603,7 +680,8 @@ def plot_score_correlations(
         ax.set_xticklabels([str(c) for c in columns], rotation=90, fontsize=fontsize - 1)
         ax.xaxis.tick_top()
         ax.set_yticks(np.arange(k) + 0.5)
-        ax.set_yticklabels([str(n) for n in names] if index == 0 else [], fontsize=fontsize)
+        first = index == 0 and score_block != "none"  # else the names stand left with swatches
+        ax.set_yticklabels([str(n) for n in names] if first else [], fontsize=fontsize)
         ax.tick_params(length=0, pad=2)
         ax.grid(False)
         for spine in ax.spines.values():
@@ -618,6 +696,34 @@ def plot_score_correlations(
             fontweight="bold",
         )
         x += slot + gap
+    for i, score in enumerate(names if score_block == "none" else []):
+        head, sub = lines_of[score]
+        lines = [(t, fontsize, "black", name_h) for t in head]
+        lines += [(t, small, "0.25", line_h) for t in sub]
+        y = top + (i + 0.5) * cell - sum(h for *_, h in lines) / 2  # around the middle
+        if score in swatch_of:  # on the first line of the name
+            fig.patches.append(
+                Rectangle(
+                    (fit.content_left / figure_w, 1 - (y + name_h / 2 + hl.SWATCH / 2) / figure_h),
+                    hl.SWATCH / figure_w,
+                    hl.SWATCH / figure_h,
+                    transform=fig.transFigure,
+                    facecolor=swatch_of[score],
+                    edgecolor=outline_color(swatch_of[score]),
+                    linewidth=0.4,
+                )
+            )
+        for text, size, colour, h in lines:
+            fig.text(
+                (fit.content_left + indent) / figure_w,
+                1 - (y + h / 2) / figure_h,
+                text,
+                ha="left",
+                va="center",
+                fontsize=size,
+                color=colour,
+            )
+            y += h
 
     # The legend band, a fixed gap under the cells: the colour bar, then the notes
     # beside it when they fit there, else under it.

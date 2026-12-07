@@ -1,0 +1,1 @@
+`FeatureAssociationResult.top_hits(by=..., one_per=...)`: with `by` (for example `"family"`), `per_panel` caps the rows of each group in a tier, for example the three lowest-p features of each family; with `one_per` (for example `"feature_name"`), a tier keeps one row, the lowest p, for each base feature, so that one feature at several bin settings counts once.

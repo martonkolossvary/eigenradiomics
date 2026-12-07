@@ -179,6 +179,32 @@ def _read(source: Any) -> tuple[np.ndarray, tuple[float, ...]]:
     return array, spacing
 
 
+def _region_of(
+    source: Any, mask: Any, padding: float
+) -> tuple[np.ndarray, np.ndarray, tuple[float, ...]]:
+    """The values and the region in the box of the region, and the voxel spacing (mm).
+
+    The region is the voxels above *padding*, or the voxels of *mask* above 0
+    (an array or a NIfTI path); an image without a region gives empty arrays.
+    """
+    array, spacing = _read(source)
+    if mask is None:
+        region = array > padding
+    else:
+        mask = _read(mask)[0] if isinstance(mask, (str, Path)) else np.asarray(mask)
+        region = mask.reshape(array.shape) > 0
+    if not region.any():
+        return np.zeros((0, 0, 0)), np.zeros((0, 0, 0), dtype=bool), spacing
+    box = tuple(
+        slice(int(hits.min()), int(hits.max()) + 1)
+        for hits in (
+            np.nonzero(region.any(axis=tuple(j for j in range(3) if j != axis)))[0]
+            for axis in range(3)
+        )
+    )
+    return np.asarray(array[box], dtype=float), region[box], spacing
+
+
 def _regions(
     sources: Sequence[Any], masks: Sequence[Any] | None, padding: float, k: int
 ) -> list[tuple[np.ndarray, np.ndarray, tuple[float, ...]]]:
@@ -187,23 +213,10 @@ def _regions(
 
     found = []
     for index, source in enumerate(sources):
-        array, spacing = _read(source)
-        if masks is None:
-            region = array > padding
-        else:
-            mask = masks[index]
-            mask = _read(mask)[0] if isinstance(mask, (str, Path)) else np.asarray(mask)
-            region = mask.reshape(array.shape) > 0
-        if not region.any():
+        mask = None if masks is None else masks[index]
+        values, inside, spacing = _region_of(source, mask, padding)
+        if not inside.any():
             continue
-        box = tuple(
-            slice(int(hits.min()), int(hits.max()) + 1)
-            for hits in (
-                np.nonzero(region.any(axis=tuple(j for j in range(3) if j != axis)))[0]
-                for axis in range(3)
-            )
-        )
-        values, inside = np.asarray(array[box], dtype=float), region[box]
         labels, count = ndimage.label(inside, structure=np.ones((3, 3, 3)))
         for label in range(1, count + 1):
             part = labels == label
@@ -535,9 +548,23 @@ def plot_example_gallery(
             2 * margin + title_h + header_h + rows_h + ticks_h + _LEGEND_PAD * 25.4 + legend_h
         )
 
-    side = widest
-    while limit is not None and height(side) > limit and side > 8.0:
-        side = max(side - 0.5, 8.0)
+    for _ in range(3):  # the title wraps to the figure width, and its lines take height
+        side = widest
+        while limit is not None and height(side) > limit and side > 8.0:
+            side = max(side - 0.5, 8.0)
+        tile_w = regions * side + (regions - 1) * inner
+        grid_w = slots * tile_w + fixed_w - label_w - label_gap
+        content_w = label_w + label_gap + grid_w
+        figure_w = (
+            width if fixed else min(width, max(content_w, legend_w + scale_w + 6.0) + 2 * margin)
+        )
+        wrapped = (
+            _wrap_balanced(title, figure_w - 2 * margin, fontsize + 1, bold=True) if title else []
+        )
+        if wrapped == title_lines:
+            break
+        title_lines = wrapped
+        title_h = len(title_lines) * (fontsize + 1) * 1.3 * pt + 1.5
     total_h = height(side)
     if limit is not None and total_h > limit + 0.5:
         warnings.warn(
@@ -545,12 +572,6 @@ def plot_example_gallery(
             "a larger page, fewer scores or fewer examples.",
             stacklevel=2,
         )
-    tile_w = regions * side + (regions - 1) * inner
-    grid_w = slots * tile_w + fixed_w - label_w - label_gap
-    content_w = label_w + label_gap + grid_w
-    figure_w = (
-        width if fixed else min(width, max(content_w, legend_w + scale_w + 6.0) + 2 * margin)
-    )
     figure_h = max(limit, total_h) if fixed and limit is not None else total_h
     fig.set_size_inches(figure_w / 25.4, figure_h / 25.4)
 

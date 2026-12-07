@@ -118,6 +118,8 @@ class FeatureAssociationResult:
         mode: str = "fdr",
         alpha: float = 0.05,
         per_panel: int | None = None,
+        by: str | None = None,
+        one_per: str | None = None,
     ) -> pd.DataFrame:
         """Return the most notable rows per model tier.
 
@@ -130,10 +132,23 @@ class FeatureAssociationResult:
         alpha : float
             Significance threshold for ``"fdr"`` / ``"nominal"``.
         per_panel : int, optional
-            Cap on rows kept per tier (applied after sorting by p-value).
+            Cap on rows kept per tier (applied after sorting by p-value), or per
+            tier and value of *by*.
+        by : str, optional
+            A column of the table, for example ``"family"``: *per_panel* then
+            caps the rows of each of its values in a tier, for example the three
+            lowest-p features of each family. The rows stay in the order of p.
+        one_per : str, optional
+            A column of the table, for example ``"feature_name"`` (the base
+            feature without its bin setting): a tier keeps one row for each of
+            its values, the one with the lowest p. A row without a value counts
+            alone.
         """
         if mode not in ("fdr", "nominal", "ranked"):
             raise ValueError(f"mode must be 'fdr', 'nominal', or 'ranked', got {mode!r}.")
+        for name, column in (("by", by), ("one_per", one_per)):
+            if column is not None and column not in self.table.columns:
+                raise ValueError(f"{name} {column!r} is not a column of the table.")
         fitted = self.table[self.table["status"] == "ok"]
         if mode == "fdr":
             fitted = fitted[fitted["p_fdr"] < alpha]
@@ -141,8 +156,15 @@ class FeatureAssociationResult:
             fitted = fitted[fitted["p_value"] < alpha]
         parts = []
         for _, group in fitted.groupby("model", sort=False):
-            ordered = group.sort_values("p_value")
-            parts.append(ordered.head(per_panel) if per_panel is not None else ordered)
+            ordered = group.sort_values("p_value", kind="stable")
+            if one_per is not None:  # the lowest p of each value; a row without one counts alone
+                values = ordered[one_per].astype(object)
+                ordered = ordered[~values.where(values.notna(), ordered["feature"]).duplicated()]
+            if per_panel is not None and by is not None:
+                ordered = ordered.groupby(by, sort=False, dropna=False).head(per_panel)
+            elif per_panel is not None:
+                ordered = ordered.head(per_panel)
+            parts.append(ordered)
         if not parts:
             return fitted
         return pd.concat(parts, ignore_index=True)

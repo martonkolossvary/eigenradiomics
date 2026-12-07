@@ -204,6 +204,38 @@ def test_top_hits_empty_when_nothing_fitted():
     assert res.top_hits(mode="fdr").empty
 
 
+def test_top_hits_per_family_with_one_row_per_base_feature():
+    from eigenradiomics.feature_models import FeatureAssociationResult
+
+    features = ["a_16", "a_32", "b", "c", "d", "e", "f", "g"]
+    base = pd.DataFrame(
+        {"feature": features, "family": ["F1"] * 5 + ["F2"] * 3,
+         "feature_name": ["a", "a", "b", "c", "d", "e", None, None],  # f and g: no base name
+         "status": "ok", "p_fdr": 0.5}
+    )  # fmt: skip
+    first = [0.001, 0.002, 0.003, 0.004, 0.005, 0.0005, 0.006, 0.007]
+    tiers = ["Adjusted", "Plain"]
+    parts = [
+        base.assign(model=tiers[0], p_value=first),
+        base.assign(model=tiers[1], p_value=first[::-1]),
+    ]
+    table = pd.concat(parts, ignore_index=True)
+    res = FeatureAssociationResult(table=table, outcome_type="continuous", tiers=tiers)
+    top = res.top_hits(mode="ranked", per_panel=3, by="family", one_per="feature_name")
+    assert list(top["model"]) == ["Adjusted"] * 6 + ["Plain"] * 6
+    adjusted, plain = (list(top.loc[top["model"] == tier, "feature"]) for tier in tiers)
+    assert adjusted == ["e", "a_16", "b", "c", "f", "g"]  # the order of p
+    assert plain == ["b", "g", "f", "e", "d", "c"]  # F1: b, d and c; a_32 is the fourth
+    by_family = res.top_hits(mode="ranked", per_panel=3, by="family")  # a_32 counts too
+    assert list(by_family.loc[by_family["model"] == "Adjusted", "feature"]) == [
+        "e", "a_16", "a_32", "b", "f", "g",
+    ]  # fmt: skip
+    one_each = res.top_hits(mode="ranked", one_per="feature_name")
+    assert len(one_each) == 2 * 7  # a_16 and a_32 share a base feature
+    with pytest.raises(ValueError, match="by 'module' is not a column"):
+        res.top_hits(by="module")
+
+
 # ---- Phase B engines (survival / binary / mixed; need lifelines/statsmodels) --
 
 

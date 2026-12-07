@@ -1961,6 +1961,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../regions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Region Measures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texture_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Texture Boxes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../cohort/" class="md-nav__link">
         
   
@@ -2265,7 +2321,7 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Preprocessing &amp; selection</td>
-<td><code>RadiomicsPrepTransformer</code>, <code>RadiomicsFeatureRemover</code>, <code>FeatureScoreSelector</code>, <code>RedundantFeatureRemover</code>, <code>SizeAdjuster</code>, <code>CovariateAdjuster</code>, <code>ComBatHarmonizer</code></td>
+<td><code>RadiomicsPrepTransformer</code>, <code>apply_prep_parameters</code>, <code>RadiomicsFeatureRemover</code>, <code>FeatureScoreSelector</code>, <code>RedundantFeatureRemover</code>, <code>SizeAdjuster</code>, <code>CovariateAdjuster</code>, <code>ComBatHarmonizer</code></td>
 <td><a href="../preprocessing/">Preprocessing</a></td>
 </tr>
 <tr>
@@ -2300,13 +2356,23 @@ docstrings live on the per-area API pages linked in each row.</p>
 </tr>
 <tr>
 <td>Feature models</td>
-<td><code>compute_feature_associations</code>, <code>compute_exposure_effects</code>, <code>FeatureAssociationResult</code>, <code>association_rows</code>, <code>plot_volcano</code>, <code>plot_forest</code>, <code>module_scores</code>, <code>joint_exposure_test</code></td>
+<td><code>compute_feature_associations</code>, <code>compute_exposure_effects</code>, <code>FeatureAssociationResult</code>, <code>association_rows</code>, <code>plot_volcano</code>, <code>plot_forest</code>, <code>module_scores</code>, <code>module_weights</code>, <code>apply_module_weights</code>, <code>joint_exposure_test</code></td>
 <td><a href="../feature_models/">Feature Models</a></td>
 </tr>
 <tr>
 <td>Score examples</td>
-<td><code>select_examples</code>, <code>plot_example_gallery</code></td>
+<td><code>select_examples</code>, <code>plot_example_gallery</code>, <code>PLAQUE_CLASSES</code></td>
 <td><a href="../score_examples/">Score Examples</a></td>
+</tr>
+<tr>
+<td>Region measures</td>
+<td><code>describe_regions</code></td>
+<td><a href="../regions/">Region Measures</a></td>
+</tr>
+<tr>
+<td>Texture boxes</td>
+<td><code>make_texture_box</code>, <code>sample_texture_parameters</code>, <code>make_texture_boxes</code>, <code>search_texture_extremes</code>, <code>TEXTURE_CLASSES</code></td>
+<td><a href="../texture_boxes/">Texture Boxes</a></td>
 </tr>
 <tr>
 <td>Result comparison</td>
@@ -2335,7 +2401,7 @@ docstrings live on the per-area API pages linked in each row.</p>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">FeatureCatalog</span><span class="p">,</span> <span class="n">RadiomicsDataset</span><span class="p">,</span> <span class="n">StudyDesign</span><span class="p">,</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">normalize_id_column</span><span class="p">,</span> <span class="n">resolve_duplicates</span><span class="p">,</span> <span class="n">merge_tables</span><span class="p">,</span> <span class="n">split_observer_tables</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="c1"># preprocessing &amp; selection</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">,</span> <span class="n">RedundantFeatureRemover</span><span class="p">,</span> <span class="n">SizeAdjuster</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">RadiomicsPrepTransformer</span><span class="p">,</span> <span class="n">apply_prep_parameters</span><span class="p">,</span> <span class="n">RadiomicsFeatureRemover</span><span class="p">,</span> <span class="n">FeatureScoreSelector</span><span class="p">,</span> <span class="n">RedundantFeatureRemover</span><span class="p">,</span> <span class="n">SizeAdjuster</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">CovariateAdjuster</span><span class="p">,</span> <span class="n">ComBatHarmonizer</span><span class="p">,</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="c1"># pre-analysis QC</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">compute_reproducibility</span><span class="p">,</span> <span class="n">compute_batch_effects</span><span class="p">,</span>
@@ -2352,20 +2418,25 @@ docstrings live on the per-area API pages linked in each row.</p>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="n">compute_group_enrichment</span><span class="p">,</span> <span class="n">identify_hub_features</span><span class="p">,</span> <span class="n">effective_number_of_features</span><span class="p">,</span>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="c1"># feature-outcome models + volcano</span>
 <a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="n">compute_feature_associations</span><span class="p">,</span> <span class="n">compute_exposure_effects</span><span class="p">,</span> <span class="n">association_rows</span><span class="p">,</span> <span class="n">plot_volcano</span><span class="p">,</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="n">plot_forest</span><span class="p">,</span> <span class="n">module_scores</span><span class="p">,</span> <span class="n">joint_exposure_test</span><span class="p">,</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="n">plot_forest</span><span class="p">,</span> <span class="n">module_scores</span><span class="p">,</span> <span class="n">module_weights</span><span class="p">,</span> <span class="n">apply_module_weights</span><span class="p">,</span> <span class="n">joint_exposure_test</span><span class="p">,</span>
 <a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="c1"># score examples</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">select_examples</span><span class="p">,</span> <span class="n">plot_example_gallery</span><span class="p">,</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="c1"># several exposures side by side</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">significance_overlap</span><span class="p">,</span> <span class="n">plot_volcano_grid</span><span class="p">,</span> <span class="n">plot_significance_upset</span><span class="p">,</span> <span class="n">plot_effect_agreement</span><span class="p">,</span>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="n">plot_agreement_overview</span><span class="p">,</span>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="c1"># cohort description</span>
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span><span class="p">,</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="c1"># mediation and the shape of a continuous exposure</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">MediationResult</span><span class="p">,</span> <span class="n">describe_mediator_overlap</span><span class="p">,</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="n">plot_mediation_example</span><span class="p">,</span> <span class="n">plot_mediation_geometry</span><span class="p">,</span> <span class="n">plot_miami</span><span class="p">,</span> <span class="n">plot_mediation_summary</span><span class="p">,</span> <span class="n">plot_mediation_map</span><span class="p">,</span> <span class="n">plot_mediation_forest</span><span class="p">,</span>
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    <span class="n">plot_mediation_groups</span><span class="p">,</span> <span class="n">plot_mediation_qq</span><span class="p">,</span>
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>    <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span><span class="p">,</span>
-<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="p">)</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">select_examples</span><span class="p">,</span> <span class="n">plot_example_gallery</span><span class="p">,</span> <span class="n">PLAQUE_CLASSES</span><span class="p">,</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="c1"># plain measures of the regions</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="n">describe_regions</span><span class="p">,</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="c1"># synthetic texture boxes</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="n">make_texture_box</span><span class="p">,</span> <span class="n">sample_texture_parameters</span><span class="p">,</span> <span class="n">make_texture_boxes</span><span class="p">,</span> <span class="n">search_texture_extremes</span><span class="p">,</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="n">TEXTURE_CLASSES</span><span class="p">,</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="c1"># several exposures side by side</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="n">significance_overlap</span><span class="p">,</span> <span class="n">plot_volcano_grid</span><span class="p">,</span> <span class="n">plot_significance_upset</span><span class="p">,</span> <span class="n">plot_effect_agreement</span><span class="p">,</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="n">plot_agreement_overview</span><span class="p">,</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    <span class="c1"># cohort description</span>
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>    <span class="n">baseline_table</span><span class="p">,</span> <span class="n">plot_flow_diagram</span><span class="p">,</span>
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>    <span class="c1"># mediation and the shape of a continuous exposure</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>    <span class="n">compute_mediation_effects</span><span class="p">,</span> <span class="n">MediationResult</span><span class="p">,</span> <span class="n">describe_mediator_overlap</span><span class="p">,</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>    <span class="n">plot_mediation_example</span><span class="p">,</span> <span class="n">plot_mediation_geometry</span><span class="p">,</span> <span class="n">plot_miami</span><span class="p">,</span> <span class="n">plot_mediation_summary</span><span class="p">,</span> <span class="n">plot_mediation_map</span><span class="p">,</span> <span class="n">plot_mediation_forest</span><span class="p">,</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>    <span class="n">plot_mediation_groups</span><span class="p">,</span> <span class="n">plot_mediation_qq</span><span class="p">,</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>    <span class="n">compute_exposure_linearity</span><span class="p">,</span> <span class="n">plot_exposure_curves</span><span class="p">,</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="p">)</span>
 </code></pre></div>
 <p><code>RadiomicsDataset.from_pictologics(...)</code> loads a Pictologics export directly — see
 <a href="../../user_guide/data_ingestion/#loading-a-pictologics-export">Load &amp; align data</a>.</p>

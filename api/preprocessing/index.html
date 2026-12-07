@@ -1860,6 +1860,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#eigenradiomics.preprocessing.apply_prep_parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        apply_prep_parameters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#eigenradiomics.preprocessing.FeatureScoreSelector" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2388,6 +2399,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../regions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Region Measures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../texture_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Texture Boxes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../cohort/" class="md-nav__link">
         
   
@@ -2815,6 +2882,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenradiomics.preprocessing.apply_prep_parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        apply_prep_parameters
+      
+    </span>
+  </a>
   
 </li>
       
@@ -5745,6 +5823,243 @@ otherwise returns a numpy array.</p>
 
   </div>
 
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="eigenradiomics.preprocessing.apply_prep_parameters" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">eigenradiomics.preprocessing.apply_prep_parameters</span>
+
+
+</h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">apply_prep_parameters</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">parameters</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>Transform new rows with the saved parameters of a fitted RadiomicsPrepTransformer.</p>
+<p>The steps are those of :meth:<code>RadiomicsPrepTransformer.transform</code>, from the
+table of :meth:<code>RadiomicsPrepTransformer.get_parameters</code> (for example read
+back from a CSV file), so that new samples get the transform of the
+training samples without the fitted object:</p>
+<ol>
+<li>Clip each value to <code>winsor_lower_bound</code> and <code>winsor_upper_bound</code>.</li>
+<li>Z-score it with <code>pre_mean</code> and <code>pre_std</code>.</li>
+<li>Apply Yeo-Johnson with <code>yeo_johnson_lambda</code>; a missing lambda skips
+   the step.</li>
+<li>Z-score it with <code>mean</code> and <code>std</code>; a <code>std</code> of 0 only centres.</li>
+</ol>
+<p>A column that the table lacks gives no step (no clipping, a mean of 0 and
+an SD of 1, no lambda), so a table of <code>pre_mean</code>, <code>pre_std</code>,
+<code>yeo_johnson_lambda</code>, <code>mean</code> and <code>std</code> is enough. A missing value
+stays missing.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>X</code>
+            </td>
+            <td>
+                  <code><span title="pandas.DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The new samples x features; it must have each feature of the table.
+Other columns are left out.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>parameters</code>
+            </td>
+            <td>
+                  <code><span title="pandas.DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>One row per feature, with the feature names in a <code>feature</code> column or
+in the index.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="pandas.DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The transformed features, in the order of the table, with the index of
+<em>X</em>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>eigenradiomics/preprocessing/_prep.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-302">302</a></span>
+<span class="normal"><a href="#__codelineno-0-303">303</a></span>
+<span class="normal"><a href="#__codelineno-0-304">304</a></span>
+<span class="normal"><a href="#__codelineno-0-305">305</a></span>
+<span class="normal"><a href="#__codelineno-0-306">306</a></span>
+<span class="normal"><a href="#__codelineno-0-307">307</a></span>
+<span class="normal"><a href="#__codelineno-0-308">308</a></span>
+<span class="normal"><a href="#__codelineno-0-309">309</a></span>
+<span class="normal"><a href="#__codelineno-0-310">310</a></span>
+<span class="normal"><a href="#__codelineno-0-311">311</a></span>
+<span class="normal"><a href="#__codelineno-0-312">312</a></span>
+<span class="normal"><a href="#__codelineno-0-313">313</a></span>
+<span class="normal"><a href="#__codelineno-0-314">314</a></span>
+<span class="normal"><a href="#__codelineno-0-315">315</a></span>
+<span class="normal"><a href="#__codelineno-0-316">316</a></span>
+<span class="normal"><a href="#__codelineno-0-317">317</a></span>
+<span class="normal"><a href="#__codelineno-0-318">318</a></span>
+<span class="normal"><a href="#__codelineno-0-319">319</a></span>
+<span class="normal"><a href="#__codelineno-0-320">320</a></span>
+<span class="normal"><a href="#__codelineno-0-321">321</a></span>
+<span class="normal"><a href="#__codelineno-0-322">322</a></span>
+<span class="normal"><a href="#__codelineno-0-323">323</a></span>
+<span class="normal"><a href="#__codelineno-0-324">324</a></span>
+<span class="normal"><a href="#__codelineno-0-325">325</a></span>
+<span class="normal"><a href="#__codelineno-0-326">326</a></span>
+<span class="normal"><a href="#__codelineno-0-327">327</a></span>
+<span class="normal"><a href="#__codelineno-0-328">328</a></span>
+<span class="normal"><a href="#__codelineno-0-329">329</a></span>
+<span class="normal"><a href="#__codelineno-0-330">330</a></span>
+<span class="normal"><a href="#__codelineno-0-331">331</a></span>
+<span class="normal"><a href="#__codelineno-0-332">332</a></span>
+<span class="normal"><a href="#__codelineno-0-333">333</a></span>
+<span class="normal"><a href="#__codelineno-0-334">334</a></span>
+<span class="normal"><a href="#__codelineno-0-335">335</a></span>
+<span class="normal"><a href="#__codelineno-0-336">336</a></span>
+<span class="normal"><a href="#__codelineno-0-337">337</a></span>
+<span class="normal"><a href="#__codelineno-0-338">338</a></span>
+<span class="normal"><a href="#__codelineno-0-339">339</a></span>
+<span class="normal"><a href="#__codelineno-0-340">340</a></span>
+<span class="normal"><a href="#__codelineno-0-341">341</a></span>
+<span class="normal"><a href="#__codelineno-0-342">342</a></span>
+<span class="normal"><a href="#__codelineno-0-343">343</a></span>
+<span class="normal"><a href="#__codelineno-0-344">344</a></span>
+<span class="normal"><a href="#__codelineno-0-345">345</a></span>
+<span class="normal"><a href="#__codelineno-0-346">346</a></span>
+<span class="normal"><a href="#__codelineno-0-347">347</a></span>
+<span class="normal"><a href="#__codelineno-0-348">348</a></span>
+<span class="normal"><a href="#__codelineno-0-349">349</a></span>
+<span class="normal"><a href="#__codelineno-0-350">350</a></span>
+<span class="normal"><a href="#__codelineno-0-351">351</a></span>
+<span class="normal"><a href="#__codelineno-0-352">352</a></span>
+<span class="normal"><a href="#__codelineno-0-353">353</a></span>
+<span class="normal"><a href="#__codelineno-0-354">354</a></span>
+<span class="normal"><a href="#__codelineno-0-355">355</a></span>
+<span class="normal"><a href="#__codelineno-0-356">356</a></span>
+<span class="normal"><a href="#__codelineno-0-357">357</a></span>
+<span class="normal"><a href="#__codelineno-0-358">358</a></span>
+<span class="normal"><a href="#__codelineno-0-359">359</a></span>
+<span class="normal"><a href="#__codelineno-0-360">360</a></span>
+<span class="normal"><a href="#__codelineno-0-361">361</a></span>
+<span class="normal"><a href="#__codelineno-0-362">362</a></span>
+<span class="normal"><a href="#__codelineno-0-363">363</a></span>
+<span class="normal"><a href="#__codelineno-0-364">364</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-302" name="__codelineno-0-302"></a><span class="k">def</span><span class="w"> </span><span class="nf">apply_prep_parameters</span><span class="p">(</span><span class="n">X</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">parameters</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<a id="__codelineno-0-303" name="__codelineno-0-303"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Transform new rows with the saved parameters of a fitted RadiomicsPrepTransformer.</span>
+<a id="__codelineno-0-304" name="__codelineno-0-304"></a>
+<a id="__codelineno-0-305" name="__codelineno-0-305"></a><span class="sd">    The steps are those of :meth:`RadiomicsPrepTransformer.transform`, from the</span>
+<a id="__codelineno-0-306" name="__codelineno-0-306"></a><span class="sd">    table of :meth:`RadiomicsPrepTransformer.get_parameters` (for example read</span>
+<a id="__codelineno-0-307" name="__codelineno-0-307"></a><span class="sd">    back from a CSV file), so that new samples get the transform of the</span>
+<a id="__codelineno-0-308" name="__codelineno-0-308"></a><span class="sd">    training samples without the fitted object:</span>
+<a id="__codelineno-0-309" name="__codelineno-0-309"></a>
+<a id="__codelineno-0-310" name="__codelineno-0-310"></a><span class="sd">    1. Clip each value to ``winsor_lower_bound`` and ``winsor_upper_bound``.</span>
+<a id="__codelineno-0-311" name="__codelineno-0-311"></a><span class="sd">    2. Z-score it with ``pre_mean`` and ``pre_std``.</span>
+<a id="__codelineno-0-312" name="__codelineno-0-312"></a><span class="sd">    3. Apply Yeo-Johnson with ``yeo_johnson_lambda``; a missing lambda skips</span>
+<a id="__codelineno-0-313" name="__codelineno-0-313"></a><span class="sd">       the step.</span>
+<a id="__codelineno-0-314" name="__codelineno-0-314"></a><span class="sd">    4. Z-score it with ``mean`` and ``std``; a ``std`` of 0 only centres.</span>
+<a id="__codelineno-0-315" name="__codelineno-0-315"></a>
+<a id="__codelineno-0-316" name="__codelineno-0-316"></a><span class="sd">    A column that the table lacks gives no step (no clipping, a mean of 0 and</span>
+<a id="__codelineno-0-317" name="__codelineno-0-317"></a><span class="sd">    an SD of 1, no lambda), so a table of ``pre_mean``, ``pre_std``,</span>
+<a id="__codelineno-0-318" name="__codelineno-0-318"></a><span class="sd">    ``yeo_johnson_lambda``, ``mean`` and ``std`` is enough. A missing value</span>
+<a id="__codelineno-0-319" name="__codelineno-0-319"></a><span class="sd">    stays missing.</span>
+<a id="__codelineno-0-320" name="__codelineno-0-320"></a>
+<a id="__codelineno-0-321" name="__codelineno-0-321"></a><span class="sd">    Parameters</span>
+<a id="__codelineno-0-322" name="__codelineno-0-322"></a><span class="sd">    ----------</span>
+<a id="__codelineno-0-323" name="__codelineno-0-323"></a><span class="sd">    X : pandas.DataFrame</span>
+<a id="__codelineno-0-324" name="__codelineno-0-324"></a><span class="sd">        The new samples x features; it must have each feature of the table.</span>
+<a id="__codelineno-0-325" name="__codelineno-0-325"></a><span class="sd">        Other columns are left out.</span>
+<a id="__codelineno-0-326" name="__codelineno-0-326"></a><span class="sd">    parameters : pandas.DataFrame</span>
+<a id="__codelineno-0-327" name="__codelineno-0-327"></a><span class="sd">        One row per feature, with the feature names in a ``feature`` column or</span>
+<a id="__codelineno-0-328" name="__codelineno-0-328"></a><span class="sd">        in the index.</span>
+<a id="__codelineno-0-329" name="__codelineno-0-329"></a>
+<a id="__codelineno-0-330" name="__codelineno-0-330"></a><span class="sd">    Returns</span>
+<a id="__codelineno-0-331" name="__codelineno-0-331"></a><span class="sd">    -------</span>
+<a id="__codelineno-0-332" name="__codelineno-0-332"></a><span class="sd">    pandas.DataFrame</span>
+<a id="__codelineno-0-333" name="__codelineno-0-333"></a><span class="sd">        The transformed features, in the order of the table, with the index of</span>
+<a id="__codelineno-0-334" name="__codelineno-0-334"></a><span class="sd">        *X*.</span>
+<a id="__codelineno-0-335" name="__codelineno-0-335"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-336" name="__codelineno-0-336"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
+<a id="__codelineno-0-337" name="__codelineno-0-337"></a>
+<a id="__codelineno-0-338" name="__codelineno-0-338"></a>    <span class="n">table</span> <span class="o">=</span> <span class="n">parameters</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">&quot;feature&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;feature&quot;</span> <span class="ow">in</span> <span class="n">parameters</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="n">parameters</span>
+<a id="__codelineno-0-339" name="__codelineno-0-339"></a>    <span class="n">absent</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span> <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">index</span> <span class="k">if</span> <span class="n">feature</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+<a id="__codelineno-0-340" name="__codelineno-0-340"></a>    <span class="k">if</span> <span class="n">absent</span><span class="p">:</span>
+<a id="__codelineno-0-341" name="__codelineno-0-341"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;X lacks </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">absent</span><span class="p">)</span><span class="si">}</span><span class="s2"> feature(s) of the parameters, e.g. </span><span class="si">{</span><span class="n">absent</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-342" name="__codelineno-0-342"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-0-343" name="__codelineno-0-343"></a>        <span class="s2">&quot;winsor_lower_bound&quot;</span><span class="p">:</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+<a id="__codelineno-0-344" name="__codelineno-0-344"></a>        <span class="s2">&quot;winsor_upper_bound&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+<a id="__codelineno-0-345" name="__codelineno-0-345"></a>        <span class="s2">&quot;pre_mean&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-0-346" name="__codelineno-0-346"></a>        <span class="s2">&quot;pre_std&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+<a id="__codelineno-0-347" name="__codelineno-0-347"></a>        <span class="s2">&quot;yeo_johnson_lambda&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
+<a id="__codelineno-0-348" name="__codelineno-0-348"></a>        <span class="s2">&quot;mean&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-0-349" name="__codelineno-0-349"></a>        <span class="s2">&quot;std&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+<a id="__codelineno-0-350" name="__codelineno-0-350"></a>    <span class="p">}</span>
+<a id="__codelineno-0-351" name="__codelineno-0-351"></a>    <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">steps</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="p">})</span>
+<a id="__codelineno-0-352" name="__codelineno-0-352"></a>    <span class="n">out</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-0-353" name="__codelineno-0-353"></a>    <span class="k">for</span> <span class="n">feature</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+<a id="__codelineno-0-354" name="__codelineno-0-354"></a>        <span class="n">values</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">feature</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<a id="__codelineno-0-355" name="__codelineno-0-355"></a>        <span class="n">known</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+<a id="__codelineno-0-356" name="__codelineno-0-356"></a>        <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">known</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;winsor_lower_bound&quot;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;winsor_upper_bound&quot;</span><span class="p">])</span>
+<a id="__codelineno-0-357" name="__codelineno-0-357"></a>        <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;pre_mean&quot;</span><span class="p">])</span> <span class="o">/</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;pre_std&quot;</span><span class="p">]</span>
+<a id="__codelineno-0-358" name="__codelineno-0-358"></a>        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;yeo_johnson_lambda&quot;</span><span class="p">])</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<a id="__codelineno-0-359" name="__codelineno-0-359"></a>            <span class="n">x</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">yeojohnson</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">lmbda</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;yeo_johnson_lambda&quot;</span><span class="p">]))</span>
+<a id="__codelineno-0-360" name="__codelineno-0-360"></a>        <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;mean&quot;</span><span class="p">])</span> <span class="o">/</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;std&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;std&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-12</span> <span class="k">else</span> <span class="n">x</span> <span class="o">-</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;mean&quot;</span><span class="p">]</span>
+<a id="__codelineno-0-361" name="__codelineno-0-361"></a>        <span class="n">column</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+<a id="__codelineno-0-362" name="__codelineno-0-362"></a>        <span class="n">column</span><span class="p">[</span><span class="n">known</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span>
+<a id="__codelineno-0-363" name="__codelineno-0-363"></a>        <span class="n">out</span><span class="p">[</span><span class="n">feature</span><span class="p">]</span> <span class="o">=</span> <span class="n">column</span>
+<a id="__codelineno-0-364" name="__codelineno-0-364"></a>    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">X</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
     </div>
 
 </div>

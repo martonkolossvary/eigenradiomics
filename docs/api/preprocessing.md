@@ -14,6 +14,8 @@ Utilities for Pictologics-style radiomics feature table preprocessing.
 
 ::: eigenradiomics.preprocessing.RadiomicsPrepTransformer
 
+::: eigenradiomics.preprocessing.apply_prep_parameters
+
 ::: eigenradiomics.preprocessing.FeatureScoreSelector
 
 ::: eigenradiomics.preprocessing.RedundantFeatureRemover

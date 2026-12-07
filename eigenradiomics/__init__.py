@@ -46,7 +46,12 @@ from eigenradiomics.feature_models import (
     plot_rwas_manhattan,
     plot_volcano,
 )
-from eigenradiomics.few_outcomes import joint_exposure_test, module_scores
+from eigenradiomics.few_outcomes import (
+    apply_module_weights,
+    joint_exposure_test,
+    module_scores,
+    module_weights,
+)
 from eigenradiomics.ingest import (
     MergeResult,
     PairResult,
@@ -103,6 +108,7 @@ from eigenradiomics.preprocessing import (
     RadiomicsPrepTransformer,
     RedundantFeatureRemover,
     SizeAdjuster,
+    apply_prep_parameters,
 )
 from eigenradiomics.reducers import (
     AffinityModuleReducer,
@@ -140,13 +146,20 @@ from eigenradiomics.score_correlations import (
     compute_score_correlations,
     plot_score_correlations,
 )
-from eigenradiomics.score_examples import plot_example_gallery, select_examples
+from eigenradiomics.score_examples import PLAQUE_CLASSES, plot_example_gallery, select_examples
 from eigenradiomics.subtypes import (
     SubtypeClusterer,
     describe_subtypes,
     subtype_batch_association,
     subtype_consensus,
     subtype_null_test,
+)
+from eigenradiomics.texture_boxes import (
+    TEXTURE_CLASSES,
+    make_texture_box,
+    make_texture_boxes,
+    sample_texture_parameters,
+    search_texture_extremes,
 )
 
 __all__ = [
@@ -183,6 +196,7 @@ __all__ = [
     "PaCMAPReducer",
     "TriMAPReducer",
     "RadiomicsPrepTransformer",
+    "apply_prep_parameters",
     "FeatureCatalog",
     "IBSI_FAMILY_GROUPS",
     "IBSI_FAMILY_LABELS",
@@ -238,9 +252,17 @@ __all__ = [
     "plot_volcano",
     "plot_forest",
     "module_scores",
+    "module_weights",
+    "apply_module_weights",
     "select_examples",
     "plot_example_gallery",
+    "PLAQUE_CLASSES",
     "describe_regions",
+    "TEXTURE_CLASSES",
+    "make_texture_box",
+    "sample_texture_parameters",
+    "make_texture_boxes",
+    "search_texture_extremes",
     "joint_exposure_test",
     "plot_volcano_grid",
     "plot_significance_upset",

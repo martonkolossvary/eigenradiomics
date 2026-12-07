@@ -343,6 +343,19 @@ plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=gro
   each point has a group of its own (one module per score), its legend lists no
   group, because the names are the key.
 
+`module_weights` exports the scores as a table: the centre, the scale and the
+eigengene loading of each feature of each module, and the mean, SD and sign of
+the reference visit. `apply_module_weights` scores new rows with the table, with
+the scores of `module_scores` for the same rows, so that new samples need
+neither the reducer nor a refit:
+
+```python
+from eigenradiomics import apply_module_weights, module_weights
+
+module_weights(reducer, modules).to_csv("module_weights.csv", index=False)
+new_scores = apply_module_weights(X_new_clean, pd.read_csv("module_weights.csv"))
+```
+
 ### Example images of the score extremes
 
 A score is easier to read with examples: `select_examples` chooses, for each
@@ -385,6 +398,43 @@ plot_example_gallery(examples, images, colors="classes", groups=groups,
   coronary plaque (below 30, 30 to 130, 131 to 350 and above 350 HU), in four
   colours from dark to light that stay apart for colour-blind readers and in grey
   print. `histogram=True` adds the value histogram under each tile.
+
+### Texture boxes at the score extremes
+
+Synthetic texture boxes show what can move a score, with no patient data.
+`make_texture_box` makes one box: patches of value classes (by default four CT
+classes, one in each class of the gallery) from a smoothed white-noise field,
+whose ranks give each voxel a class in the given shares, with noise within each
+class and a border of padding voxels. `sample_texture_parameters` draws the
+parameters of many boxes: Dirichlet shares of the classes, or fixed shares with
+only the patch size and the noise free, or a series of box sizes.
+`search_texture_extremes` makes the boxes, scores them with your function, and
+flags the boxes whose scores all lie within ±`keep_within`. The example uses a
+toy score; a real score extracts the features of each box and applies
+`apply_prep_parameters` and `apply_module_weights`:
+
+```python
+from eigenradiomics import (describe_regions, plot_example_gallery, sample_texture_parameters,
+                            search_texture_extremes, select_examples, make_texture_boxes)
+
+def toy_score(boxes):
+    """Two toy scores: the mean and the SD of the values, in units of 100."""
+    return describe_regions(boxes, classes=())[["Mean", "SD"]] / 100
+
+parameters = sample_texture_parameters(300, seed=1)
+found = search_texture_extremes(parameters, toy_score)
+examples = select_examples(found[["Mean", "SD"]], mode="extremes", n=1,
+                           eligible=found["within"])
+images = make_texture_boxes(parameters.loc[examples["sample"].unique()])
+plot_example_gallery(examples, images, view="slice", colors="grey")
+```
+
+- A score function takes a mapping of box to `(array, spacing)` and returns one
+  row per box. With `n_jobs`, each call gets a part of the boxes, so a score must
+  use fixed constants, as `apply_module_weights` does.
+- Give `make_texture_boxes` the same options (`spacing`, `classes`, `value_range`,
+  `padding`, `border`) as `search_texture_extremes`, so that the drawn boxes are
+  the scored ones.
 
 ## Volcano plots (1 → 3×3)
 

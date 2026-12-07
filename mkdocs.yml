@@ -128,6 +128,7 @@ nav:
       - Comparison: api/comparison.md
       - Score Examples: api/score_examples.md
       - Region Measures: api/regions.md
+      - Texture Boxes: api/texture_boxes.md
       - Cohort Description: api/cohort.md
       - Mediation & Linearity: api/mediation_linearity.md
       - Validation Utilities (internal): api/utils.md

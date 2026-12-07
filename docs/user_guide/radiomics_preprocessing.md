@@ -197,6 +197,19 @@ re-ordered or mismatched table is rejected rather than silently mis-cleaned. A
 DataFrame input returns a DataFrame (preserving the index and columns); an
 array input returns an array.
 
+`get_parameters()` returns these parameters as a table, one row per feature.
+Save it with the results: `apply_prep_parameters` then gives new rows the same
+transform without the fitted object, also after the table has gone through a
+CSV file:
+
+```python
+import pandas as pd
+from eigenradiomics import apply_prep_parameters
+
+prep.get_parameters().to_csv("transform_parameters.csv", index=False)
+X_new_clean = apply_prep_parameters(X_new, pd.read_csv("transform_parameters.csv"))
+```
+
 ---
 
 ## Missing Data & Imputation Guide

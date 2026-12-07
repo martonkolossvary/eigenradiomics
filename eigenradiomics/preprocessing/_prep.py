@@ -297,3 +297,68 @@ class RadiomicsPrepTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstim
                 "std": [scale[1] for scale in self.scales_],
             }
         )
+
+
+def apply_prep_parameters(X: pd.DataFrame, parameters: pd.DataFrame) -> pd.DataFrame:
+    """Transform new rows with the saved parameters of a fitted RadiomicsPrepTransformer.
+
+    The steps are those of :meth:`RadiomicsPrepTransformer.transform`, from the
+    table of :meth:`RadiomicsPrepTransformer.get_parameters` (for example read
+    back from a CSV file), so that new samples get the transform of the
+    training samples without the fitted object:
+
+    1. Clip each value to ``winsor_lower_bound`` and ``winsor_upper_bound``.
+    2. Z-score it with ``pre_mean`` and ``pre_std``.
+    3. Apply Yeo-Johnson with ``yeo_johnson_lambda``; a missing lambda skips
+       the step.
+    4. Z-score it with ``mean`` and ``std``; a ``std`` of 0 only centres.
+
+    A column that the table lacks gives no step (no clipping, a mean of 0 and
+    an SD of 1, no lambda), so a table of ``pre_mean``, ``pre_std``,
+    ``yeo_johnson_lambda``, ``mean`` and ``std`` is enough. A missing value
+    stays missing.
+
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        The new samples x features; it must have each feature of the table.
+        Other columns are left out.
+    parameters : pandas.DataFrame
+        One row per feature, with the feature names in a ``feature`` column or
+        in the index.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The transformed features, in the order of the table, with the index of
+        *X*.
+    """
+    from scipy import stats
+
+    table = parameters.set_index("feature") if "feature" in parameters.columns else parameters
+    absent = [str(feature) for feature in table.index if feature not in X.columns]
+    if absent:
+        raise ValueError(f"X lacks {len(absent)} feature(s) of the parameters, e.g. {absent[:3]}.")
+    steps = {
+        "winsor_lower_bound": -np.inf,
+        "winsor_upper_bound": np.inf,
+        "pre_mean": 0.0,
+        "pre_std": 1.0,
+        "yeo_johnson_lambda": np.nan,
+        "mean": 0.0,
+        "std": 1.0,
+    }
+    table = table.assign(**{name: value for name, value in steps.items() if name not in table})
+    out = {}
+    for feature, row in table.iterrows():
+        values = X[feature].to_numpy(dtype=float)
+        known = ~np.isnan(values)
+        x = np.clip(values[known], row["winsor_lower_bound"], row["winsor_upper_bound"])
+        x = (x - row["pre_mean"]) / row["pre_std"]
+        if np.isfinite(row["yeo_johnson_lambda"]) and len(x):
+            x = stats.yeojohnson(x, lmbda=float(row["yeo_johnson_lambda"]))
+        x = (x - row["mean"]) / row["std"] if row["std"] > 1e-12 else x - row["mean"]
+        column = np.full(len(values), np.nan)
+        column[known] = x
+        out[feature] = column
+    return pd.DataFrame(out, index=X.index)

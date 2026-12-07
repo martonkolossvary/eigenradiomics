@@ -83,6 +83,9 @@ def module_scores(
           ``"higher score: higher f03"``.
         - ``flipped``: True when the score is the negative of
           ``reducer.transform``.
+        - ``score_mean`` and ``score_sd``: the mean and the SD (ddof=1) of the
+          score of ``reducer.transform`` in the reference visit, the two
+          constants of all visits (see :func:`module_weights`).
         - ``family_mix`` (with a *catalog* only): the number of module features
           in each family group, largest first, for example
           ``"Texture 12, Intensity 5, Morphology 1"``. A feature without a
@@ -170,6 +173,8 @@ def module_scores(
             "hub_kme": abs(float(r[hub])),
             "sign": f"higher score: higher {hub}",
             "flipped": sign < 0,
+            "score_mean": float(mean),
+            "score_sd": float(sd),
         }
         if groups is not None:
             row["family_mix"] = _family_mix(members, groups)
@@ -186,8 +191,106 @@ def module_scores(
         for visit, X in visits.items()
     }
     columns = ["module", "label", "n_features", "variance_explained", "hub_feature"]
-    columns += ["hub_kme", "sign", "flipped", *(["family_mix"] if groups is not None else [])]
+    columns += ["hub_kme", "sign", "flipped", "score_mean", "score_sd"]
+    columns += ["family_mix"] if groups is not None else []
     return scores, pd.DataFrame(rows, columns=columns)
+
+
+def module_weights(reducer: Any, modules: pd.DataFrame) -> pd.DataFrame:
+    """Export the weights of the module scores, to score new rows without the reducer.
+
+    The score of module m for a row x is
+
+        sign * (sum over its features of loading * (x - center) / scale - score_mean) / score_sd
+
+    as ``reducer.transform`` and :func:`module_scores` compute it: a missing
+    value takes the ``impute`` value of the reducer, or else counts as the
+    centre of its feature. Save the table, for example as a CSV file, and
+    score new rows with :func:`apply_module_weights`.
+
+    Parameters
+    ----------
+    reducer : BaseModuleReducer
+        The fitted module reducer of :func:`module_scores`.
+    modules : pandas.DataFrame
+        The second table of :func:`module_scores`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row for each feature of each module, in the order M1, M2, ...:
+        ``module``, ``feature``, ``center``, ``scale``, ``impute`` (missing
+        when the reducer does not impute), ``loading`` (of the eigengene),
+        ``score_mean`` and ``score_sd`` (of the reducer score in the reference
+        visit) and ``sign`` (1, or -1 for a flipped score).
+    """
+    absent = {"module", "label", "flipped", "score_mean", "score_sd"} - set(modules.columns)
+    if absent:
+        raise ValueError(
+            f"modules lacks the columns {sorted(absent)}; give the second table of module_scores."
+        )
+    names = np.asarray(reducer.feature_names_in_)
+    impute = getattr(reducer, "impute_values_", None)
+    if getattr(reducer, "missing_strategy", "raise") == "raise":
+        impute = None
+    parts = []
+    for row in modules.itertuples():
+        index = reducer.module_assignments_[row.label]
+        features = names[index]
+        loading = np.asarray(reducer.module_loadings_[row.label], dtype=float)
+        parts.append(
+            pd.DataFrame(
+                {
+                    "module": row.module,
+                    "feature": features,
+                    "center": reducer.module_centers_[row.label],
+                    "scale": reducer.module_scales_[row.label],
+                    "impute": np.nan if impute is None else np.asarray(impute)[index],
+                    "loading": loading.reshape(len(features), -1)[:, 0],
+                    "score_mean": row.score_mean,
+                    "score_sd": row.score_sd,
+                    "sign": -1.0 if row.flipped else 1.0,
+                }
+            )
+        )
+    return pd.concat(parts, ignore_index=True)
+
+
+def apply_module_weights(X: pd.DataFrame, weights: pd.DataFrame) -> pd.DataFrame:
+    """Score new rows with the table of :func:`module_weights`: one column per module.
+
+    The scores equal those of :func:`module_scores` for the same rows, in SD
+    units of its reference visit, also after the table has gone through a CSV
+    file.
+
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        The new samples x features; it must have each feature of the table.
+    weights : pandas.DataFrame
+        The table of :func:`module_weights`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One column per module, in the order of the table, with the index of *X*.
+    """
+    absent = pd.Index(weights["feature"].unique()).difference(X.columns)
+    if len(absent):
+        raise ValueError(
+            f"X lacks {len(absent)} feature(s) of the weights, e.g. {list(absent[:3])}."
+        )
+    scores = {}
+    for module, part in weights.groupby("module", sort=False):
+        values = X[list(part["feature"])].to_numpy(dtype=float)
+        values = np.where(np.isnan(values), part["impute"].to_numpy(dtype=float), values)
+        scaled = (values - part["center"].to_numpy(dtype=float)) / part["scale"].to_numpy(
+            dtype=float
+        )
+        raw = np.nan_to_num(scaled, nan=0.0) @ part["loading"].to_numpy(dtype=float)
+        first = part.iloc[0]
+        scores[module] = first["sign"] * (raw - first["score_mean"]) / first["score_sd"]
+    return pd.DataFrame(scores, index=X.index)
 
 
 def _family_mix(features: Sequence[str], groups: pd.Series) -> str:

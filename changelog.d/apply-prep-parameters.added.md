@@ -1,0 +1,1 @@
+New `apply_prep_parameters`: transform new rows with the table of `RadiomicsPrepTransformer.get_parameters` (clip, z-score, Yeo-Johnson, z-score), with the result of the fitted transformer, also after the table has gone through a CSV file; a missing column of the table gives no step.

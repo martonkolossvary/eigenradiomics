@@ -21,4 +21,8 @@ Per-feature outcome association models and volcano plots. See the
 
 ::: eigenradiomics.few_outcomes.module_scores
 
+::: eigenradiomics.few_outcomes.module_weights
+
+::: eigenradiomics.few_outcomes.apply_module_weights
+
 ::: eigenradiomics.few_outcomes.joint_exposure_test

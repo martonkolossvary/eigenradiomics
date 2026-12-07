@@ -15,8 +15,10 @@ from eigenradiomics.catalog import FeatureCatalog
 from eigenradiomics.feature_models import compute_exposure_effects
 from eigenradiomics.few_outcomes import (
     _exposure_contributions,
+    apply_module_weights,
     joint_exposure_test,
     module_scores,
+    module_weights,
 )
 from eigenradiomics.plotting import rename_modules
 from eigenradiomics.reducers import HierarchicalModuleReducer, WGCNAReducer
@@ -121,6 +123,42 @@ def test_other_visits_use_the_constants_of_the_reference(fitted):
     by_followup, _ = module_scores(reducer, visits, reference="followup")
     np.testing.assert_allclose(by_followup["followup"].mean(), 0.0, atol=1e-12)
     np.testing.assert_allclose(by_followup["followup"].std(ddof=1), 1.0, rtol=1e-12)
+
+
+def test_exported_weights_score_new_rows_as_module_scores(fitted, tmp_path):
+    reducer, visits = fitted
+    scores, modules = module_scores(reducer, visits)
+    weights = module_weights(reducer, modules)
+    assert list(weights.columns) == [
+        "module", "feature", "center", "scale", "impute", "loading", "score_mean", "score_sd",
+        "sign",
+    ]  # fmt: skip
+    assert list(dict.fromkeys(weights["module"])) == list(modules["module"])
+    assert weights.groupby("module", sort=False).size().tolist() == list(modules["n_features"])
+    path = tmp_path / "module_weights.csv"
+    weights.to_csv(path, index=False)
+    saved = pd.read_csv(path)
+    for visit, X in visits.items():  # the follow-up has other columns, in another order
+        pd.testing.assert_frame_equal(apply_module_weights(X, saved), scores[visit], rtol=1e-10)
+    with pytest.raises(ValueError, match="lacks 1 feature"):
+        apply_module_weights(visits["baseline"].drop(columns=saved["feature"][0]), saved)
+    with pytest.raises(ValueError, match="score_mean"):
+        module_weights(reducer, modules.drop(columns="score_mean"))
+
+
+def test_the_weights_of_a_reducer_that_imputes_score_rows_with_gaps():
+    visits = _visits(seed=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        reducer = HierarchicalModuleReducer(missing_strategy="floor").fit(visits["baseline"])
+    gaps = visits["followup"].copy()
+    gaps.loc[gaps.index[::4], ["f05", "f20"]] = np.nan  # in the first and the second block
+    scores, modules = module_scores(reducer, {"baseline": visits["baseline"], "followup": gaps})
+    weights = module_weights(reducer, modules)
+    assert weights["impute"].notna().all() and {"f05", "f20"} <= set(weights["feature"])
+    pd.testing.assert_frame_equal(
+        apply_module_weights(gaps, weights), scores["followup"], rtol=1e-10
+    )
 
 
 def test_names_and_order_follow_rename_modules(fitted):

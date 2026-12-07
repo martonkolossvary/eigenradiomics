@@ -694,6 +694,43 @@ def test_prep_get_parameters_describes_the_fitted_transform():
     assert list(names) == ["feature_0", "feature_1", "feature_2"]
 
 
+@pytest.mark.parametrize("before", [False, True])
+def test_saved_parameters_transform_new_rows_as_the_fitted_object(before, tmp_path):
+    from eigenradiomics.preprocessing import apply_prep_parameters
+
+    rng = np.random.default_rng(5)
+    train = pd.DataFrame(
+        {"skewed": rng.lognormal(size=80), "flat": np.full(80, 2.0),
+         "wide": rng.normal(50, 10, 80), "empty": np.nan}
+    )  # fmt: skip
+    new = pd.DataFrame(
+        {"skewed": 3 * rng.lognormal(size=12), "flat": 2.0,
+         "wide": rng.normal(50, 30, 12), "empty": 1.0, "extra": 0.0},
+        index=[f"n{i}" for i in range(12)],
+    )  # fmt: skip
+    new.iloc[3, 0] = np.nan  # a missing value stays missing
+    with pytest.warns(UserWarning, match="entirely NaN"):
+        prep = RadiomicsPrepTransformer(standardize_before_yeo_johnson=before).fit(train)
+    path = tmp_path / "transform_parameters.csv"
+    prep.get_parameters().to_csv(path, index=False)
+    applied = apply_prep_parameters(new, pd.read_csv(path))
+    pd.testing.assert_frame_equal(applied, prep.transform(new[train.columns]), rtol=1e-10)
+    assert np.isnan(applied.iloc[3, 0]) and applied["empty"].isna().all()
+    # Five columns are enough for a transform without clipping.
+    with pytest.warns(UserWarning, match="entirely NaN"):
+        free = RadiomicsPrepTransformer(
+            winsor_lower=None, winsor_upper=None, standardize_before_yeo_johnson=before
+        ).fit(train)
+    five = free.get_parameters()[
+        ["feature", "pre_mean", "pre_std", "yeo_johnson_lambda", "mean", "std"]
+    ]
+    expected = free.transform(new[train.columns]).drop(columns="empty")
+    applied = apply_prep_parameters(new, five[five["feature"] != "empty"])
+    pd.testing.assert_frame_equal(applied, expected, rtol=1e-10)
+    with pytest.raises(ValueError, match="lacks 1 feature"):
+        apply_prep_parameters(new.drop(columns="wide"), prep.get_parameters())
+
+
 def test_prep_warns_when_yeo_johnson_collapses_and_a_first_z_score_avoids_it():
     import warnings
 

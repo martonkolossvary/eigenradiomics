@@ -17,6 +17,7 @@ from eigenradiomics import (  # noqa: E402
     FeatureAssociationResult,
     plot_effect_agreement,
     plot_significance_upset,
+    plot_volcano,
     plot_volcano_grid,
     significance_overlap,
 )
@@ -177,7 +178,7 @@ def _filled_points(ax) -> int:
     ("filled", "named", "general", "passing"),
     [
         ("both", "in both", "in both", {"f0", "f1"}),
-        ("either", "in First or Second", "in at least one result", {"f0", "f1", "f2", "f3", "f4"}),
+        ("either", "in First or Second", "on either axis", {"f0", "f1", "f2", "f3", "f4"}),
         ("x", "in First", "on the x axis", {"f0", "f1", "f2", "f3"}),
         ("y", "in Second", "on the y axis", {"f0", "f1", "f4"}),
     ],
@@ -196,6 +197,40 @@ def test_effect_agreement_fills_by_the_chosen_results(filled, named, general, pa
     fig = plot_effect_agreement(results, ["M1"], filled=filled, label_points=False)
     legend = [text.get_text() for text in fig.legends[0].get_texts()]
     assert f"FDR < 0.05 {general} (filled)" in legend  # three pairs: a general rule
+    plt.close(fig)
+
+
+def _filled_marker(fig, text: str) -> str:
+    """The face colour of the legend marker with the label *text*."""
+    legend = fig.legends[0]
+    faces = {
+        label.get_text(): handle.get_markerfacecolor()
+        for handle, label in zip(legend.legend_handles, legend.get_texts(), strict=True)
+    }
+    return to_hex(faces[text])
+
+
+def test_the_filled_legend_marker_is_grey_when_no_point_passes():
+    # With a colour column, filled points have the colours of their groups, and the
+    # legend marker is dark grey; the code before the fix drew it orange when no
+    # point passed, an orange that no point in the figure had.
+    grey, orange = to_hex("0.25"), "#d55e00"
+    none_pass = {name: _result([0.5, 0.4, 0.3, 0.2, 0.05, 0.01], [0.3] * 6) for name in "AB"}
+    figs = [
+        plot_volcano(none_pass["A"], marker_by="family_group"),
+        plot_volcano_grid(none_pass, TIERS, marker_by="family_group"),
+    ]
+    for fig in figs:
+        assert _filled_marker(fig, "FDR < 0.05 (filled)") == grey
+        plt.close(fig)
+    fig = plot_effect_agreement(none_pass, ["M1"], label_points=False)
+    assert _filled_marker(fig, FILLED) == grey
+    plt.close(fig)
+    fig = plot_volcano(_results()["A"], marker_by="family_group")  # some points pass
+    assert _filled_marker(fig, "FDR < 0.05 (filled)") == grey
+    plt.close(fig)
+    fig = plot_volcano(_results()["A"], color_by=None)  # no colour column: orange points
+    assert _filled_marker(fig, "FDR < 0.05 (filled)") == orange
     plt.close(fig)
 
 

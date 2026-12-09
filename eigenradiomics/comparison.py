@@ -890,7 +890,7 @@ def plot_effect_agreement(
     one_pair = len(pairs) == 1  # then the rule can name the two results
     rule = {
         "both": "in both",
-        "either": f"in {x_name} or {y_name}" if one_pair else "in at least one result",
+        "either": f"in {x_name} or {y_name}" if one_pair else "on either axis",
         "x": f"in {x_name}" if one_pair else "on the x axis",
         "y": f"in {y_name}" if one_pair else "on the y axis",
     }[filled]

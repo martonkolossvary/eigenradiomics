@@ -2260,13 +2260,14 @@ def _volcano_legend(
         f"FDR < {fdr_alpha:g} (filled)",
         f"FDR ≥ {fdr_alpha:g} (open)",
     )
+    # A filled point has the colour of its category, and the legend a dark grey
+    # marker for them; only without a colour column (or without a category in the
+    # filled points) is a filled point in the highlight colour. With a colour column
+    # and no filled point, the marker stays grey: no point is in the highlight.
+    plain = not color_map and (not has_color or bool(shown["_sig"].any()))
+    face = _SIG_HIGHLIGHT if plain else "0.25"
     significance = [
-        point(
-            "o",
-            "0.25" if color_map else _SIG_HIGHLIGHT,
-            outline_color("0.25" if color_map else _SIG_HIGHLIGHT),
-            filled_label,
-        ),
+        point("o", face, outline_color(face), filled_label),
         point("o", "none", _NONSIG_EDGE, open_label),
     ]
     # One column sets both colour and marker: one legend entry per category, with both.

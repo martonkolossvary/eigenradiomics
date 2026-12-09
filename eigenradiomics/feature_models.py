@@ -3942,9 +3942,10 @@ def _forest_panels(
     column of texts at its right (for example the shares), in the page width,
     with the rows of *side_bold* in bold and *side_title* as a heading over
     each column (it wraps to the column). When the panels would get narrower
-    than 20 mm, each text breaks before its
-    bracket onto a second line; a page that is still too narrow makes the figure
-    wider and warns. The legend stands a fixed gap under the panels.
+    than 20 mm, each text breaks before its bracket onto a second line, and then
+    a long row name or subtitle wraps onto balanced lines, at most a quarter of
+    the page wide; a page that is still too narrow makes the figure wider and
+    warns. The legend stands a fixed gap under the panels.
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
@@ -4059,6 +4060,21 @@ def _forest_panels(
         # Too narrow: each side text breaks before its bracket (a share over its CI).
         texts = [{r: t.replace(" (", "\n(", 1) for r, t in found.items()} for found in texts]
         side_w = side_widths()
+    name_lines = {r: [names[r]] for r in rows}  # each name and subtitle on one line,
+    note_lines = {r: [subtitle_of[r]] if subtitle_of.get(r) else [] for r in rows}
+    if room() < 20.0:  # unless the panels are still too narrow: then they wrap onto
+        room_w = width / 4 - indent  # balanced lines, at most a quarter of the page wide
+        name_lines = {r: _wrap_balanced(names[r], room_w, small) for r in rows}
+        note_lines = {
+            r: _wrap_balanced(subtitle_of[r], room_w, small) if subtitle_of.get(r) else []
+            for r in rows
+        }
+        label_w = indent + hl.text_width(
+            [t for r in rows for t in name_lines[r] + note_lines[r]], small
+        )
+    # The lines of each row name: its name, then its subtitle (a blank line in a figure
+    # with subtitles), centred on the row.
+    blocks = {r: name_lines[r] + (note_lines[r] or ([""] if two_lines else [])) for r in rows}
     panel_w = 50.0
     for _ in range(3):
         panel_w = max(room(), 20.0)
@@ -4073,7 +4089,13 @@ def _forest_panels(
             stacklevel=3,
         )
         width = needed_w
-    deepest = max([2 if two_lines else 1, *(t.count("\n") + 1 for f in texts for t in f.values())])
+    deepest = max(
+        [
+            2 if two_lines else 1,
+            *(len(block) for block in blocks.values()),
+            *(t.count("\n") + 1 for f in texts for t in f.values()),
+        ]
+    )
     pitch = max(deepest * line, marks_per_row * 2.4) + 1.6  # mm per row: the most lines
     rows_h = len(rows) * pitch
     total_h = 2 * margin + title_h + above + rows_h + under + _LEGEND_PAD * 25.4 + legend_h
@@ -4115,7 +4137,9 @@ def _forest_panels(
         x += panel_w + side_w[k] + gap
     for i, row in enumerate(rows):  # the names, after their swatches, and the subtitles
         middle = top + (i + 0.5) * pitch
-        name_y = middle - (line / 2 if two_lines else 0.0)
+        block = blocks[row]
+        lines_y = [middle + (j - (len(block) - 1) / 2) * line for j in range(len(block))]
+        name_y = lines_y[0]
         if row in swatch_of:
             colour = swatch_of[row]
             fig.patches.append(
@@ -4129,25 +4153,17 @@ def _forest_panels(
                     linewidth=0.4,
                 )
             )
-        fig.text(
-            (margin + indent) / width,
-            1 - name_y / figure_h,
-            names[row],
-            ha="left",
-            va="center",
-            fontsize=small,
-            color="0.1",
-        )
-        if subtitle_of.get(row):
-            fig.text(
-                (margin + indent) / width,
-                1 - (middle + line / 2) / figure_h,
-                subtitle_of[row],
-                ha="left",
-                va="center",
-                fontsize=small,
-                color="0.25",
-            )
+        for j, text in enumerate(block):  # the name in dark grey, the subtitle lighter
+            if text:
+                fig.text(
+                    (margin + indent) / width,
+                    1 - lines_y[j] / figure_h,
+                    text,
+                    ha="left",
+                    va="center",
+                    fontsize=small,
+                    color="0.1" if j < len(name_lines[row]) else "0.25",
+                )
     if title_lines:
         fig.text(
             0.5,

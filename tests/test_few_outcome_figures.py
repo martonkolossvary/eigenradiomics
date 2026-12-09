@@ -288,8 +288,18 @@ def test_mediation_forest_keeps_the_shares_inside_the_page() -> None:
     assert _shares(fig) and not any("\n" in text for text in _shares(fig))
     plt.close(fig)
     subtitles = dict.fromkeys(SCORES, f"{LONG}, at the first visit")
+    fig = plot_mediation_forest(results, groups=GROUPS, subtitles=subtitles, show_share=True)
+    assert fig.get_size_inches()[0] * 25.4 <= 180.5  # the subtitles wrap: the page holds it
+    lines = [
+        t.get_text() for t in fig.texts if t.get_text() and t.get_text() in subtitles[SCORES[0]]
+    ]
+    assert len(lines) >= 2 * len(SCORES)  # each subtitle on two lines or more
+    _clean(fig)
+    plt.close(fig)
     with pytest.warns(UserWarning, match="width of the page"):  # too narrow even then
-        fig = plot_mediation_forest(results, groups=GROUPS, subtitles=subtitles, show_share=True)
-    assert fig.get_size_inches()[0] * 25.4 > 180.5
+        fig = plot_mediation_forest(
+            results, groups=GROUPS, subtitles=subtitles, show_share=True, page=110
+        )
+    assert fig.get_size_inches()[0] * 25.4 > 110.5
     _clean(fig)  # the figure grows: still nothing cut
     plt.close(fig)

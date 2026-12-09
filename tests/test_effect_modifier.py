@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -257,6 +259,56 @@ def test_the_forest_draws_one_mark_per_level_and_the_p_for_interaction() -> None
         plot_forest(results["First"], terms=["Level A"])
     with pytest.raises(ValueError, match="for_term"):
         plot_forest(results, panels="results")  # three terms in each table
+
+
+#: Long made-up subtitles, 65 to 70 mm wide at 7 pt.
+LONG_SUBTITLES = [
+    "higher: Mean absolute deviation of the made-up values (ABC)",
+    "higher: Made-up regional texture measure of the core (DEF)",
+    "higher: the third made-up feature of the texture (GHI, 2)",
+    "higher: a fourth made-up feature with a long name (JKL, 4)",
+    "higher: the fifth made-up feature of the region shape (MNO)",
+    "higher: a sixth made-up feature name for the layout (PQR)",
+]
+
+
+@pytest.mark.parametrize("n_rows", [2, 3, 6])
+def test_long_subtitles_wrap_so_that_three_panels_with_p_columns_fit_the_page(n_rows) -> None:
+    rng = np.random.default_rng(n_rows)
+    n, rows = 200, [f"M{i}" for i in range(1, n_rows + 1)]
+    level = pd.Series(rng.integers(0, 2, n), name="level")
+    baseline = pd.DataFrame(rng.normal(size=(n, n_rows)), columns=rows)
+    results = {}
+    for name in ("First comparison", "Second comparison", "Third comparison"):
+        exposure = pd.Series(rng.integers(0, 2, n), dtype=float)
+        followup = (
+            0.6 * baseline + 0.3 * exposure.to_numpy()[:, None] + rng.normal(size=baseline.shape)
+        )
+        results[name] = compute_exposure_effects(
+            followup, exposure, baseline=baseline, modifier=level, modifier_labels=LABELS
+        )
+    subtitles = dict(zip(rows, LONG_SUBTITLES, strict=False))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no warning that the figure grows past the page
+        fig = plot_forest(
+            results, panels="results", terms=["Level A", "Level B"],
+            interaction_term="interaction", groups={row: row for row in rows}, subtitles=subtitles,
+        )  # fmt: skip
+    assert fig.get_size_inches()[0] * 25.4 <= 180.0 + 1e-6
+    fig.canvas.draw()
+    to_mm = 25.4 / fig.dpi
+    panels = [ax for ax in fig.axes if ax.lines]
+    assert min(ax.get_window_extent().width * to_mm for ax in panels) >= 20.0 - 1e-6
+    left = min(ax.get_window_extent().x0 for ax in panels)
+    labels = [t for t in fig.texts if t.get_window_extent().x1 < left]
+    shown = " ".join(t.get_text() for t in labels)
+    for subtitle in subtitles.values():  # each subtitle on balanced lines, in order
+        assert " ".join(subtitle.split()) in " ".join(shown.split())
+    assert len(labels) == n_rows * 3  # the name and two lines of each subtitle
+    assert max(t.get_window_extent().width * to_mm for t in labels) <= 180 / 4
+    layout = measure(fig)
+    assert not layout.overlaps and not layout.cut
+    plt.close(fig)
 
 
 def test_two_independent_results_give_the_difference_of_their_effects() -> None:

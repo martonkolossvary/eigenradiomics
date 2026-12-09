@@ -7,6 +7,8 @@ Per-feature outcome association models and volcano plots. See the
 
 ::: eigenradiomics.feature_models.compute_exposure_effects
 
+::: eigenradiomics.feature_models.compare_subgroup_effects
+
 ::: eigenradiomics.feature_models.FeatureAssociationResult
 
 ::: eigenradiomics.feature_models.association_rows

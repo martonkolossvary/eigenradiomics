@@ -40,6 +40,7 @@ from eigenradiomics.dataset import RadiomicsDataset, StudyDesign
 from eigenradiomics.feature_models import (
     FeatureAssociationResult,
     association_rows,
+    compare_subgroup_effects,
     compute_exposure_effects,
     compute_feature_associations,
     plot_forest,
@@ -247,6 +248,7 @@ __all__ = [
     "encode_clinical_series",
     "compute_feature_associations",
     "compute_exposure_effects",
+    "compare_subgroup_effects",
     "FeatureAssociationResult",
     "association_rows",
     "plot_volcano",

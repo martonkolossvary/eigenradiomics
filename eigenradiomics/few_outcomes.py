@@ -21,7 +21,16 @@ from numpy.typing import NDArray
 from scipy import stats
 
 from eigenradiomics.catalog import FeatureCatalog
-from eigenradiomics.feature_models import _align, _build_tiers, _design
+from eigenradiomics.feature_models import (
+    _TERM_DESIGNS,
+    INTERACTION_TERM,
+    _align,
+    _build_tiers,
+    _check_modifier,
+    _design,
+    _modifier_columns,
+    _term_names,
+)
 from eigenradiomics.plotting import rename_modules
 
 
@@ -310,6 +319,9 @@ def joint_exposure_test(
     model_tiers: Mapping[str, Sequence[str]] | None = None,
     adjust_for: Sequence[str] | None = None,
     covariate_data: pd.DataFrame | None = None,
+    modifier: pd.Series | None = None,
+    modifier_labels: Mapping[Any, str] | None = None,
+    term: Any = None,
 ) -> pd.DataFrame:
     """Test that an exposure has no effect on any outcome, in one robust Wald test.
 
@@ -344,11 +356,22 @@ def joint_exposure_test(
         The model tier to test. The default is the first tier.
     model_tiers, adjust_for, covariate_data : optional
         The covariate tiers and their data, as in ``compute_exposure_effects``.
+    modifier, modifier_labels : optional
+        An effect modifier and the names of its levels, as in
+        ``compute_exposure_effects``. The test is then of one *term* of the
+        modifier model, for each outcome from the design in which the term is
+        one coefficient, so that for one outcome W is the square of the HC3 t
+        of that term.
+    term : optional
+        With a *modifier*: ``"interaction"`` (the default, the difference of
+        the effects of the two levels), or a level (its name, or 0 or 1) for
+        the effect at that level.
 
     Returns
     -------
     pandas.DataFrame
-        One row with these columns: ``tier``, ``n_outcomes`` (m), ``n`` (the
+        One row with these columns: ``tier`` (and ``term``, with a *modifier*),
+        ``n_outcomes`` (m), ``n`` (the
         samples used), ``statistic`` (W), ``df`` (m), ``p_value`` (chi-square
         with m df), ``f_statistic`` (W / m), ``df_denominator`` (n - k, with k
         the number of columns of each design) and ``p_f`` (the upper tail of
@@ -365,6 +388,14 @@ def joint_exposure_test(
     KeyError
         If a covariate column is not in *covariate_data*.
     """
+    which, label = None, None
+    if modifier is not None:
+        names = _term_names(pd.Series(modifier), modifier_labels)
+        lookup = {names[0]: 0, names[1]: 1, 0: 0, 1: 1, INTERACTION_TERM: INTERACTION_TERM}
+        if term is not None and term not in lookup:
+            raise ValueError(f"unknown term {term!r}; the terms are {list(names.values())}.")
+        which = INTERACTION_TERM if term is None else lookup[term]
+        label = names[which]
     tier, coef, contributions, k = _exposure_contributions(
         followup,
         exposure,
@@ -374,6 +405,8 @@ def joint_exposure_test(
         model_tiers=model_tiers,
         adjust_for=adjust_for,
         covariate_data=covariate_data,
+        modifier=modifier,
+        which=which,
     )
     n, m = contributions.shape
     cov = contributions.T @ contributions
@@ -385,6 +418,7 @@ def joint_exposure_test(
     statistic = float(coef @ np.linalg.solve(cov, coef))
     row = {
         "tier": tier,
+        **({"term": label} if label is not None else {}),
         "n_outcomes": m,
         "n": n,
         "statistic": statistic,
@@ -407,13 +441,16 @@ def _exposure_contributions(
     model_tiers: Mapping[str, Sequence[str]] | None,
     adjust_for: Sequence[str] | None,
     covariate_data: pd.DataFrame | None,
+    modifier: pd.Series | None = None,
+    which: Any = None,
 ) -> tuple[str, NDArray, NDArray, int]:
     """Fit the OLS of each outcome on the samples complete for every outcome.
 
-    The checks and the design are those of ``compute_exposure_effects``.
-    Returns the tier, the exposure coefficient of each outcome (in raw units),
-    the contribution of each sample to each coefficient (samples x outcomes),
-    and the number of columns of each design.
+    The checks and the design are those of ``compute_exposure_effects``; with a
+    *modifier*, the design of the term *which* (a level, 0 or 1, or the
+    interaction). Returns the tier, the exposure coefficient (or the term) of
+    each outcome (in raw units), the contribution of each sample to each
+    coefficient (samples x outcomes), and the number of columns of each design.
     """
     if model not in ("ancova", "change", "followup"):
         raise ValueError(f"model must be 'ancova', 'change' or 'followup', got {model!r}.")
@@ -448,6 +485,11 @@ def _exposure_contributions(
         outcomes = followup - baseline[followup.columns]  # type: ignore[index]
     outcomes = outcomes.apply(pd.to_numeric, errors="coerce")
     work = pd.concat([exposure.rename("__exposure__"), covariates[tiers[tier]]], axis=1)
+    column, extra = "__exposure__", list[str]()
+    if modifier is not None:  # the design in which the term is the coefficient of column 1
+        modifier = _check_modifier(modifier, followup.index, {tier: tiers[tier]}, covariates)
+        work = pd.concat([work, _modifier_columns(exposure, modifier)], axis=1)
+        column, extra = _TERM_DESIGNS[which]
     parts = [outcomes, work]
     base = None
     if model == "ancova":
@@ -457,7 +499,7 @@ def _exposure_contributions(
     complete = pd.concat(parts, axis=1).notna().all(axis=1)
     work = work[complete]
 
-    terms = (["__baseline__"] if base is not None else []) + list(tiers[tier])
+    terms = extra + (["__baseline__"] if base is not None else []) + list(tiers[tier])
     k = 2 + len(terms)
     if len(work) < k + 2:
         raise ValueError(
@@ -467,7 +509,7 @@ def _exposure_contributions(
     coefs, contributions = [], []
     for col in followup.columns:
         subset = work if base is None else work.assign(__baseline__=base.loc[complete, col])
-        design, sd = _design(subset, "__exposure__", terms)
+        design, sd = _design(subset, column, terms)
         if not np.isfinite(design).all() or np.linalg.matrix_rank(design) < k:
             raise ValueError(
                 f"the design of outcome {col!r} is rank-deficient or not finite: the exposure "

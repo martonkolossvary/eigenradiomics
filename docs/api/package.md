@@ -15,7 +15,7 @@ docstrings live on the per-area API pages linked in each row.
 | Visualization | `plot_clustered_heatmap`, `Strip`, `Bar`, `ColorRows`, `CorrPanel`, `plot_module_composition`, `plot_module_trait_heatmap`, `plot_module_hubs`, `module_palette`, `module_color_map`, `rename_modules` | [Plotting](plotting.md) |
 | Downstream stats | `compute_clinical_correlations`, `compute_module_trait_associations`, `compute_score_correlations`, `plot_score_correlations`, `compute_group_enrichment`, `identify_hub_features`, `effective_number_of_features`, `encode_clinical_series`, `compute_module_stability`, `spurious_correlation_level`, `compare_modules`, `compare_components`, `embedding_quality`, `check_new_samples` | [Clinical & Module-Trait](clinical.md) |
 | Patient subtypes | `SubtypeClusterer`, `describe_subtypes`, `subtype_batch_association`, `subtype_null_test`, `subtype_consensus` | [Patient Subtypes](subtypes.md) |
-| Feature models | `compute_feature_associations`, `compute_exposure_effects`, `FeatureAssociationResult`, `association_rows`, `plot_volcano`, `plot_forest`, `module_scores`, `module_weights`, `apply_module_weights`, `joint_exposure_test` | [Feature Models](feature_models.md) |
+| Feature models | `compute_feature_associations`, `compute_exposure_effects`, `compare_subgroup_effects`, `FeatureAssociationResult`, `association_rows`, `plot_volcano`, `plot_forest`, `module_scores`, `module_weights`, `apply_module_weights`, `joint_exposure_test` | [Feature Models](feature_models.md) |
 | Score examples | `select_examples`, `plot_example_gallery`, `PLAQUE_CLASSES` | [Score Examples](score_examples.md) |
 | Region measures | `describe_regions` | [Region Measures](regions.md) |
 | Texture boxes | `make_texture_box`, `sample_texture_parameters`, `make_texture_boxes`, `search_texture_extremes`, `TEXTURE_CLASSES` | [Texture Boxes](texture_boxes.md) |
@@ -46,7 +46,8 @@ from eigenradiomics import (
     compute_score_correlations, plot_score_correlations, write_workbook,
     compute_group_enrichment, identify_hub_features, effective_number_of_features,
     # feature-outcome models + volcano
-    compute_feature_associations, compute_exposure_effects, association_rows, plot_volcano,
+    compute_feature_associations, compute_exposure_effects, compare_subgroup_effects,
+    association_rows, plot_volcano,
     plot_forest, module_scores, module_weights, apply_module_weights, joint_exposure_test,
     # score examples
     select_examples, plot_example_gallery, PLAQUE_CLASSES,

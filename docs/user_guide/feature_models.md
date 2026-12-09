@@ -145,6 +145,47 @@ Each tier has its own Benjamini-Hochberg correction. Use the same patients in al
 tiers (complete cases for the largest model), so that the tiers differ only in
 their adjustment.
 
+### Effect modifiers: subgroup effects
+
+`modifier` adds an effect modifier, a 0/1 Series such as `female`. The model of
+each feature is then outcome ~ exposure + modifier + exposure × modifier + the
+baseline term + the covariates of the tier. Each tier and feature gets three
+rows in the column `term`: the effect at each level of the modifier, and their
+difference `"interaction"` (level 1 minus level 0). All three come from one OLS
+fit, with the HC3 covariance and t-based intervals; `n_0` and `n_1` give the
+units of each level, and the FDR is within each tier and term:
+
+```python
+from eigenradiomics import compare_subgroup_effects, plot_volcano, plot_volcano_grid
+
+result = compute_exposure_effects(followup[features], clinical["treated"], baseline=baseline[features],
+                                  model_tiers=models, covariate_data=clinical,
+                                  modifier=clinical["female"], modifier_labels={0: "Men", 1: "Women"})
+women = result.for_term("Women")              # one term: a result of its own
+plot_volcano(result.for_term("interaction"))  # the difference between the levels
+levels = result.terms_as_tiers("Model 3: + lesion volume", ["Men", "Women"])
+plot_volcano_grid({"Treated vs control": levels}, ["Men", "Women"])  # a row per level
+```
+
+- A tier may not hold the modifier as a covariate, because the model has its
+  main term. A unit without a modifier leaves the fits. `leave_out_influential`
+  leaves out the units with the largest influence on each term.
+- `joint_exposure_test(..., modifier=..., term="interaction")` tests one term
+  over all outcomes, with the cross-outcome sandwich of that term.
+- `plot_forest(results, panels="results", terms=["Men", "Women"],
+  interaction_term="interaction")` draws one mark per level in each row, with a
+  shape for each level, and a column "p for interaction" right of each panel,
+  in bold when its FDR is below `fdr_alpha`.
+- `compare_subgroup_effects(first, second)` tests the difference between two
+  independent results, for example of two subgroups in their own models
+  (Altman and Bland, BMJ 2003): the difference, its SE, a normal 95% CI, z, p
+  and the FDR. `plot_volcano` takes the result.
+- `plot_effect_agreement({"Men": result.for_term("Men"), "Women":
+  result.for_term("Women")}, [tier], filled="either")` fills a point that
+  passes the FDR in one level at least (`"x"` or `"y"`: the result of that
+  axis), for when the smaller subgroup has no feature at that FDR. The legend
+  names the rule, for example "FDR < 0.05 in Men or Women".
+
 ## Describe the cohort: Table 1 and flow diagram
 
 `baseline_table` gives one row per baseline variable: the median (interquartile

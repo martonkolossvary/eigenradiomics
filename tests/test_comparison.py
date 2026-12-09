@@ -164,6 +164,46 @@ def test_effect_agreement_lines_and_r():
     plt.close(fig)
 
 
+def _filled_points(ax) -> int:
+    """The points with a filled face in a panel (an open point has no face)."""
+    return sum(
+        len(c.get_offsets())
+        for c in ax.collections
+        if len(c.get_facecolor()) and c.get_facecolor()[0][3] > 0
+    )
+
+
+@pytest.mark.parametrize(
+    ("filled", "named", "general", "passing"),
+    [
+        ("both", "in both", "in both", {"f0", "f1"}),
+        ("either", "in First or Second", "in at least one result", {"f0", "f1", "f2", "f3", "f4"}),
+        ("x", "in First", "on the x axis", {"f0", "f1", "f2", "f3"}),
+        ("y", "in Second", "on the y axis", {"f0", "f1", "f4"}),
+    ],
+)
+def test_effect_agreement_fills_by_the_chosen_results(filled, named, general, passing):
+    results = _results()  # FDR < 0.05: A in f0-f3, B in f0, f1 and f4
+    fig = plot_effect_agreement(
+        {"A": results["A"], "B": results["B"]}, ["M1"], set_labels={"A": "First", "B": "Second"},
+        filled=filled, label_points=False,
+    )  # fmt: skip
+    (ax,) = [ax for ax in fig.axes if ax.collections]
+    assert _filled_points(ax) == len(passing)
+    legend = [text.get_text() for text in fig.legends[0].get_texts()]
+    assert f"FDR < 0.05 {named} (filled)" in legend  # one pair: the rule names the results
+    plt.close(fig)
+    fig = plot_effect_agreement(results, ["M1"], filled=filled, label_points=False)
+    legend = [text.get_text() for text in fig.legends[0].get_texts()]
+    assert f"FDR < 0.05 {general} (filled)" in legend  # three pairs: a general rule
+    plt.close(fig)
+
+
+def test_effect_agreement_rejects_an_unknown_fill_rule():
+    with pytest.raises(ValueError, match="filled must be"):
+        plot_effect_agreement(_results(), ["M1"], filled="any")
+
+
 def test_effect_agreement_pairs_with_other_features():
     # Two pairs of results with no shared feature (for example two lesion components):
     # each panel shows the features of its own pair.

@@ -19,8 +19,8 @@ and lifelines cluster-robust Cox. :func:`plot_volcano` renders the results, and
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
@@ -78,7 +78,9 @@ class FeatureAssociationResult:
     ----------
     table : pandas.DataFrame
         One row per (model tier, feature): effect / CI / p-value / FDR, fit
-        diagnostics (``n``, ``status``, ...), and catalog annotations.
+        diagnostics (``n``, ``status``, ...), and catalog annotations. A
+        modifier model of :func:`compute_exposure_effects` has one row per
+        (tier, feature, ``term``); :meth:`for_term` takes the rows of one term.
     outcome_type : str
         ``"continuous"``, ``"binary"``, or ``"survival"``.
     tiers : list of str
@@ -111,6 +113,66 @@ class FeatureAssociationResult:
         if tier not in self.residual_frames:
             raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
         return self.residual_frames[tier].copy()
+
+    def for_term(self, term: Any) -> FeatureAssociationResult:
+        """Return the rows of one term of a modifier model, as a result of their own.
+
+        The result has the tiers, the FDR (within each tier and term) and the
+        catalog columns of this one, so that :func:`plot_volcano`,
+        :func:`plot_forest`, the comparison figures and ``to_excel`` take it as
+        they take any result.
+
+        Parameters
+        ----------
+        term : str
+            A value of the ``term`` column: a level name, or ``"interaction"``.
+        """
+        if "term" not in self.table.columns:
+            raise ValueError("this result has no terms; fit a modifier model to get them.")
+        known = list(dict.fromkeys(self.table["term"]))
+        if term not in known:
+            raise ValueError(f"unknown term {term!r}; the terms are {known}.")
+        return replace(self, table=self.table[self.table["term"] == term].reset_index(drop=True))
+
+    def terms_as_tiers(
+        self, tier: str | None = None, terms: Sequence[Any] | None = None
+    ) -> FeatureAssociationResult:
+        """Return the terms of one tier as the tiers of a result.
+
+        For example the two level terms of a modifier model become two tiers, so
+        that :func:`~eigenradiomics.plot_volcano_grid` draws one row per level
+        and one column per result. The ``model`` column holds the term, and the
+        FDR stays the one of each tier and term.
+
+        Parameters
+        ----------
+        tier : str, optional
+            The model tier (default: the first).
+        terms : sequence, optional
+            The terms, in the order of the new tiers (default: all terms).
+        """
+        if "term" not in self.table.columns:
+            raise ValueError("this result has no terms; fit a modifier model to get them.")
+        tier = tier if tier is not None else self.tiers[0]
+        if tier not in self.tiers:
+            raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
+        known = list(dict.fromkeys(self.table["term"]))
+        chosen = list(terms) if terms is not None else known
+        absent = [term for term in chosen if term not in known]
+        if absent:
+            raise ValueError(f"unknown term(s) {absent}; the terms are {known}.")
+        rows = self.table[self.table["model"] == tier]
+        table = pd.concat(
+            [rows[rows["term"] == term].assign(model=str(term)) for term in chosen],
+            ignore_index=True,
+        )
+        frames = self.residual_frames
+        return replace(
+            self,
+            table=table,
+            tiers=[str(term) for term in chosen],
+            residual_frames=None if frames is None else {str(t): frames[tier] for t in chosen},
+        )
 
     def top_hits(
         self,
@@ -146,6 +208,7 @@ class FeatureAssociationResult:
         """
         if mode not in ("fdr", "nominal", "ranked"):
             raise ValueError(f"mode must be 'fdr', 'nominal', or 'ranked', got {mode!r}.")
+        _single_term(self)
         for name, column in (("by", by), ("one_per", one_per)):
             if column is not None and column not in self.table.columns:
                 raise ValueError(f"{name} {column!r} is not a column of the table.")
@@ -170,6 +233,7 @@ class FeatureAssociationResult:
         return pd.concat(parts, ignore_index=True)
 
     def _tier_value(self, tier: str | None, value: str) -> pd.Series:
+        _single_term(self)
         tier = tier if tier is not None else self.tiers[0]
         if tier not in self.tiers:
             raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
@@ -178,6 +242,7 @@ class FeatureAssociationResult:
 
     def _tier_significant(self, tier: str | None, alpha: float) -> pd.Series:
         """Return True for each feature of *tier* with a fit and an FDR below *alpha*."""
+        _single_term(self)
         sub = self.table[self.table["model"] == (tier or self.tiers[0])].set_index("feature")
         return sub["p_fdr"].lt(alpha) & sub["status"].eq("ok")
 
@@ -285,6 +350,7 @@ class FeatureAssociationResult:
         if tier not in self.tiers:
             raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
         columns = [by] if isinstance(by, str) else list(by)
+        _single_term(self)
         absent = [column for column in columns if column not in self.table.columns]
         if absent:
             raise ValueError(f"column(s) not in the result table: {absent}.")
@@ -362,6 +428,7 @@ class FeatureAssociationResult:
         """
         from eigenradiomics.plotting import _module_order, _own_module_kme
 
+        _single_term(self)
         tier = tier if tier is not None else self.tiers[0]
         if tier not in self.tiers:
             raise ValueError(f"unknown tier {tier!r}; available: {self.tiers}.")
@@ -454,8 +521,6 @@ class FeatureAssociationResult:
             For an unknown tier or column, or an extra sheet with the name of a
             result sheet.
         """
-        from dataclasses import replace
-
         from eigenradiomics._excel import write_workbook
 
         table = self.table
@@ -1217,6 +1282,8 @@ def compute_exposure_effects(
     catalog: FeatureCatalog | pd.DataFrame | None = None,
     leave_out_influential: int = 0,
     keep_residuals: bool = False,
+    modifier: pd.Series | None = None,
+    modifier_labels: Mapping[Any, str] | None = None,
 ) -> FeatureAssociationResult:
     """Estimate the effect of an exposure on each feature, as in a trial analysis.
 
@@ -1274,12 +1341,33 @@ def compute_exposure_effects(
         the feature. :meth:`FeatureAssociationResult.residuals` returns them, as
         units x features for one tier; their correlation is the correlation of
         the test statistics, for the effective number of independent tests.
+    modifier : pandas.Series, optional
+        An effect modifier: 0 or 1 for each unit (for example 1 = female),
+        aligned by index. The model then has the modifier and the exposure x
+        modifier product: outcome ~ exposure + modifier + exposure x modifier +
+        the baseline term + the covariates of the tier (OLS only, so not with
+        *groups*). Each tier and feature gets three rows, in the column
+        ``term``: the effect at level 0 (b_exposure), the effect at level 1
+        (b_exposure + b_interaction) and their difference, ``"interaction"``
+        (b_interaction, level 1 minus level 0). All three come from the one fit,
+        with the HC3 covariance and t-based intervals; ``n_0`` and ``n_1`` give
+        the units of each level in the fit. The FDR is within each tier and
+        term, and *leave_out_influential* leaves out the units with the largest
+        influence on each term. A unit without a modifier leaves the fits. A
+        tier may not hold the modifier as a covariate (the same name or the same
+        values). :meth:`FeatureAssociationResult.for_term` gives the rows of one
+        term as a result of their own.
+    modifier_labels : mapping, optional
+        The names of the two level terms, for example ``{0: "Men", 1: "Women"}``.
+        Default: ``"<name> = 0"`` and ``"<name> = 1"``, with the name of the
+        *modifier* Series.
 
     Returns
     -------
     FeatureAssociationResult
-        One row per tier and feature, with the Benjamini-Hochberg FDR within each
-        tier. It works with :func:`plot_volcano`, :func:`plot_forest`,
+        One row per tier and feature (and term, with a *modifier*), with the
+        Benjamini-Hochberg FDR within each tier (and term). It works with
+        :func:`plot_volcano`, :func:`plot_forest`,
         :meth:`FeatureAssociationResult.grouped_summary` and ``to_excel``. A unit
         with a missing value leaves only the fits that need that value.
     """
@@ -1314,6 +1402,17 @@ def compute_exposure_effects(
         covariates = _align(covariate_data[covariate_cols], followup.index, "covariate data")
         covariates = covariates.apply(pd.to_numeric, errors="raise")
     group_values = None if groups is None else _align_groups(groups, followup.index)
+    # One design per term: the exposure alone, or the three equal designs of a modifier.
+    designs: dict[Any, tuple[str, list[str]]] = {None: ("__exposure__", [])}
+    modifier_terms: list[str] = []
+    if modifier is not None:
+        if group_values is not None:
+            raise ValueError("modifier works with OLS fits, not with groups.")
+        modifier = _check_modifier(modifier, followup.index, tiers, covariates)
+        names = _term_names(modifier, modifier_labels)
+        designs = _TERM_DESIGNS
+        label = "modifier" if modifier.name is None else str(modifier.name)
+        modifier_terms = [label, f"exposure × {label}"]
 
     spec = _OutcomeSpec(
         outcome_type="continuous",
@@ -1338,30 +1437,45 @@ def compute_exposure_effects(
             work["__baseline__"] = baseline[feature]  # type: ignore[index]
         if group_values is not None:
             work["__groups__"] = group_values
+        if modifier is not None:
+            work = pd.concat([work, _modifier_columns(exposure, modifier)], axis=1)
         for tier_name, tier_covariates in tiers.items():
             terms = (["__baseline__"] if model == "ancova" else []) + list(tier_covariates)
-            fit = _fit_feature(work, "__exposure__", terms, spec)
-            _keep_residuals(fit, kept, tier_name, feature)
-            if fit.get("status") == "constant_feature":
-                fit["status"] = "constant_exposure"
-            if leave_out_influential and fit.get("status") == "ok":
-                fit.update(
-                    _without_influential(work, "__exposure__", terms, leave_out_influential)
-                )
-            rows.append(
-                {
+            levels = {}
+            if modifier is not None:  # the units of each level in the fit
+                used = work[["__outcome__", "__x__", "__m__", *terms]]
+                used = used.apply(pd.to_numeric, errors="coerce").dropna()
+                levels = {"n_0": int((used["__m__"] == 0).sum()), "n_1": int(used["__m__"].sum())}
+            for which, (column, extra) in designs.items():
+                fit = _fit_feature(work, column, [*extra, *terms], spec)
+                _keep_residuals(fit, kept, tier_name, feature)
+                if fit.get("status") == "constant_feature":
+                    fit["status"] = "constant_exposure"
+                if leave_out_influential and fit.get("status") == "ok":
+                    fit.update(
+                        _without_influential(work, column, [*extra, *terms], leave_out_influential)
+                    )
+                row = {
                     "model": tier_name,
                     "feature": feature,
                     "outcome_type": "continuous",
-                    "covariates": ", ".join(baseline_term + list(tier_covariates)),
+                    "covariates": ", ".join(
+                        baseline_term + modifier_terms + list(tier_covariates)
+                    ),
                     "error": "",
                     "warning": "",
                     **fit,
                 }
-            )
+                if modifier is not None:
+                    row.update(term=names[which], **levels)
+                rows.append(row)
 
     influence = ["left_out", "effect_without", "p_without", "p_fdr_without"]
     columns = [*_RESULT_FIELDS, "p_fdr", *(influence if leave_out_influential else [])]
+    if modifier is not None:  # the term after the feature, and the units of each level after n
+        columns.insert(columns.index("feature") + 1, "term")
+        position = columns.index("n") + 1
+        columns[position:position] = ["n_0", "n_1"]
     table = _apply_fdr(pd.DataFrame(rows).reindex(columns=columns))
     if leave_out_influential:
         table = _apply_fdr(table, "p_without", "p_fdr_without")
@@ -1436,7 +1550,9 @@ def _build_tiers(
 def _apply_fdr(
     table: pd.DataFrame, p_column: str = "p_value", fdr_column: str = "p_fdr"
 ) -> pd.DataFrame:
-    for _, idx in table.groupby("model", sort=False).groups.items():
+    """The Benjamini-Hochberg FDR within each tier (and term, in a modifier table)."""
+    keys: Any = ["model", "term"] if "term" in table.columns else "model"
+    for _, idx in table.groupby(keys, sort=False).groups.items():
         mask = table.index.isin(idx) & table[p_column].notna()
         if mask.any():
             table.loc[mask, fdr_column] = _fdr_correct(table.loc[mask, p_column].to_numpy())
@@ -1467,6 +1583,169 @@ def _without_influential(
         "effect_without": fit.get("effect", np.nan),
         "p_without": fit.get("p_value", np.nan),
     }
+
+
+#: The term of the difference between the two levels of a modifier: level 1 minus level 0.
+INTERACTION_TERM = "interaction"
+#: For each term of a modifier model: the column whose coefficient is the term, and the
+#: other modifier columns. The three designs span the same columns: one fit, three views.
+_TERM_DESIGNS: dict[Any, tuple[str, list[str]]] = {
+    0: ("__x__", ["__m__", "__xm__"]),
+    1: ("__x__", ["__m__", "__xm1__"]),
+    INTERACTION_TERM: ("__xm__", ["__m__", "__x__"]),
+}
+
+
+def _check_modifier(
+    modifier: Any, index: pd.Index, tiers: Mapping[str, Sequence[str]], covariates: pd.DataFrame
+) -> pd.Series:
+    """The 0/1 modifier, aligned to *index*; a tier may not hold it as a covariate."""
+    values = _align(pd.to_numeric(pd.Series(modifier), errors="raise"), index, "modifier")
+    if not values.dropna().isin([0, 1]).all():
+        raise ValueError("modifier must be 0 or 1 (or missing) for each unit.")
+    for tier, columns in tiers.items():
+        for column in columns:
+            same = np.array_equal(
+                covariates[column].to_numpy(dtype=float),
+                values.to_numpy(dtype=float),
+                equal_nan=True,
+            )
+            if same or column == values.name:
+                raise ValueError(
+                    f"the tier {tier!r} has the covariate {column!r}, which is the modifier; "
+                    "leave it out of the tier, because the model has the modifier term."
+                )
+    return values
+
+
+def _term_names(modifier: pd.Series, labels: Mapping[Any, str] | None) -> dict[Any, str]:
+    """The name of each term of a modifier model: the two levels, and the interaction."""
+    if labels is not None and not {0, 1} <= set(labels):
+        raise ValueError("modifier_labels must name the levels 0 and 1.")
+    name = "modifier" if modifier.name is None else str(modifier.name)
+    named = (
+        {0: f"{name} = 0", 1: f"{name} = 1"}
+        if labels is None
+        else {0: str(labels[0]), 1: str(labels[1])}
+    )
+    if len({named[0], named[1], INTERACTION_TERM}) < 3:
+        raise ValueError(f"modifier_labels must give two names other than {INTERACTION_TERM!r}.")
+    return {**named, INTERACTION_TERM: INTERACTION_TERM}
+
+
+def _modifier_columns(exposure: pd.Series, modifier: pd.Series) -> pd.DataFrame:
+    """The columns of the designs of ``_TERM_DESIGNS``: x, m, x * m and x * (m - 1)."""
+    return pd.DataFrame(
+        {
+            "__x__": exposure,
+            "__m__": modifier,
+            "__xm__": exposure * modifier,
+            "__xm1__": exposure * (modifier - 1),
+        }
+    )
+
+
+def _single_term(result: FeatureAssociationResult) -> None:
+    """Raise an error for a table with several terms of a modifier model in one tier."""
+    table = result.table
+    if "term" in table.columns and table.duplicated(["model", "feature"]).any():
+        raise ValueError(
+            f"the result has the terms {list(dict.fromkeys(result.table['term']))} of a "
+            "modifier model; choose one with result.for_term(term), or turn the terms of a "
+            "tier into tiers with result.terms_as_tiers(tier, terms)."
+        )
+
+
+def compare_subgroup_effects(
+    first: FeatureAssociationResult,
+    second: FeatureAssociationResult,
+    *,
+    tier: str | None = None,
+) -> FeatureAssociationResult:
+    """Test the difference between the effects of two independent results.
+
+    For example each subgroup in its own model. For each tier and outcome, the
+    difference is the effect of *second* minus that of *first*, with
+    se = sqrt(se_1^2 + se_2^2), a normal 95% CI, z, the two-sided p and the
+    Benjamini-Hochberg FDR over the outcomes of each tier (Altman and Bland,
+    BMJ 2003). The two fits must share no units. For ratio outcomes (binary,
+    survival) the difference is of the log ratios, and the effect is the ratio
+    of the two ratios.
+
+    Parameters
+    ----------
+    first, second : FeatureAssociationResult
+        Two results of the same outcomes, for example of two subgroups.
+    tier : str, optional
+        The tier to compare (default: each tier of *first* that *second* has).
+
+    Returns
+    -------
+    FeatureAssociationResult
+        One row per tier and outcome of both results, in the order of *first*,
+        with ``effect_first`` and ``effect_second`` next to the difference, and
+        the catalog columns of *first*. :func:`plot_volcano` takes it. An
+        outcome without a fit in one of the results gets the status
+        ``"not_compared"``.
+    """
+    _single_term(first)
+    _single_term(second)
+    if first.outcome_type != second.outcome_type:
+        raise ValueError(
+            f"the outcome types differ: {first.outcome_type!r} and {second.outcome_type!r}."
+        )
+    tiers = [t for t in first.tiers if t in second.tiers] if tier is None else [tier]
+    absent = [t for t in tiers if t not in first.tiers or t not in second.tiers]
+    if absent or not tiers:
+        raise ValueError(
+            f"the tier {absent[0]!r} is not in both results."
+            if absent
+            else "the two results share no tier."
+        )
+    ratio = first.outcome_type in ("binary", "survival")
+    catalog = [c for c in ("feature_name", "family", "family_group", "config") if c in first.table]
+    z_95 = float(stats.norm.ppf(0.975))
+    rows = []
+    for name in tiers:
+        a, b = (
+            result.table[result.table["model"] == name]
+            .drop_duplicates("feature")
+            .set_index("feature")
+            for result in (first, second)
+        )
+        for feature in a.index.intersection(b.index, sort=False):
+            both = a.at[feature, "status"] == "ok" and b.at[feature, "status"] == "ok"
+            difference = float(b.at[feature, "coef"] - a.at[feature, "coef"])
+            se = float(np.hypot(a.at[feature, "se"], b.at[feature, "se"]))
+            z = difference / se if both and se > 0 else np.nan
+            ends = [difference, difference - z_95 * se, difference + z_95 * se]
+            effect, low, high = np.exp(ends) if ratio else ends
+            rows.append(
+                {
+                    "model": name,
+                    "feature": feature,
+                    "model_family": "difference_z",
+                    "outcome_type": first.outcome_type,
+                    "coef": difference,
+                    "effect": effect,
+                    "effect_name": "ratio" if ratio else "difference",
+                    "se": se,
+                    "statistic": z,
+                    "p_value": float(2 * stats.norm.sf(abs(z))) if np.isfinite(z) else np.nan,
+                    "ci_low": low,
+                    "ci_high": high,
+                    "n": a.at[feature, "n"] + b.at[feature, "n"],
+                    "status": "ok" if np.isfinite(z) else "not_compared",
+                    "error": "",
+                    "warning": "",
+                    "effect_first": a.at[feature, "effect"],
+                    "effect_second": b.at[feature, "effect"],
+                    **{column: a.at[feature, column] for column in catalog},
+                }
+            )
+    columns = [*_RESULT_FIELDS, "p_fdr", "effect_first", "effect_second", *catalog]
+    table = _apply_fdr(pd.DataFrame(rows).reindex(columns=columns))
+    return FeatureAssociationResult(table=table, outcome_type=first.outcome_type, tiers=tiers)
 
 
 def association_rows(
@@ -1860,6 +2139,7 @@ def _volcano_points(
     result: FeatureAssociationResult, panels: Sequence[str], fdr_alpha: float
 ) -> pd.DataFrame:
     """The fitted rows of *panels*, with the plot columns ``_x``, ``_y`` and ``_sig``."""
+    _single_term(result)
     shown = result.table[
         result.table["model"].isin(panels)
         & result.table["status"].eq("ok")
@@ -3297,6 +3577,8 @@ def plot_rwas_manhattan(
     )
 
     # Resolve DataFrame
+    if isinstance(result, FeatureAssociationResult):
+        _single_term(result)
     df = result.table.copy() if isinstance(result, FeatureAssociationResult) else result.copy()
 
     # Annotate catalog
@@ -3645,6 +3927,8 @@ def _forest_panels(
     side_texts: Sequence[Mapping[Any, str]] | None = None,
     marks_per_row: int = 1,
     dpi: float | None = None,
+    side_bold: Sequence[Collection[Any]] | None = None,
+    side_title: str | None = None,
 ) -> Any:
     """Draw forest panels side by side on a millimetre page: one row per outcome.
 
@@ -3654,8 +3938,10 @@ def _forest_panels(
     the panel), a dashed zero line and light bands on every other row. A filled
     marker in the group colour means FDR < alpha, an open grey marker FDR >=
     alpha; the CI is a line through the marker. *side_texts* gives each panel a
-    column of texts at its right (for example the shares), in the page width.
-    When the panels would get narrower than 20 mm, each text breaks before its
+    column of texts at its right (for example the shares), in the page width,
+    with the rows of *side_bold* in bold and *side_title* as a heading over
+    each column (it wraps to the column). When the panels would get narrower
+    than 20 mm, each text breaks before its
     bracket onto a second line; a page that is still too narrow makes the figure
     wider and warns. The legend stands a fixed gap under the panels.
     """
@@ -3682,11 +3968,19 @@ def _forest_panels(
             label_w, hl.text_width([subtitle_of.get(r, "") for r in rows], small) + indent
         )
     texts = list(side_texts) if side_texts is not None else [{} for _ in panels]
+    header: list[str] = []  # the heading of each side column, on balanced lines
+    if side_title and any(texts):
+        widest = max(hl.text_width([t], small) for found in texts for t in found.values())
+        word = max(hl.text_width([w], small) for w in side_title.split())
+        header = _wrap_balanced(side_title, max(widest, word), small)
 
     def side_widths() -> list[float]:
-        """The width (mm) of the column of texts right of each panel."""
+        """The width (mm) of the column of texts right of each panel, with its heading."""
+        heading = hl.text_width(header, small) if header else 0.0
         return [
-            (max(hl.text_width([t.get(r, "")], small) for r in rows) + 1.5) if t else 0.0
+            (max(heading, *(hl.text_width([t.get(r, "")], small) for r in rows)) + 1.5)
+            if t
+            else 0.0
             for t in texts
         ]
 
@@ -3768,6 +4062,8 @@ def _forest_panels(
     for _ in range(3):
         panel_w = max(room(), 20.0)
         above, under, right = rooms(panel_w)
+    if header:  # the heading of the side columns stands over the rows
+        above = max(above, len(header) * line + 1.0)
     needed_w = width + len(panels) * (panel_w - room())
     if needed_w > width + 0.5:  # the panels keep 20 mm: the figure grows past the page
         warnings.warn(
@@ -3796,6 +4092,7 @@ def _forest_panels(
         )
         for i, row in enumerate(rows):  # the texts right of the panel
             if texts[k].get(row):
+                bold = side_bold is not None and row in side_bold[k]
                 fig.text(
                     (x + panel_w + 1.5) / width,
                     1 - (top + (i + 0.5) * pitch) / figure_h,
@@ -3803,7 +4100,17 @@ def _forest_panels(
                     ha="left",
                     va="center",
                     fontsize=small,
+                    **({"fontweight": "bold"} if bold else {}),
                 )
+        if header and texts[k]:
+            fig.text(
+                (x + panel_w + 1.5) / width,
+                1 - (top - 0.5) / figure_h,
+                "\n".join(header),
+                ha="left",
+                va="bottom",
+                fontsize=small,
+            )
         x += panel_w + side_w[k] + gap
     for i, row in enumerate(rows):  # the names, after their swatches, and the subtitles
         middle = top + (i + 0.5) * pitch
@@ -3890,6 +4197,8 @@ def _forest_panel_layout(
     features: Sequence[str] | None,
     label_by: str | Callable[[pd.Series], str],
     panels: str | None,
+    terms: Sequence[Any] | None,
+    interaction_term: Any,
     groups: pd.Series | Mapping[Any, Any] | None,
     group_colors: Mapping[Any, Any] | None,
     subtitles: Mapping[Any, str] | None,
@@ -3901,7 +4210,12 @@ def _forest_panel_layout(
     dpi: float | None,
 ) -> Any:
     """The panel layouts of :func:`plot_forest`: one panel per tier, or per result."""
+    from matplotlib.lines import Line2D
+
     from eigenradiomics.plotting import module_color_map
+
+    if interaction_term is not None and terms is None:
+        raise ValueError("interaction_term goes with terms, the level terms of each row.")
 
     if isinstance(result, Mapping):
         if panels not in (None, "results"):
@@ -3922,15 +4236,30 @@ def _forest_panel_layout(
             if name not in result.tiers:
                 raise ValueError(f"unknown tier {name!r}; available: {result.tiers}.")
         sources = [(name, result, name) for name in chosen_tiers]
-    tables = []
-    for _, each, chosen in sources:
+    shown: list[Any] = [None] if terms is None else list(terms)  # the marks of each row
+    wanted = shown + ([interaction_term] if interaction_term is not None else [])
+    tables = []  # for each panel, the rows of each term
+    for name, each, chosen in sources:
         part = each.table[(each.table["model"] == chosen) & (each.table["status"] == "ok")]
-        tables.append(part.drop_duplicates("feature").set_index("feature"))
-    rows = list(features) if features is not None else list(tables[0].index)  # the table order
-    absent = [row for row in rows if not any(row in table.index for table in tables)]
+        if terms is None:
+            _single_term(each)
+            tables.append({None: part.drop_duplicates("feature").set_index("feature")})
+            continue
+        known = list(dict.fromkeys(each.table["term"])) if "term" in each.table else []
+        missing = [term for term in wanted if term not in known]
+        if missing:
+            raise ValueError(f"the result {name!r} has no term(s) {missing}; its terms: {known}.")
+        tables.append(
+            {
+                term: part[part["term"] == term].drop_duplicates("feature").set_index("feature")
+                for term in wanted
+            }
+        )
+    rows = list(features) if features is not None else list(tables[0][shown[0]].index)
+    absent = [row for row in rows if not any(row in table[shown[0]].index for table in tables)]
     if absent or not rows:
         raise ValueError(f"no usable fit for outcome(s): {absent[:5]}." if absent else "no rows.")
-    first = tables[0]
+    first = tables[0][shown[0]]
 
     def name_of(row: Any) -> str:
         if row not in first.index:
@@ -3946,23 +4275,38 @@ def _forest_panel_layout(
         colours = {**module_color_map(group_of.dropna()), **(group_colors or {})}
         swatches = {row: colours[group_of[row]] for row in rows if pd.notna(group_of[row])}
     labels = x_label if isinstance(x_label, Mapping) else {}
+    offsets = np.linspace(0.18, -0.18, len(shown)) if len(shown) > 1 else np.zeros(1)
+    shapes = ["o", "s", "^", "D"]  # the shape names the term (the level) of a mark
     panel_list = []
-    for (panel_title, _, _), table in zip(sources, tables, strict=True):
+    for (panel_title, _, _), by_term in zip(sources, tables, strict=True):
         marks = [
             _Mark(
                 row,
-                0.0,
+                float(offsets[j]),
                 float(table.at[row, "effect"]),
                 float(table.at[row, "ci_low"]),
                 float(table.at[row, "ci_high"]),
                 bool(table.at[row, "p_fdr"] < fdr_alpha),
                 swatches.get(row, "0.2"),
+                shapes[j % len(shapes)],
             )
+            for j, table in enumerate(by_term[term] for term in shown)
             for row in rows
             if row in table.index
         ]
         default = x_label if isinstance(x_label, str) else "Effect (95% CI)"
         panel_list.append((panel_title, labels.get(panel_title, default), marks))
+    side_texts: list[dict[Any, str]] | None = None
+    side_bold: list[set[Any]] | None = None
+    if interaction_term is not None:  # the p of the difference term of each row
+        side_texts, side_bold = [], []
+        for by_term in tables:
+            table = by_term[interaction_term].reindex(rows)
+            known_p = table["p_value"].notna()
+            side_texts.append(
+                {row: _p_text(table.at[row, "p_value"]) for row in table.index[known_p]}
+            )
+            side_bold.append(set(table.index[table["p_fdr"] < fdr_alpha]))
     filled = "FDR < {:g} (filled{})".format(fdr_alpha, ", group colour" if swatches else "")
     blocks = [
         [
@@ -3970,6 +4314,17 @@ def _forest_panel_layout(
             _forest_point("o", "white", _NONSIG_EDGE, f"FDR ≥ {fdr_alpha:g} (open)", fontsize),
         ]
     ]
+    if terms is not None:  # one shape for each term, drawn open
+        blocks.insert(
+            0,
+            [
+                _forest_point(shapes[j % len(shapes)], "white", "0.1", str(term), fontsize)
+                for j, term in enumerate(shown)
+            ],
+        )
+    if interaction_term is not None:
+        note = f"Bold p for interaction: FDR < {fdr_alpha:g}"
+        blocks.append([Line2D([0], [0], linestyle="", marker="", label=note)])
     return _forest_panels(
         rows,
         names,
@@ -3980,8 +4335,17 @@ def _forest_panel_layout(
         fontsize=fontsize,
         page=page,
         title=title,
+        side_texts=side_texts,
+        marks_per_row=len(shown),
         dpi=dpi,
+        side_bold=side_bold,
+        side_title="p for interaction" if interaction_term is not None else None,
     )
+
+
+def _p_text(p: float) -> str:
+    """A p-value for a table column: "< 0.001", "0.012" or "0.12"."""
+    return "< 0.001" if p < 0.001 else f"{p:.3f}" if p < 0.01 else f"{p:.2f}"
 
 
 def plot_forest(
@@ -3989,6 +4353,8 @@ def plot_forest(
     *,
     tier: str | None = None,
     tiers: Sequence[str] | None = None,
+    terms: Sequence[Any] | None = None,
+    interaction_term: Any = None,
     features: Sequence[str] | None = None,
     top: int = 20,
     one_per: str | None = None,
@@ -4034,6 +4400,16 @@ def plot_forest(
         The model tier that chooses and orders the rows (default: the first).
     tiers : sequence of str, optional
         The model tiers drawn in each row (default: only *tier*).
+    terms : sequence, optional
+        In a panel layout, the level terms of a modifier model (for example
+        ``["Men", "Women"]``, see :func:`compute_exposure_effects`): each row
+        then has one mark per term with its 95% CI, a little apart in the row,
+        and the marker shape names the term (in the legend). Filled means the
+        FDR of that term is below *fdr_alpha*; the colour is the group.
+    interaction_term : optional
+        With *terms*, the difference term (``"interaction"``): a column right of
+        each panel, headed "p for interaction", gives its p for each row, in
+        bold when its FDR is below *fdr_alpha*.
     features : sequence of str, optional
         The features to show, in this order. Default: the *top* rows of *tier*
         with the lowest p-values (status ``"ok"``).
@@ -4092,6 +4468,8 @@ def plot_forest(
             features=features,
             label_by=label_by,
             panels=panels,
+            terms=terms,
+            interaction_term=interaction_term,
             groups=groups,
             group_colors=group_colors,
             subtitles=subtitles,
@@ -4104,6 +4482,9 @@ def plot_forest(
         )
         _save_figure(panel_fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)
         return panel_fig
+    if terms is not None or interaction_term is not None:
+        raise ValueError("terms and interaction_term need a panel layout ('results' or 'tiers').")
+    _single_term(result)
     tier = tier if tier is not None else result.tiers[0]
     shown_tiers = list(tiers) if tiers is not None else [tier]
     for name in [tier, *shown_tiers]:

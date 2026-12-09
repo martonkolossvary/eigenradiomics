@@ -50,6 +50,7 @@ from eigenradiomics.feature_models import (
     _move_legend,
     _name_few,
     _place_legend,
+    _single_term,
     _square_grid,
     _symmetric_xlim,
     _text_wrapper,
@@ -73,6 +74,7 @@ def _check_results(results: Mapping[str, FeatureAssociationResult], tiers: Seque
     if len(results) < 2:
         raise ValueError(f"results needs at least two entries, got {len(results)}.")
     for name, result in results.items():
+        _single_term(result)
         missing = [tier for tier in tiers if tier not in result.tiers]
         if missing:
             raise ValueError(f"result {name!r} lacks the tier(s) {missing}.")
@@ -294,8 +296,12 @@ def _agreement_frames(
     color_by: str | None,
     marker_by: str | None,
     fdr_alpha: float,
+    filled: str = "both",
 ) -> dict[tuple[str, str], pd.DataFrame]:
-    """The points of each pair: the plotted effects, both-significant flags and categories.
+    """The points of each pair: the plotted effects, the filled flags and the categories.
+
+    A point is filled when it passes the FDR in both results (*filled* "both"), in
+    one of them at least ("either"), or in the result of the x or the y axis.
 
     Each pair on its own: a panel shows the features fitted in its two results,
     even when other results have other features (for example another lesion
@@ -304,11 +310,13 @@ def _agreement_frames(
     frames = {}
     for a, b in pairs:
         table = significance_overlap({a: results[a], b: results[b]}, tier, fdr_alpha=fdr_alpha)
+        x_sig, y_sig = table[f"{a} significant"], table[f"{b} significant"]
+        flags = {"both": x_sig & y_sig, "either": x_sig | y_sig, "x": x_sig, "y": y_sig}
         frame = pd.DataFrame(
             {
                 "_x": _on_plot_scale(results[a], table[f"{a} effect"]),
                 "_y": _on_plot_scale(results[b], table[f"{b} effect"]),
-                "_sig": table[f"{a} significant"] & table[f"{b} significant"],
+                "_sig": flags[filled],
             }
         )
         for column in {color_by, marker_by} - {None}:
@@ -770,6 +778,7 @@ def plot_effect_agreement(
     palette: Mapping[str, Any] | None = None,
     category_labels: Mapping[str, str] | None = None,
     fdr_alpha: float = 0.05,
+    filled: str = "both",
     label_points: bool | None = None,
     panel_letters: bool = True,
     legend_columns: int | None = None,
@@ -784,8 +793,9 @@ def plot_effect_agreement(
     """The effects of one result against those of another, per pair and model tier.
 
     One column per pair of results, one row per tier. Each point is a feature fitted
-    in both results. Filled markers pass the FDR in both results; open grey markers
-    pass in one or in none. Colour and marker shape show *color_by* and *marker_by*,
+    in both results. By default, filled markers pass the FDR in both results, and
+    open grey markers pass in one or in none (see *filled*). Colour and marker shape
+    show *color_by* and *marker_by*,
     as in :func:`~eigenradiomics.feature_models.plot_volcano`. Each panel prints the
     Pearson correlation r of the effects. When *units* gives the two results the same
     unit, a dashed line shows equal effects; otherwise a solid line shows the
@@ -825,6 +835,12 @@ def plot_effect_agreement(
         in the module colours).
     fdr_alpha : float
         The FDR threshold.
+    filled : {"both", "either", "x", "y"}, default="both"
+        The results that decide a filled marker: FDR < *fdr_alpha* in both, in
+        one at least, or in the result of the x or the y axis, for example
+        when the smaller of two subgroups has no feature at that FDR. The
+        legend says the rule, with the *set_labels* of the pair when the figure
+        has one pair ("FDR < 0.05 in Men or Women").
     label_points : bool, optional
         Name each point and draw its 95% CI on both axes as a cross. By default
         a panel with 15 or fewer points does (for example module scores); True
@@ -862,12 +878,22 @@ def plot_effect_agreement(
     from eigenradiomics._plotting import apply_science_style
     from eigenradiomics.plotting import _wrap_balanced
 
+    if filled not in ("both", "either", "x", "y"):
+        raise ValueError(f"filled must be 'both', 'either', 'x' or 'y', got {filled!r}.")
     tiers = list(tiers)
     _check_results(results, tiers)
     names = list(results)
     pairs = _check_pairs(pairs, names)
     set_labels = {**{name: name for name in names}, **(set_labels or {})}
     axis_labels = {**{name: name for name in names}, **(axis_labels or {})}
+    x_name, y_name = (set_labels[name] for name in pairs[0])
+    one_pair = len(pairs) == 1  # then the rule can name the two results
+    rule = {
+        "both": "in both",
+        "either": f"in {x_name} or {y_name}" if one_pair else "in at least one result",
+        "x": f"in {x_name}" if one_pair else "on the x axis",
+        "y": f"in {y_name}" if one_pair else "on the y axis",
+    }[filled]
     units = units or {}
     tier_labels = tier_labels or {}
     group_map = None if color_by is None or isinstance(color_by, str) else color_by
@@ -876,7 +902,7 @@ def plot_effect_agreement(
         (tier, a, b): frame
         for tier in tiers
         for (a, b), frame in _agreement_frames(
-            results, tier, pairs, column, marker_by, fdr_alpha
+            results, tier, pairs, column, marker_by, fdr_alpha, filled
         ).items()
     }
     if group_map is not None:  # colour by a mapping of feature to group
@@ -959,7 +985,7 @@ def plot_effect_agreement(
         labels,
         fdr_alpha,
         fontsize,
-        significance_labels=(f"FDR < {fdr_alpha:g} in both (filled)", "Otherwise (open)"),
+        significance_labels=(f"FDR < {fdr_alpha:g} {rule} (filled)", "Otherwise (open)"),
         extra=[_line_handle(kind) for kind in ("equal", "fit") if kind in kinds],
         columns=legend_columns,
         loc="upper center",

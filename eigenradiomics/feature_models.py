@@ -2004,8 +2004,10 @@ def plot_volcano(
         Percentile of \\|x\\| used for the "clip" x-limit.
     label_points : bool, optional
         Name each point. By default a panel with 15 or fewer points names them
-        (for example module scores), at places that never meet, with a thin
-        leader line where a name stands far; True or False forces it.
+        (for example module scores), at places that never meet. A name stands
+        next to its point only where its point is the nearest point to it;
+        else it stands farther out, with a thin leader line to its point. True
+        or False forces it.
     x_label : str, optional
         The x-axis label (default: from the outcome type, for example "coefficient").
     fontsize : float, default=8
@@ -3162,6 +3164,21 @@ def _crowd(box: Any, frame_box: Any, placed: Sequence[Any], points: np.ndarray) 
     return float(inside.sum())
 
 
+def _box_distance(box: Any, xy: np.ndarray) -> np.ndarray:
+    """The distance (display units) of each point of *xy* to the box; 0 inside it."""
+    xy = np.atleast_2d(xy)
+    dx = np.maximum(np.maximum(box.x0 - xy[:, 0], xy[:, 0] - box.x1), 0.0)
+    dy = np.maximum(np.maximum(box.y0 - xy[:, 1], xy[:, 1] - box.y1), 0.0)
+    return np.asarray(np.hypot(dx, dy))
+
+
+def _nearest_to(box: Any, anchor: np.ndarray, others: np.ndarray) -> bool:
+    """True when the point at *anchor* is nearer to *box* than each point of *others*."""
+    return not len(others) or bool(
+        _box_distance(box, anchor)[0] < _box_distance(box, others).min()
+    )
+
+
 def _name_points(
     ax: Any,
     spots: Sequence[tuple[float, float]],
@@ -3172,14 +3189,19 @@ def _name_points(
     points: np.ndarray,
     *,
     bold: bool = False,
+    own: bool = True,
 ) -> None:
     """Name points in data units, in order, so that no two labels meet.
 
     Each name takes the nearest of 32 places around its point (4 rings of 8
     directions) that stays inside the axes and clear of the boxes in *placed*,
     with no point of *points* (display units) under it; else the least crowded
-    place. A name 18 pt or more from its point gets a thin leader line. The text
-    is 1 pt under *fontsize*, near black with a white halo; *placed* grows.
+    place. With *own* (the names of points, not of groups), a name stands next
+    to its point (closer than 18 pt) only where its point is the nearest point
+    to the name, so that a reader can never take the name for a neighbour's.
+    A name 18 pt or more from its point, or nearer to another point, gets a thin
+    leader line. The text is 1 pt under *fontsize*, near black with a white
+    halo; *placed* grows.
     """
     from matplotlib import patheffects
 
@@ -3192,6 +3214,8 @@ def _name_points(
         "zorder": 6,
     }
     for name, spot in zip(names, spots, strict=True):
+        anchor = ax.transData.transform(spot)
+        others = points[np.hypot(*(points - anchor).T) > 0.5] if own else points[:0]
         probe = ax.annotate(
             str(name), xy=spot, xytext=_RINGS[0], textcoords="offset points", **style
         )
@@ -3200,14 +3224,24 @@ def _name_points(
             probe.xyann = offset
             probe.set_horizontalalignment(_ALIGN_X[np.sign(offset[0])])
             probe.set_verticalalignment(_ALIGN_Y[np.sign(offset[1])])
-            tries.append(
-                (_crowd(probe.get_window_extent(renderer), frame_box, placed, points), offset)
-            )
-            if tries[-1][0] == 0:
+            box = probe.get_window_extent(renderer)
+            crowd = _crowd(box, frame_box, placed, points)
+            if (
+                crowd == 0
+                and max(abs(v) for v in offset) < 18
+                and not _nearest_to(box, anchor, others)
+            ):
+                crowd = 0.5  # clear, but nearer to another point: not next to its own
+            tries.append((crowd, offset))
+            if crowd == 0:
                 break  # the first clear place, the closest to the point
-        probe.remove()
         offset = min(tries, key=lambda t: t[0])[1]
-        far = max(abs(v) for v in offset) >= 18
+        probe.xyann = offset
+        probe.set_horizontalalignment(_ALIGN_X[np.sign(offset[0])])
+        probe.set_verticalalignment(_ALIGN_Y[np.sign(offset[1])])
+        box = probe.get_window_extent(renderer)
+        far = max(abs(v) for v in offset) >= 18 or not _nearest_to(box, anchor, others)
+        probe.remove()
         label = ax.annotate(
             str(name),
             xy=spot,

@@ -1505,7 +1505,7 @@ def plot_mediation_map(
             xy = ax.transData.transform(hits[["x", "y"]].to_numpy(dtype=float))
             cloud = hits[_largest_cloud(xy, 0.15 * frame_box.width)]
             spots.append((float(cloud["x"].median()), float(cloud["y"].median())))
-        _name_points(ax, spots, order, renderer, fontsize, placed, points, bold=True)
+        _name_points(ax, spots, order, renderer, fontsize, placed, points, bold=True, own=False)
 
     _move_legend(fig, legend, legend_shift, dpi)
     _save_figure(fig, path, dpi, save_pdf, save_tiff, bbox_inches=None)

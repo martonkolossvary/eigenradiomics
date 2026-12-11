@@ -376,8 +376,10 @@ plot_mediation_forest({"Mediator A": paths_a, "Mediator B": paths_b}, groups=gro
   its bootstrap CI, only where the total effect has FDR < 0.05; the mediation
   table now holds that CI (`proportion_mediated_ci_low`, `proportion_mediated_ci_high`).
 - With 15 or fewer points, `plot_volcano`, `plot_effect_agreement` and
-  `plot_mediation_map` name each point, at places that never meet, with a thin
-  leader line where a name stands far; `label_points=True` or `False` forces it.
+  `plot_mediation_map` name each point, at places that never meet. A name stands
+  next to its point only where its point is the nearest point to it; else it
+  stands farther out, with a thin leader line to its point. `label_points=True`
+  or `False` forces it.
   `color_by` (and `groups` in the map) takes a mapping of outcome to group, in
   the module colours, and outcomes without a family get one marker shape. With
   few points, `plot_effect_agreement` also draws each 95% CI on both axes; when

@@ -234,6 +234,31 @@ def test_the_filled_legend_marker_is_grey_when_no_point_passes():
     plt.close(fig)
 
 
+@pytest.mark.parametrize("seed", [9, 11, 23])
+def test_each_point_name_stands_with_its_own_point(seed):
+    # Four points in a tight cluster: the code before the fix put a name in a free
+    # place that was nearer to a neighbour than to its own point, without a line.
+    rng = np.random.default_rng(seed)
+    x = np.array([-0.45, -0.41, -0.38, -0.30, -0.15, 0.40]) + rng.normal(0, 0.02, 6)
+    y = np.array([-0.40, -0.14, -0.15, -0.14, 0.15, 0.40]) + rng.normal(0, 0.02, 6)
+    results = {"A": _result(list(x), [0.01] * 6), "B": _result(list(y), [0.01] * 6)}
+    fig = plot_effect_agreement(results, ["M1"], units={"A": "SD", "B": "SD"})
+    fig.canvas.draw()
+    (ax,) = [ax for ax in fig.axes if ax.collections]
+    names = [text for text in ax.texts if hasattr(text, "xy")]  # the names of the points
+    assert sorted(text.get_text() for text in names) == [f"f{i}" for i in range(6)]
+    points = np.array([ax.transData.transform(text.xy) for text in names])
+    for i, text in enumerate(names):
+        if text.arrow_patch is not None:
+            continue  # a leader line joins the name to its point
+        box = text.get_window_extent()
+        dx = np.maximum(np.maximum(box.x0 - points[:, 0], points[:, 0] - box.x1), 0)
+        dy = np.maximum(np.maximum(box.y0 - points[:, 1], points[:, 1] - box.y1), 0)
+        distance = np.hypot(dx, dy)
+        assert distance[i] < np.delete(distance, i).min(), text.get_text()  # its own is nearest
+    plt.close(fig)
+
+
 def test_effect_agreement_rejects_an_unknown_fill_rule():
     with pytest.raises(ValueError, match="filled must be"):
         plot_effect_agreement(_results(), ["M1"], filled="any")

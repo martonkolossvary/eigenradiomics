@@ -2866,8 +2866,10 @@ number of features, the variance the score explains at baseline, the hub feature
   its bootstrap CI, only where the total effect has FDR &lt; 0.05; the mediation
   table now holds that CI (<code>proportion_mediated_ci_low</code>, <code>proportion_mediated_ci_high</code>).</li>
 <li>With 15 or fewer points, <code>plot_volcano</code>, <code>plot_effect_agreement</code> and
-  <code>plot_mediation_map</code> name each point, at places that never meet, with a thin
-  leader line where a name stands far; <code>label_points=True</code> or <code>False</code> forces it.
+  <code>plot_mediation_map</code> name each point, at places that never meet. A name stands
+  next to its point only where its point is the nearest point to it; else it
+  stands farther out, with a thin leader line to its point. <code>label_points=True</code>
+  or <code>False</code> forces it.
   <code>color_by</code> (and <code>groups</code> in the map) takes a mapping of outcome to group, in
   the module colours, and outcomes without a family get one marker shape. With
   few points, <code>plot_effect_agreement</code> also draws each 95% CI on both axes; when
